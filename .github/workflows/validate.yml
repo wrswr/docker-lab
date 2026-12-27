@@ -1,118 +1,14 @@
 name: validate-cases
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-
+on: [push, pull_request, workflow_dispatch]
 jobs:
-  fastapi:
-    name: FastAPI taskflow-api
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Clone upstream at pinned commit
-        run: |
-          git clone https://github.com/Godde3s/taskflow-api.git app
-          git -C app checkout 3d0d741
-      - name: Overlay teaching Docker files
-        run: cp -r cases/fastapi/* app/
-      - name: Build and start
-        working-directory: app
-        env:
-          POSTGRES_PASSWORD: ci-test-password
-          JWT_SECRET: ci-test-secret-at-least-32-chars-long
-        run: docker compose up -d --build
-      - name: Assert health and docs
-        run: |
-          for i in $(seq 1 30); do
-            if curl -fs http://localhost:8000/health; then break; fi
-            sleep 2
-          done
-          curl -fs http://localhost:8000/health
-          curl -fs -o /dev/null http://localhost:8000/docs
-      - name: Logs on failure
-        if: failure()
-        working-directory: app
-        run: docker compose ps -a && docker compose logs --tail=200
-      - name: Teardown
-        if: always()
-        working-directory: app
-        run: docker compose down -v
-
-  laravel:
-    name: Laravel url-shortner
+  validate:
+    name: ${{ matrix.case }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [fastapi, laravel, thinkphp]
     steps:
       - uses: actions/checkout@v4
-      - name: Clone upstream at pinned commit
-        run: |
-          git clone https://github.com/Sonish2319/url-shortner.git app
-          git -C app checkout 13a8c6e
-      - name: Overlay teaching Docker files
-        run: cp -r cases/laravel/* app/
-      - name: Build and start
-        working-directory: app
-        env:
-          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-          DB_PASSWORD: ci-test-password
-          DB_ROOT_PASSWORD: ci-root-password
-        run: docker compose up -d --build
-      - name: Migrate
-        working-directory: app
-        env:
-          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-          DB_PASSWORD: ci-test-password
-          DB_ROOT_PASSWORD: ci-root-password
-        run: docker compose exec -T app php artisan migrate --force
-      - name: Assert API routing responds
-        run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/api/me)
-          echo "GET /api/me -> $code (401 expected: route exists, auth required)"
-          test "$code" = "401"
-      - name: Logs on failure
-        if: failure()
-        working-directory: app
-        run: docker compose ps -a && docker compose logs --tail=200
-      - name: Teardown
-        if: always()
-        working-directory: app
-        run: docker compose down -v
-
-  thinkphp:
-    name: ThinkPHP FastAdmin
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - name: Clone upstream at pinned commit
-        run: |
-          git clone https://github.com/fastadminnet/fastadmin.git app
-          git -C app checkout 58f1e1e
-      - name: Overlay teaching Docker files
-        run: cp -r cases/thinkphp/* app/
-      - name: Build and start
-        working-directory: app
-        env:
-          DB_PASSWORD: ci-test-password
-          DB_ROOT_PASSWORD: ci-root-password
-        run: docker compose up -d --build
-      - name: Assert web entry responds
-        run: |
-          for i in $(seq 1 30); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8001/ || true)
-            echo "GET / -> $code"
-            if [ "$code" != "000" ] && [ "$code" != "502" ]; then break; fi
-            sleep 2
-          done
-          test "$code" != "000" && test "$code" != "502"
-      - name: Logs on failure
-        if: failure()
-        working-directory: app
-        run: docker compose ps -a && docker compose logs --tail=200
-      - name: Teardown
-        if: always()
-        working-directory: app
-        run: docker compose down -v
+      - run: bash ci/run.sh ${{ matrix.case }}
