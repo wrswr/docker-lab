@@ -1,0 +1,14 @@
+name: validate-cases
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  validate:
+    name: ${{ matrix.case }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [fastapi, laravel, thinkphp]
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ci/run.sh ${{ matrix.case }}
