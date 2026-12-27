@@ -34,7 +34,7 @@ case "$case_name" in
     cp -r cases/thinkphp/* app/
     export DB_PASSWORD=ci-test-password DB_ROOT_PASSWORD=ci-root-password
     (cd app && docker compose up -d --build) || fail build-up
-    code=000; for i in $(seq 1 30); do code=$(curl -s -o /tmp/resp.txt -w '%{http_code}' http://localhost:8001/ || echo 000); [ "$code" != "000" ] && [ "$code" != "502" ] && break; sleep 2; done
+    code=000; for i in $(seq 1 30); do code=$(curl -s -o /tmp/resp.txt -w '%{http_code}' http://localhost:8001/); code=${code:-000}; [ "$code" != "000" ] && [ "$code" != "502" ] && break; sleep 2; done
     echo "::notice title=thinkphp-assert::GET / -> $code $(head -c 300 /tmp/resp.txt)"
     [ "$code" != "000" ] && [ "$code" != "502" ] || fail "assert-home-$code"
     ;;
