@@ -45,7 +45,7 @@ async function refresh(keep){
  const names={seen:'见过',practiced:'练过',mastered:'掌握'};
  const kw=($('q')?.value||'').trim();$('subj-title').textContent=subj().icon+' '+subj().title;$('chapters').innerHTML=chapters().filter(c=>!kw||(c.title+c.goal).includes(kw)).map(c=>{
    const done=c.tasks.filter(t=>DATA.state.tasks[t.id]).length;
-   return `<div class="ch ${chapters()[CUR]&&c.id===chapters()[CUR].id?'active':''}" onclick="openCh(${c.id})"><b>第 ${c.id} 章 · ${c.title}</b><small>${done===c.tasks.length?'✅ ':''}${c.level} · 约${c.minutes}分钟 · 任务 ${done}/${c.tasks.length}</small></div>`}).join('');
+   return `<div class="ch ${chapters()[CUR]&&c.id===chapters()[CUR].id?'active':''}" onclick="openCh(${c.id})"><b>第 ${c.id} 章 · ${c.title}</b><small>${done===c.tasks.length?'✅ ':((DATA.state.skipped||{})[SUB+'-'+c.id]?'⏭ 已跳过 · ':'')}${c.level} · 约${c.minutes}分钟 · 任务 ${done}/${c.tasks.length}</small></div>`}).join('');
  const allNodes=DATA.subjects.flatMap(s=>s.chapters.flatMap(c=>c.nodes));
  const mastered=allNodes.filter(n=>DATA.state.ledger[n.id]==='mastered').length;
  $('ledger').innerHTML=`<p class="muted">共 ${allNodes.length} 个节点，已掌握 ${mastered}</p>`+
@@ -58,7 +58,7 @@ function openCh(id){CUR=chapters().findIndex(c=>c.id===id);refresh()}
 function render(){
  const c=chapters()[CUR];api('/api/position','POST',{subject:SUB,chapter:c.id});
  $('content').innerHTML=`
- <div class="card"><h2>第 ${c.id} 章 · ${c.title}</h2><p><b>学完能做什么：</b>${c.goal} <span class='badge'>${c.level}</span> <span class='badge'>约${c.minutes}分钟</span></p>${c.lesson}<h3>本章速查</h3><ul>${c.cheat.map(x=>`<li>${x}</li>`).join('')}</ul><p>${CUR>0?`<button class='ghost' onclick='CUR--;refresh()'>← 上一章</button>`:''}${CUR<chapters().length-1?`<button class='ghost' onclick='CUR++;refresh()'>下一章 →</button>`:''}</p></div>
+ <div class="card"><h2>第 ${c.id} 章 · ${c.title}</h2><p><b>学完能做什么：</b>${c.goal} <span class='badge'>${c.level}</span> <span class='badge'>约${c.minutes}分钟</span></p>${c.lesson}<h3>本章速查</h3><ul>${c.cheat.map(x=>`<li>${x}</li>`).join('')}</ul><p><button class='ghost' onclick='skipChapter()'>⏭ 跳过本章，学下一章</button>${(DATA.state.skipped||{})[SUB+'-'+c.id]?`<button class='ghost' onclick='unskipChapter()'>取消跳过标记</button>`:''}</p><p>${CUR>0?`<button class='ghost' onclick='CUR--;refresh()'>← 上一章</button>`:''}${CUR<chapters().length-1?`<button class='ghost' onclick='CUR++;refresh()'>下一章 →</button>`:''}</p></div>
  ${SUB==='docker'?`<div class="card"><h2>案例控制（${c.case}）</h2>
  <button onclick="caseAct('start')">▶ 拉取并运行案例</button>
  <button class="ghost" onclick="caseAct('status')">刷新状态</button>
@@ -105,6 +105,8 @@ function renderHome(){
 }
 function enter(id,chId){SUB=id;CUR=chId!=null?Math.max(0,chapters().findIndex(c=>c.id===chId)):(SUB==='docker'?1:0);$('home').style.display='none';$('main').style.display='grid';refresh();}
 async function boot(){await refresh(true);renderHome();}
+async function skipChapter(){await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id});if(CUR<chapters().length-1)CUR++;refresh();}
+async function unskipChapter(){await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id,undo:true});refresh();}
 async function exportState(){const s=await api('/api/export');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='lab-progress.json';a.click()}
 async function resetState(){if(confirm('确定清空全部学习进度？')){await api('/api/reset','POST',{});refresh();}}
 boot();

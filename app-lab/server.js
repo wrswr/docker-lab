@@ -166,7 +166,8 @@ const api = {
   },
 
   'POST /api/position': async (body) => { const s = loadState(); s.last = { subject: body.subject, chapter: body.chapter }; saveState(s); return { ok: true }; },
-  'POST /api/reset': async () => { saveState({ ledger: {}, quiz: {}, tasks: {}, last: null }); return { ok: true }; },
+  'POST /api/skip': async (body) => { const s = loadState(); s.skipped = s.skipped || {}; const k = body.subject + '-' + body.chapter; if (body.undo) delete s.skipped[k]; else s.skipped[k] = true; saveState(s); return { ok: true, skipped: s.skipped }; },
+  'POST /api/reset': async () => { saveState({ ledger: {}, quiz: {}, tasks: {}, last: null, skipped: {} }); return { ok: true }; },
   'GET /api/export': async () => loadState(),
   'POST /api/task': async (body) => {
     const ch = findChapter(body.subject, body.chapter);
