@@ -18,6 +18,17 @@ case "$case_name" in
     ok=0; for i in $(seq 1 30); do curl -fs http://localhost:8000/health >/dev/null && { ok=1; break; }; sleep 2; done
     [ "$ok" = 1 ] || fail health
     curl -fs -o /dev/null http://localhost:8000/docs || fail docs
+
+    # 阶段1：实验室 App 自身验证（构建 agent、启动、经 API 拉起案例并断言）
+    (cd app-lab && docker compose up -d --build) || fail lab-up
+    ok=0; for i in $(seq 1 30); do curl -fs http://localhost:7071/api/state >/dev/null && { ok=1; break; }; sleep 2; done
+    [ "$ok" = 1 ] || fail lab-state
+    curl -fs http://localhost:7071/api/doctor | grep -q '"docker":"' || fail lab-doctor
+    curl -fs -X POST http://localhost:7071/api/case/start -H 'Content-Type: application/json' -d '{}' | grep -q '"ok":true' || fail lab-case-start
+    ok=0; for i in $(seq 1 30); do curl -fs -X POST http://localhost:7071/api/probe -H 'Content-Type: application/json' -d '{"path":"/health"}' | grep -q '"ok":true' && { ok=1; break; }; sleep 2; done
+    [ "$ok" = 1 ] || fail lab-probe
+    curl -fs -X POST http://localhost:7071/api/case/stop -H 'Content-Type: application/json' -d '{}' >/dev/null || true
+    (cd app-lab && docker compose down -v) || true
     ;;
   laravel)
     git clone -q https://github.com/Sonish2319/url-shortner.git app && git -C app checkout -q 13a8c6e || fail clone

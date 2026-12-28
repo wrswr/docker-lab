@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Docker 项目实验室</title>
+<style>
+:root{--bg:#0f1419;--card:#1a222c;--line:#2b3745;--text:#e6edf3;--muted:#8b98a5;--accent:#2496ed;--ok:#3fb950;--warn:#d29922}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+header{padding:18px 28px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 10px}h3{font-size:15px;margin:18px 0 6px}
+main{display:grid;grid-template-columns:300px 1fr;gap:18px;padding:18px 28px;max-width:1400px;margin:auto}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+.ch{padding:9px 11px;border-radius:8px;margin:4px 0;border:1px solid transparent}
+.ch.active{border-color:var(--accent);background:#16283a}.ch.planned{opacity:.55}
+.ch b{font-size:14px}.ch small{display:block;color:var(--muted)}
+button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;font-size:14px;margin:4px 6px 4px 0}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+button:disabled{opacity:.5;cursor:wait}
+pre{background:#0b0f14;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:300px;font-size:12.5px;white-space:pre-wrap;word-break:break-all}
+code{background:#0b0f14;padding:1px 6px;border-radius:5px}
+.muted{color:var(--muted)}.ok{color:var(--ok)}.warn{color:var(--warn)}
+.node{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
+.badge{font-size:12px;padding:1px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
+.badge.seen{color:var(--warn);border-color:var(--warn)}.badge.practiced{color:var(--accent);border-color:var(--accent)}
+.badge.mastered{color:var(--ok);border-color:var(--ok)}
+label{display:block;margin:5px 0;cursor:pointer}
+a{color:var(--accent)}
+</style></head><body>
+<header><h1>🐳 Docker 项目实验室</h1><span id="doctor" class="muted">环境检测中…</span></header>
+<main>
+<section><div class="card"><h2>章节目录</h2><div id="chapters"></div></div>
+<div class="card"><h2>知识账本（第 1 章）</h2><div id="ledger"></div>
+<p class="muted">状态：未接触 → 见过 → 练过 → 掌握。跨项目累积，不清零。</p></div></section>
+<section>
+<div class="card"><h2>第 1 章 · 镜像与容器</h2>
+<p><b>学完能做什么：</b>把一个真实 RESTful 服务装进容器，并从浏览器访问它的接口。</p>
+<h3>先分清两个词</h3>
+<p><b>镜像（image）</b>是打包好的模板：代码 + 运行时 + 依赖，静止不动，可以复制分发。
+<b>容器（container）</b>是镜像跑起来的实例：有自己的进程、文件系统和网络，停掉就没了（数据另说，第 3 章）。
+一个镜像可以同时跑出很多个容器，就像一份安装包能装很多台机器。</p>
+<p><b>端口映射</b> <code>8000:8000</code>：左边是你电脑的端口，右边是容器里的端口。服务在容器里监听 8000，
+你访问 <code>localhost:8000</code>，Docker 把请求转发进去。没做映射，容器里的服务外面就够不着。</p>
+<p class="warn">⚠️ 新手大坑：容器里的 <code>localhost</code> 指容器自己，不是你的电脑。容器访问宿主机要用 <code>host.docker.internal</code>，容器之间用服务名（第 4 章）。</p>
+<p class="muted">官方文档锚点：<a href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/" target="_blank">什么是镜像</a> ·
+<a href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/" target="_blank">什么是容器</a> ·
+<a href="https://docs.docker.com/engine/network/port-publishing/" target="_blank">端口发布</a></p></div>
+
+<div class="card"><h2>运行案例：FastAPI 任务管理 API（真实 GitHub 项目）</h2>
+<p class="muted">Godde3s/taskflow-api，固定版本 + 教学版编排（原版 Dockerfile 有 bug，已在阶段 0 审查修复并经 CI 真跑验证）。
+本章只关注 api 容器；数据库与缓存容器先黑盒，第 5、6 章再拆。</p>
+<button id="btn-start" onclick="act('start')">▶ 拉取并运行案例</button>
+<button class="ghost" onclick="act('status')">刷新状态</button>
+<button class="ghost" onclick="act('logs')">看日志</button>
+<button class="ghost" onclick="act('stop')">停止案例</button>
+<p id="case-state" class="muted">状态未知，先点「刷新状态」或直接运行。</p>
+<pre id="log" style="display:none"></pre>
+<h3>接口试请求</h3>
+<button class="ghost" onclick="probe('/health')">GET /health</button>
+<button class="ghost" onclick="probe('/docs')">GET /docs</button>
+<span class="muted">跑起来后也可以直接打开 <a href="http://localhost:8000/docs" target="_blank">localhost:8000/docs</a></span>
+<pre id="probe-out" style="display:none"></pre></div>
+
+<div class="card"><h2>改动任务</h2>
+<p>任务：重启 api 容器，验证服务能自己恢复。先预测：重启期间访问 /health 会怎样？重启后数据还在吗？</p>
+<button class="ghost" onclick="act('restart')">重启 api 容器</button>
+<button onclick="verifyTask()">验收：检查 /health</button>
+<p id="task-out" class="muted"></p></div>
+
+<div class="card"><h2>小测试（预测题）</h2>
+<p><b>1.</b> 镜像和容器的关系是？</p>
+<label><input type="radio" name="q1" value="a"> 容器是模板，镜像是运行实例</label>
+<label><input type="radio" name="q1" value="b"> 镜像是模板，容器是镜像跑起来的实例</label>
+<label><input type="radio" name="q1" value="c"> 两者是同一个东西的不同叫法</label>
+<p><b>2.</b> 容器里的程序访问 <code>localhost:8000</code>，连到的是？</p>
+<label><input type="radio" name="q2" value="a"> 你的电脑</label>
+<label><input type="radio" name="q2" value="b"> 同网络的另一个容器</label>
+<label><input type="radio" name="q2" value="c"> 容器自己</label>
+<p><b>3.</b> 停掉并删除一个容器后，重新用同一镜像启动，会发生什么？</p>
+<label><input type="radio" name="q3" value="a"> 得到一个全新的容器，之前容器内的改动没了</label>
+<label><input type="radio" name="q3" value="b"> 恢复到删除前的状态</label>
+<label><input type="radio" name="q3" value="c"> 镜像也被一起删掉</label>
+<button onclick="quiz()">提交答案</button><p id="quiz-out" class="muted"></p></div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);
+async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return r.json()}
+async function refresh(){
+ const d=await api('/api/state');
+ $('chapters').innerHTML=d.chapters.map(c=>`<div class="ch ${c.status}"><b>第 ${c.id} 章 · ${c.title}</b><small>${c.goal}${c.status==='planned'?'（待开发）':''}</small></div>`).join('');
+ const names={seen:'见过',practiced:'练过',mastered:'掌握'};
+ $('ledger').innerHTML=d.nodes.map(n=>{const s=d.state.ledger[n.id];return `<div class="node"><span>${n.label}</span><span class="badge ${s||''}">${names[s]||'未接触'}</span></div>`}).join('');
+ const doc=await api('/api/doctor');
+ $('doctor').innerHTML=doc.docker?`<span class="ok">●</span> Docker ${doc.docker} · Compose ${doc.compose||'?'}`:`<span class="warn">●</span> Docker 未连通：${doc.error||''}`;
+}
+function showLog(t){$('log').style.display='block';$('log').textContent=t||'(无输出)'}
+async function act(kind){
+ const btn=$('btn-start');btn.disabled=true;
+ try{
+  if(kind==='start'){showLog('拉取案例并构建中，首次要下载镜像，可能几分钟…');const r=await api('/api/case/start','POST',{});showLog(r.log);await status();}
+  if(kind==='stop'){const r=await api('/api/case/stop','POST',{});showLog(r.log);await status();}
+  if(kind==='restart'){const r=await api('/api/case/restart-api','POST',{});showLog(r.log);}
+  if(kind==='logs'){const r=await api('/api/case/logs');showLog(r.log);}
+  if(kind==='status')await status();
+ }finally{btn.disabled=false;refresh();}
+}
+async function status(){
+ const r=await api('/api/case/status');
+ $('case-state').innerHTML=r.running?'<span class="ok">● 运行中</span> /health 正常，试试下面的接口请求。':'<span class="warn">● 未运行</span> 点「拉取并运行案例」启动。';
+ showLog(r.ps);
+}
+async function probe(p){
+ const r=await api('/api/probe','POST',{path:p});
+ $('probe-out').style.display='block';
+ $('probe-out').textContent=`GET ${p} -> ${r.status||'连接失败'}\n${r.body}`;
+ refresh();
+}
+async function verifyTask(){
+ const r=await api('/api/task/verify-restart','POST',{});
+ $('task-out').innerHTML=r.taskDone?'<span class="ok">✅ 任务完成：容器重启后服务恢复，账本已更新。</span>':'还没通过：先运行案例并重启一次 api 容器，再来验收。';
+ refresh();
+}
+async function quiz(){
+ const body={};for(const q of['q1','q2','q3']){const el=document.querySelector(`input[name=${q}]:checked`);body[q]=el?el.value:''}
+ const r=await api('/api/quiz','POST',body);
+ $('quiz-out').innerHTML=`答对 ${r.correct}/${r.total}。`+(r.correct===3?'全对，账本已记掌握。':'错题回看上面讲解再答一次。');
+ refresh();
+}
+refresh();
+</script></body></html>
