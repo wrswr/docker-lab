@@ -25,14 +25,14 @@ case "$case_name" in
     ok=0; for i in $(seq 1 30); do curl -fs http://localhost:7071/api/state >/dev/null && { ok=1; break; }; sleep 2; done
     [ "$ok" = 1 ] || fail lab-state
     curl -fs http://localhost:7071/api/doctor | grep -q '"docker":"' || fail lab-doctor
-    curl -fs -X POST http://localhost:7071/api/case/start -H 'Content-Type: application/json' -d '{}' | grep -q '"ok":true' || fail lab-case-start
-    ok=0; for i in $(seq 1 30); do curl -fs -X POST http://localhost:7071/api/probe -H 'Content-Type: application/json' -d '{"path":"/health"}' | grep -q '"ok":true' && { ok=1; break; }; sleep 2; done
+    curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"start"}' | grep -q '"ok":true' || fail lab-case-start
+    ok=0; for i in $(seq 1 30); do curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"probe"}' | grep -q '"ok":true' && { ok=1; break; }; sleep 2; done
     [ "$ok" = 1 ] || fail lab-probe
 
     # 全章节任务抽验：DNS/数据库/缓存/网关/仓库/小测试
     for t in "4 t4-dns" "6 t6-pg" "6 t6-redis" "7 t7-gateway" "10 t10-registry"; do
       set -- $t
-      curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"chapter\":$1,\"task\":\"$2\"}" | grep -q '"ok":true' || fail "lab-task-$2"
+      curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}" | grep -q '"ok":true' || fail "lab-task-$2"
     done
     curl -fs http://localhost:7071/api/state | grep -q '"id":12' || fail lab-chapters
 
@@ -40,7 +40,7 @@ case "$case_name" in
       set -- $t
       curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"
     done
-    curl -fs -X POST http://localhost:7071/api/case/stop -H 'Content-Type: application/json' -d '{}' >/dev/null || true
+    curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     (cd app-lab && docker compose down -v) || true
     ;;
   laravel)
