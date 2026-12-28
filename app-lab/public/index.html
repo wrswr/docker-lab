@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Docker 项目实验室</title>
+<title>学习实验室</title>
 <style>
 :root{--bg:#0f1419;--card:#1a222c;--line:#2b3745;--text:#e6edf3;--muted:#8b98a5;--accent:#2496ed;--ok:#3fb950;--warn:#d29922}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
@@ -23,11 +23,12 @@ code{background:#0b0f14;padding:1px 6px;border-radius:5px}
 .badge.seen{color:var(--warn);border-color:var(--warn)}.badge.practiced{color:var(--accent);border-color:var(--accent)}
 .badge.mastered{color:var(--ok);border-color:var(--ok)}
 label{display:block;margin:5px 0;cursor:pointer}a{color:var(--accent)}
+.bar{height:8px;background:#0b0f14;border-radius:6px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--accent);transition:width .4s}
 .task{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
 </style></head><body>
 <header><h1 style='cursor:pointer' onclick='renderHome()'>🐳 学习实验室</h1><span id="doctor" class="muted">环境检测中…</span></header>
 <main id='main' style='display:none'>
-<section><div class="card"><h2>章节目录</h2><div id="chapters"></div></div>
+<section><div class="card"><h2 id="subj-title">章节目录</h2><input id="q" placeholder="搜章节…" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="refresh(true)"><div id="chapters"></div><p><button class="ghost" onclick="exportState()">导出进度</button><button class="ghost" onclick="resetState()">重置进度</button></p></div>
 <div class="card"><h2>知识账本</h2><div id="ledger"></div>
 <p class="muted">状态：未接触 → 见过 → 练过 → 掌握。跨章节跨项目累积，不清零。</p></div></section>
 <section id="content"></section>
@@ -42,9 +43,9 @@ async function api(path,method='GET',body){const r=await fetch(path,{method,head
 async function refresh(keep){
  DATA=await api('/api/state');
  const names={seen:'见过',practiced:'练过',mastered:'掌握'};
- $('chapters').innerHTML=chapters().map(c=>{
+ const kw=($('q')?.value||'').trim();$('subj-title').textContent=subj().icon+' '+subj().title;$('chapters').innerHTML=chapters().filter(c=>!kw||(c.title+c.goal).includes(kw)).map(c=>{
    const done=c.tasks.filter(t=>DATA.state.tasks[t.id]).length;
-   return `<div class="ch ${chapters()[CUR]&&c.id===chapters()[CUR].id?'active':''}" onclick="openCh(${c.id})"><b>第 ${c.id} 章 · ${c.title}</b><small>${c.goal} · 任务 ${done}/${c.tasks.length}</small></div>`}).join('');
+   return `<div class="ch ${chapters()[CUR]&&c.id===chapters()[CUR].id?'active':''}" onclick="openCh(${c.id})"><b>第 ${c.id} 章 · ${c.title}</b><small>${done===c.tasks.length?'✅ ':''}${c.level} · 约${c.minutes}分钟 · 任务 ${done}/${c.tasks.length}</small></div>`}).join('');
  const allNodes=DATA.subjects.flatMap(s=>s.chapters.flatMap(c=>c.nodes));
  const mastered=allNodes.filter(n=>DATA.state.ledger[n.id]==='mastered').length;
  $('ledger').innerHTML=`<p class="muted">共 ${allNodes.length} 个节点，已掌握 ${mastered}</p>`+
@@ -55,9 +56,9 @@ async function refresh(keep){
 }
 function openCh(id){CUR=chapters().findIndex(c=>c.id===id);refresh()}
 function render(){
- const c=chapters()[CUR];
+ const c=chapters()[CUR];api('/api/position','POST',{subject:SUB,chapter:c.id});
  $('content').innerHTML=`
- <div class="card"><h2>第 ${c.id} 章 · ${c.title}</h2><p><b>学完能做什么：</b>${c.goal}</p>${c.lesson}</div>
+ <div class="card"><h2>第 ${c.id} 章 · ${c.title}</h2><p><b>学完能做什么：</b>${c.goal} <span class='badge'>${c.level}</span> <span class='badge'>约${c.minutes}分钟</span></p>${c.lesson}<h3>本章速查</h3><ul>${c.cheat.map(x=>`<li>${x}</li>`).join('')}</ul><p>${CUR>0?`<button class='ghost' onclick='CUR--;refresh()'>← 上一章</button>`:''}${CUR<chapters().length-1?`<button class='ghost' onclick='CUR++;refresh()'>下一章 →</button>`:''}</p></div>
  ${SUB==='docker'?`<div class="card"><h2>案例控制（${c.case}）</h2>
  <button onclick="caseAct('start')">▶ 拉取并运行案例</button>
  <button class="ghost" onclick="caseAct('status')">刷新状态</button>
@@ -65,21 +66,18 @@ function render(){
  <button class="ghost" onclick="caseAct('stop')">停止案例</button>
  <pre id="log" style="display:none"></pre></div>`:''}
  <div class="card"><h2>改动任务（程序自动验收）</h2>
- ${c.tasks.map(t=>`<div class="task"><span>${DATA.state.tasks[t.id]?'✅':'⬜'} ${t.label}</span><button class="ghost" onclick="runTask('${t.id}')">执行并验收</button></div>`).join('')}
+ ${c.tasks.map(t=>`<div class="task"><span>${DATA.state.tasks[t.id]?'✅':'⬜'} ${t.label}</span><button class="ghost" onclick="runTask('${t.id}',this)">执行并验收</button></div>`).join('')}
  <pre id="task-log" style="display:none"></pre></div>
  <div class="card"><h2>小测试（预测题）</h2>
  ${c.quiz.map((q,i)=>`<p><b>${i+1}.</b> ${q.q}</p>`+q.options.map((o,j)=>`<label><input type="radio" name="q${i}" value="${j}"> ${o}</label>`).join('')).join('')}
  <button onclick="quiz()">提交答案</button><p id="quiz-out" class="muted"></p></div>`;
 }
 function show(id,t){const e=$(id);e.style.display='block';e.textContent=t||'(无输出)'}
-async function caseAct(action){
- show('log','执行中，首次拉取/构建可能几分钟…');
+async function caseAct(action){document.querySelectorAll('button').forEach(b=>b.disabled=true); show('log','执行中，首次拉取/构建可能几分钟…');
  const r=await api('/api/case','POST',{subject:SUB,chapter:chapters()[CUR].id,action});
- show('log',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));
- refresh(true);
+ show('log',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));document.querySelectorAll('button').forEach(b=>b.disabled=false); refresh(true);
 }
-async function runTask(task){
- show('task-log','执行并验收中…');
+async function runTask(task,btn){if(btn){btn.disabled=true;btn.textContent='执行中…'} show('task-log','执行并验收中，首次拉镜像可能几分钟…');
  const r=await api('/api/task','POST',{subject:SUB,chapter:chapters()[CUR].id,task});
  show('task-log',(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||r.error||''));
  await refresh(true); render(); show('task-log',(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||''));
@@ -98,11 +96,16 @@ function renderHome(){
     const nodes=s.chapters.flatMap(c=>c.nodes);
     const mastered=nodes.filter(n=>DATA.state.ledger[n.id]==='mastered').length;
     const tasks=s.chapters.flatMap(c=>c.tasks);const done=tasks.filter(t=>DATA.state.tasks[t.id]).length;
-    return `<div class="card" style="cursor:pointer" onclick="enter('${s.id}')">
-      <h2>${s.title}</h2><p class="muted">${s.desc}</p>
-      <p>${s.chapters.length} 章 · 任务 ${done}/${tasks.length} · 已掌握节点 ${mastered}/${nodes.length}</p></div>`}).join('');
+    const pct=tasks.length?Math.round(done/tasks.length*100):0;
+    return `<div class="card" style="cursor:pointer;border-left:4px solid ${s.color}" onclick="enter('${s.id}')">
+      <h2>${s.icon} ${s.title}</h2><p class="muted">${s.desc}</p>
+      <div class="bar"><i style="width:${pct}%;background:${s.color}"></i></div>
+      <p>${s.chapters.length} 章 · 任务 ${done}/${tasks.length}（${pct}%）· 已掌握节点 ${mastered}/${nodes.length}</p></div>`}).join('')+
+   (DATA.state.last?`<p><button onclick="enter('${DATA.state.last.subject}',${DATA.state.last.chapter})">▶ 继续上次学习</button></p>`:'');
 }
-function enter(id){SUB=id;CUR=SUB==='docker'?1:0;$('home').style.display='none';$('main').style.display='grid';refresh();}
+function enter(id,chId){SUB=id;CUR=chId!=null?Math.max(0,chapters().findIndex(c=>c.id===chId)):(SUB==='docker'?1:0);$('home').style.display='none';$('main').style.display='grid';refresh();}
 async function boot(){await refresh(true);renderHome();}
+async function exportState(){const s=await api('/api/export');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='lab-progress.json';a.click()}
+async function resetState(){if(confirm('确定清空全部学习进度？')){await api('/api/reset','POST',{});refresh();}}
 boot();
 </script></body></html>

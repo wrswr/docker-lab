@@ -23,7 +23,7 @@ const CASES = {
 };
 const caseDir = (name) => path.join(DATA, 'case-' + name);
 
-function loadState() { try { return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); } catch { return { ledger: {}, quiz: {}, tasks: {} }; } }
+function loadState() { try { return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); } catch { return { ledger: {}, quiz: {}, tasks: {}, last: null }; } }
 function saveState(s) { fs.writeFileSync(STATE_FILE, JSON.stringify(s, null, 2)); }
 function mark(node, level) {
   const s = loadState(); const order = { seen: 1, practiced: 2, mastered: 3 };
@@ -164,6 +164,10 @@ const api = {
     const c = await run('docker', ['compose', 'version', '--short'], { timeout: 15000 });
     return { docker: v.ok ? v.out.trim() : null, compose: c.ok ? c.out.trim() : null, error: v.ok ? null : (v.out.slice(-300) || 'docker 命令无响应') };
   },
+
+  'POST /api/position': async (body) => { const s = loadState(); s.last = { subject: body.subject, chapter: body.chapter }; saveState(s); return { ok: true }; },
+  'POST /api/reset': async () => { saveState({ ledger: {}, quiz: {}, tasks: {}, last: null }); return { ok: true }; },
+  'GET /api/export': async () => loadState(),
   'POST /api/task': async (body) => {
     const ch = findChapter(body.subject, body.chapter);
     const task = ch && ch.tasks.find(t => t.id === body.task);
