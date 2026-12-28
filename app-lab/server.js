@@ -11,7 +11,8 @@ const STATE_FILE = path.join(DATA, 'state.json');
 const HOST = process.env.CASE_HOST || 'host.docker.internal';
 fs.mkdirSync(DATA, { recursive: true });
 
-const CHAPTERS = JSON.parse(fs.readFileSync(path.join(__dirname, 'chapters.json'), 'utf8'));
+const SUBJECTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'subjects.json'), 'utf8'));
+const findChapter = (sub, id) => { const s = SUBJECTS.find(x => x.id === sub) || SUBJECTS[0]; return s.chapters.find(c => c.id === id); };
 const CASES = {
   fastapi: { repo: 'https://github.com/Godde3s/taskflow-api.git', commit: '3d0d741', port: 8000, probe: '/health', okStatus: [200],
     env: { POSTGRES_PASSWORD: 'lab-local-password', JWT_SECRET: 'lab-local-secret-at-least-32-chars-long' } },
@@ -143,33 +144,45 @@ const ACTIONS = {
     const n = await run('docker', ['network', 'ls', '--format', '{{.Name}}'], { timeout: 30000 });
     const c = await run('docker', ['ps', '--format', '{{.Names}} {{.Status}}'], { timeout: 30000 });
     return { ok: c.ok, log: '网络:\n' + n.out + '\n容器:\n' + c.out }; },
+
+  'code': async (ch, task) => {
+    const lang = ch._subject;
+    const cmds = {
+      python: ['run', '--rm', 'python:3.11-slim', 'python', '-c', task.code],
+      php: ['run', '--rm', 'php:8.2-cli', 'php', '-r', task.code],
+      go: ['run', '--rm', 'golang:1.22-alpine', 'sh', '-c', 'mkdir -p /tmp/g && cat > /tmp/g/main.go <<\'EOF\'\n' + task.code + '\nEOF\ncd /tmp/g && go mod init lab >/dev/null 2>&1; go run main.go'],
+    };
+    const r = await run('docker', cmds[lang], { timeout: 300000 });
+    return { ok: r.ok && r.out.includes(task.expect), log: r.out.slice(-1500) };
+  },
 };
 
 const api = {
-  'GET /api/state': async () => ({ chapters: CHAPTERS.map(c => ({ ...c, quiz: c.quiz.map(q => ({ q: q.q, options: q.options })) })), state: loadState() }),
+  'GET /api/state': async () => ({ subjects: SUBJECTS.map(s => ({ ...s, chapters: s.chapters.map(c => ({ ...c, quiz: c.quiz.map(q => ({ q: q.q, options: q.options })) })) })), state: loadState() }),
   'GET /api/doctor': async () => {
     const v = await run('docker', ['version', '--format', '{{.Server.Version}}'], { timeout: 15000 });
     const c = await run('docker', ['compose', 'version', '--short'], { timeout: 15000 });
     return { docker: v.ok ? v.out.trim() : null, compose: c.ok ? c.out.trim() : null, error: v.ok ? null : (v.out.slice(-300) || 'docker 命令无响应') };
   },
   'POST /api/task': async (body) => {
-    const ch = CHAPTERS.find(c => c.id === body.chapter);
+    const ch = findChapter(body.subject, body.chapter);
     const task = ch && ch.tasks.find(t => t.id === body.task);
     if (!task || !ACTIONS[task.action]) return { ok: false, log: '未知任务' };
-    const r = await ACTIONS[task.action](ch);
+    ch._subject = body.subject || 'docker';
+    const r = await ACTIONS[task.action](ch, task);
     if (r.ok) { const s = loadState(); s.tasks[task.id] = true; saveState(s); mark(task.node, 'practiced'); }
     return r;
   },
   'POST /api/case': async (body) => { // 章节页通用案例控制：start/stop/status/logs/probe
-    const ch = CHAPTERS.find(c => c.id === body.chapter) || CHAPTERS[1];
+    const ch = findChapter(body.subject, body.chapter) || SUBJECTS[0].chapters[1];
     if (!ACTIONS[body.action]) return { ok: false, log: '未知操作' };
     return ACTIONS[body.action](ch);
   },
   'POST /api/quiz': async (body) => {
-    const ch = CHAPTERS.find(c => c.id === body.chapter);
+    const ch = findChapter(body.subject, body.chapter);
     if (!ch) return { correct: 0, total: 0 };
     const s = loadState(); let correct = 0;
-    ch.quiz.forEach((q, i) => { const ok = body.answers && body.answers[i] === q.answer; s.quiz[`${ch.id}-${i}`] = ok; if (ok) correct++; });
+    ch.quiz.forEach((q, i) => { const ok = body.answers && body.answers[i] === q.answer; s.quiz[`${body.subject}-${ch.id}-${i}`] = ok; if (ok) correct++; });
     saveState(s);
     if (correct === ch.quiz.length) ch.nodes.forEach(n => { if (loadState().ledger[n.id]) mark(n.id, 'mastered'); });
     return { correct, total: ch.quiz.length };

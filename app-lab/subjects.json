@@ -1,0 +1,1854 @@
+[
+ {
+  "id": "docker",
+  "title": "Docker 项目实验室",
+  "desc": "大章节+真实项目案例，全部走 Docker，学完能独立容器化并交付客户服务器",
+  "chapters": [
+   {
+    "id": 0,
+    "title": "地基：终端 / 端口 / HTTP",
+    "goal": "看懂命令、端口与一次 HTTP 请求",
+    "case": "fastapi",
+    "status": "active",
+    "lesson": "<p>Docker 学习的地基只有三样：<b>终端命令</b>（在容器里执行程序）、<b>端口</b>（程序对外开的门，0–65535）、<b>HTTP 请求</b>（浏览器/程序按地址+路径要数据，服务器回状态码+内容）。</p><p>状态码先记四个：200 成功、302 跳转、401 未登录、502 网关后面的服务没起来。后面所有章节的验收都靠它们。</p><p>RESTful 接口就是用路径表示资源、用方法表示动作：<code>GET /tasks</code> 查列表、<code>POST /tasks</code> 新建。本实验室只收这类项目，因为接口能自动验收。</p>",
+    "nodes": [
+     {
+      "id": "terminal",
+      "label": "在容器里执行命令",
+      "chapter": 0
+     },
+     {
+      "id": "port",
+      "label": "端口概念",
+      "chapter": 0
+     },
+     {
+      "id": "http-status",
+      "label": "HTTP 状态码",
+      "chapter": 0
+     },
+     {
+      "id": "restful",
+      "label": "RESTful 接口形态",
+      "chapter": 0
+     }
+    ],
+    "quiz": [
+     {
+      "q": "服务监听 8000 端口，浏览器访问 localhost:8000 是什么意思？",
+      "options": [
+       "访问本机 8000 号门上的程序",
+       "访问 8000 台电脑",
+       "下载 8000 个文件"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "接口返回 401 表示？",
+      "options": [
+       "服务器崩了",
+       "未登录/无权限",
+       "地址不存在"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "GET /tasks 在 RESTful 里通常表示？",
+      "options": [
+       "删除任务",
+       "查询任务列表",
+       "重启服务"
+      ],
+      "answer": 1
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t0-probe",
+      "label": "试请求 /health 并看状态码",
+      "action": "probe",
+      "node": "http-status"
+     },
+     {
+      "id": "t0-exec",
+      "label": "在 api 容器里执行命令连数据库端口",
+      "action": "exec-port",
+      "node": "terminal"
+     }
+    ]
+   },
+   {
+    "id": 1,
+    "title": "镜像与容器",
+    "goal": "把一个真实 RESTful 服务装进容器并访问它的接口",
+    "case": "fastapi",
+    "status": "active",
+    "lesson": "<p><b>镜像</b>是打包好的模板（代码+运行时+依赖），<b>容器</b>是镜像跑起来的实例。一个镜像能跑出很多容器。</p><p><b>端口映射</b> <code>8000:8000</code> 左边宿主机、右边容器。没映射，容器里的服务外面够不着。</p><p class='warn'>⚠️ 容器里的 localhost 指容器自己，不是你的电脑。</p><p class='muted'>官方文档：<a target=_blank href='https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/'>什么是镜像</a> · <a target=_blank href='https://docs.docker.com/engine/network/port-publishing/'>端口发布</a></p>",
+    "nodes": [
+     {
+      "id": "image-vs-container",
+      "label": "镜像 vs 容器",
+      "chapter": 1
+     },
+     {
+      "id": "run-service",
+      "label": "把服务跑进容器",
+      "chapter": 1
+     },
+     {
+      "id": "port-mapping",
+      "label": "端口映射",
+      "chapter": 1
+     },
+     {
+      "id": "container-lifecycle",
+      "label": "容器启停与状态",
+      "chapter": 1
+     },
+     {
+      "id": "logs",
+      "label": "看容器日志",
+      "chapter": 1
+     },
+     {
+      "id": "localhost-trap",
+      "label": "容器内 localhost 陷阱",
+      "chapter": 1
+     }
+    ],
+    "quiz": [
+     {
+      "q": "镜像和容器的关系是？",
+      "options": [
+       "容器是模板",
+       "镜像是模板，容器是运行实例",
+       "同一个东西"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "容器里访问 localhost:8000 连到的是？",
+      "options": [
+       "你的电脑",
+       "另一个容器",
+       "容器自己"
+      ],
+      "answer": 2
+     },
+     {
+      "q": "删掉容器后用同一镜像重启动？",
+      "options": [
+       "全新容器，容器内改动没了",
+       "恢复删除前状态",
+       "镜像也被删"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t1-start",
+      "label": "拉取并运行案例",
+      "action": "start",
+      "node": "run-service"
+     },
+     {
+      "id": "t1-probe",
+      "label": "接口试请求 /health",
+      "action": "probe",
+      "node": "port-mapping"
+     },
+     {
+      "id": "t1-restart",
+      "label": "重启 api 容器并验收恢复",
+      "action": "restart-verify",
+      "node": "container-lifecycle"
+     },
+     {
+      "id": "t1-logs",
+      "label": "查看容器日志",
+      "action": "logs",
+      "node": "logs"
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "title": "Dockerfile 与构建",
+    "goal": "写分层缓存友好的多阶段 Dockerfile",
+    "case": "fastapi",
+    "status": "active",
+    "lesson": "<p>Dockerfile 是做镜像的菜谱，每条指令一层。<b>层缓存</b>：没变的层直接复用，所以把不常变的依赖安装放前面、常变的代码放后面，构建才快。</p><p><b>多阶段构建</b>：第一阶段装编译工具打包，第二阶段只拷产物，镜像小且不带构建工具。固定版本标签（<code>python:3.11-slim</code>）不用 latest，保证可复现。</p><p>原版案例 Dockerfile 有 bug（复制不存在的目录），教学版已修复——审查原版、标准化，就是本章的真实教材。</p>",
+    "nodes": [
+     {
+      "id": "dockerfile-layers",
+      "label": "Dockerfile 分层",
+      "chapter": 2
+     },
+     {
+      "id": "build-cache",
+      "label": "构建缓存顺序",
+      "chapter": 2
+     },
+     {
+      "id": "multi-stage",
+      "label": "多阶段构建",
+      "chapter": 2
+     },
+     {
+      "id": "pinned-tags",
+      "label": "固定版本标签",
+      "chapter": 2
+     }
+    ],
+    "quiz": [
+     {
+      "q": "为什么先拷依赖清单再拷代码？",
+      "options": [
+       "好看",
+       "依赖层能命中缓存，构建快",
+       "必须这样"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "多阶段构建的好处？",
+      "options": [
+       "镜像更小、不带构建工具",
+       "运行更快一倍",
+       "不用写 Dockerfile"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "基础镜像用 latest 的问题？",
+      "options": [
+       "太新",
+       "不可复现，哪天就变了",
+       "下载慢"
+      ],
+      "answer": 1
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t2-show",
+      "label": "查看教学版 Dockerfile",
+      "action": "show-dockerfile",
+      "node": "dockerfile-layers"
+     },
+     {
+      "id": "t2-build",
+      "label": "重新构建 api 镜像并验收",
+      "action": "rebuild",
+      "node": "build-cache"
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "title": "数据与配置",
+    "goal": "用数据卷持久化、用 .env 管配置",
+    "case": "fastapi",
+    "status": "active",
+    "lesson": "<p>容器文件系统是临时的，删容器就没。<b>命名数据卷</b>把数据放在容器外，容器删了数据还在——数据库必须用卷。</p><p><b>配置与密钥</b>走环境变量/.env 注入，不写死在镜像和代码里。同一镜像靠不同 .env 跑开发/客户环境，这正是接单交付的基础。</p>",
+    "nodes": [
+     {
+      "id": "volumes",
+      "label": "数据卷持久化",
+      "chapter": 3
+     },
+     {
+      "id": "env-config",
+      "label": "环境变量配置",
+      "chapter": 3
+     },
+     {
+      "id": "secrets",
+      "label": "密钥不进镜像",
+      "chapter": 3
+     }
+    ],
+    "quiz": [
+     {
+      "q": "数据库数据应该放哪？",
+      "options": [
+       "容器文件系统",
+       "命名数据卷",
+       "镜像里"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "数据库密码应该？",
+      "options": [
+       "写死在 Dockerfile",
+       "环境变量注入",
+       "写在代码里"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "删掉容器（不删卷）后数据？",
+      "options": [
+       "没了",
+       "还在卷里",
+       "变成镜像"
+      ],
+      "answer": 1
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t3-env",
+      "label": "查看 api 容器注入的环境变量",
+      "action": "show-env",
+      "node": "env-config"
+     },
+     {
+      "id": "t3-volume",
+      "label": "往数据库卷写标记、重启 db 验证还在",
+      "action": "volume-verify",
+      "node": "volumes"
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "title": "容器网络",
+    "goal": "讲清端口映射与服务名 DNS",
+    "case": "fastapi",
+    "status": "active",
+    "lesson": "<p>同一 compose 网络里，容器用<b>服务名</b>互相访问：api 连数据库写 <code>db:5432</code>，Docker 内置 DNS 把 db 解析到数据库容器。IP 会变，服务名不变。</p><p>数据库端口不映射到宿主机，外面连不进来，只有同网络容器能连——这是默认安全姿势。</p>",
+    "nodes": [
+     {
+      "id": "service-dns",
+      "label": "服务名 DNS",
+      "chapter": 4
+     },
+     {
+      "id": "network-isolation",
+      "label": "网络隔离",
+      "chapter": 4
+     },
+     {
+      "id": "host-internal",
+      "label": "host.docker.internal",
+      "chapter": 4
+     }
+    ],
+    "quiz": [
+     {
+      "q": "api 连数据库应该写？",
+      "options": [
+       "localhost:5432",
+       "db:5432（服务名）",
+       "宿主机 IP"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "数据库端口不映射的好处？",
+      "options": [
+       "省电",
+       "外面连不进来，更安全",
+       "启动更快"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "容器访问宿主机服务用？",
+      "options": [
+       "localhost",
+       "host.docker.internal",
+       "127.0.0.1"
+      ],
+      "answer": 1
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t4-dns",
+      "label": "在 api 容器里解析服务名 db",
+      "action": "exec-dns",
+      "node": "service-dns"
+     },
+     {
+      "id": "t4-port",
+      "label": "从 api 容器连 db:5432",
+      "action": "exec-port",
+      "node": "network-isolation"
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "title": "Compose 编排",
+    "goal": "一键起全套、健康检查与启动顺序",
+    "case": "laravel",
+    "status": "active",
+    "lesson": "<p>Compose 用一个 YAML 描述全套服务：谁依赖谁、端口、环境变量、数据卷。<code>docker compose up -d</code> 一键起全套。</p><p><code>depends_on</code> 只管启动顺序不管就绪；要等数据库真正能连，得配 <b>healthcheck</b> + <code>condition: service_healthy</code>。本章案例换 Laravel 四容器（nginx+php-fpm+MySQL+Redis，接单标准包形态）。</p>",
+    "nodes": [
+     {
+      "id": "compose-up",
+      "label": "Compose 一键起全套",
+      "chapter": 5
+     },
+     {
+      "id": "healthcheck",
+      "label": "健康检查与就绪",
+      "chapter": 5
+     },
+     {
+      "id": "depends-on",
+      "label": "depends_on 的边界",
+      "chapter": 5
+     }
+    ],
+    "quiz": [
+     {
+      "q": "depends_on 保证什么？",
+      "options": [
+       "依赖服务完全就绪",
+       "只保证先启动",
+       "保证不报错"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "等数据库真正能连要靠？",
+      "options": [
+       "sleep 10",
+       "healthcheck+service_healthy",
+       "重启"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "compose 文件里密钥应该？",
+      "options": [
+       "明文写死",
+       "${变量} 从 .env 注入",
+       "写注释里"
+      ],
+      "answer": 1
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t5-start",
+      "label": "拉取并运行 Laravel 四容器案例",
+      "action": "start",
+      "node": "compose-up"
+     },
+     {
+      "id": "t5-probe",
+      "label": "验收接口 /api/me 返回 401",
+      "action": "probe",
+      "node": "healthcheck"
+     }
+    ]
+   },
+   {
+    "id": 6,
+    "title": "数据库与缓存接入",
+    "goal": "容器化数据层并验证数据不丢",
+    "case": "fastapi",
+    "status": "active",
+    "lesson": "<p>数据层容器化三件事：数据卷持久化、健康检查就绪、端口不外露。缓存 Redis 同理，但缓存丢了可重建，卷不是必需。</p><p>验证方法：连进数据库执行查询、连进 Redis 执行 PING——能查才算接入成功，不是看容器绿了就算。</p>",
+    "nodes": [
+     {
+      "id": "db-container",
+      "label": "数据库容器化",
+      "chapter": 6
+     },
+     {
+      "id": "cache-container",
+      "label": "缓存接入",
+      "chapter": 6
+     },
+     {
+      "id": "data-survive",
+      "label": "数据不丢验证",
+      "chapter": 6
+     }
+    ],
+    "quiz": [
+     {
+      "q": "验证数据库接入成功靠？",
+      "options": [
+       "容器状态 Up",
+       "真连进去查一次",
+       "看日志没报错"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "Redis 缓存数据卷？",
+      "options": [
+       "必须",
+       "可有可无，丢了重建",
+       "禁止"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "数据库容器删了重建，卷还在，数据？",
+      "options": [
+       "没了",
+       "还在",
+       "要重装"
+      ],
+      "answer": 1
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t6-pg",
+      "label": "连进 PostgreSQL 执行查询",
+      "action": "exec-pg",
+      "node": "db-container"
+     },
+     {
+      "id": "t6-redis",
+      "label": "连进 Redis 执行 PING",
+      "action": "exec-redis",
+      "node": "cache-container"
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "title": "注册中心与网关",
+    "goal": "搭建服务发现与统一入口",
+    "case": "fastapi",
+    "status": "active",
+    "lesson": "<p>服务多了以后，调用方不能写死每个服务地址。<b>注册中心</b>管服务发现（谁在哪、活没活），<b>网关</b>管统一入口（一个域名进、内部转发、鉴权限流）。</p><p>本章用 nginx 做最小网关：外部只访问网关 8080，网关按路径转发到 api 服务名。原理与 Spring Cloud Gateway/Nacos 一致，先懂形态再上重型组件。</p>",
+    "nodes": [
+     {
+      "id": "gateway",
+      "label": "网关统一入口",
+      "chapter": 7
+     },
+     {
+      "id": "service-discovery",
+      "label": "服务发现概念",
+      "chapter": 7
+     },
+     {
+      "id": "reverse-proxy",
+      "label": "反向代理",
+      "chapter": 7
+     }
+    ],
+    "quiz": [
+     {
+      "q": "网关解决什么？",
+      "options": [
+       "统一入口、转发、鉴权",
+       "存数据",
+       "编译代码"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "注册中心管什么？",
+      "options": [
+       "服务在哪、活没活",
+       "页面样式",
+       "镜像构建"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "网关转发到后端靠？",
+      "options": [
+       "写死 IP",
+       "服务名 DNS",
+       "重启"
+      ],
+      "answer": 1
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t7-gateway",
+      "label": "启动 nginx 网关并经 8080 访问 /health",
+      "action": "gateway",
+      "node": "gateway"
+     }
+    ]
+   },
+   {
+    "id": 8,
+    "title": "服务间调用与容错",
+    "goal": "配置超时、重试、熔断并验证",
+    "case": "fastapi",
+    "status": "active",
+    "lesson": "<p>服务间调用默认会失败：对方慢、挂、重启中。容错三件套：<b>超时</b>（等多久放弃）、<b>重试</b>（失败再试几次，注意幂等）、<b>熔断</b>（对方持续失败就快速失败，别拖垮自己）。</p><p>本章实测故障形态：停掉 api，经网关访问得到 502；恢复 api 后自动通——先亲眼见故障，再谈配置。</p>",
+    "nodes": [
+     {
+      "id": "timeout-retry",
+      "label": "超时与重试",
+      "chapter": 8
+     },
+     {
+      "id": "circuit-breaker",
+      "label": "熔断概念",
+      "chapter": 8
+     },
+     {
+      "id": "fault-502",
+      "label": "故障形态 502",
+      "chapter": 8
+     }
+    ],
+    "quiz": [
+     {
+      "q": "重试要注意什么？",
+      "options": [
+       "随便重试",
+       "幂等，非幂等会重复下单",
+       "重试越多次越好"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "熔断的作用？",
+      "options": [
+       "对方持续失败时快速失败",
+       "加速",
+       "加密"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "网关返回 502 通常表示？",
+      "options": [
+       "网关后面的服务没起来",
+       "密码错误",
+       "页面不存在"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t8-fault",
+      "label": "停 api→网关 502→恢复 api 全流程验证",
+      "action": "fault-cycle",
+      "node": "fault-502"
+     }
+    ]
+   },
+   {
+    "id": 9,
+    "title": "日志、排错与资源限制",
+    "goal": "定位启动失败、限制 CPU/内存",
+    "case": "fastapi",
+    "status": "active",
+    "lesson": "<p>排错固定流程：看状态（ps）→ 看日志（logs）→ 查端口 → 进容器看文件/环境 → 测网络连通 → 查数据卷。不要瞎猜重启。</p><p><b>资源限制</b>给容器设内存/CPU 上限，一个服务失控不拖垮整机——客户服务器上多项目共存时这是底线。</p>",
+    "nodes": [
+     {
+      "id": "troubleshoot-flow",
+      "label": "排错固定流程",
+      "chapter": 9
+     },
+     {
+      "id": "resource-limits",
+      "label": "资源限制",
+      "chapter": 9
+     },
+     {
+      "id": "stats",
+      "label": "看容器资源占用",
+      "chapter": 9
+     }
+    ],
+    "quiz": [
+     {
+      "q": "容器起不来第一步？",
+      "options": [
+       "重装 Docker",
+       "看 ps 和 logs",
+       "删数据卷"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "资源限制防什么？",
+      "options": [
+       "一个服务吃光整机",
+       "黑客",
+       "断电"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "depends_on 了但连不上数据库，先查？",
+      "options": [
+       "数据库健康检查/日志",
+       "换电脑",
+       "改端口"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t9-stats",
+      "label": "查看容器资源占用并给 api 设内存上限",
+      "action": "resource-limit",
+      "node": "resource-limits"
+     },
+     {
+      "id": "t9-logs",
+      "label": "查看日志定位状态",
+      "action": "logs",
+      "node": "troubleshoot-flow"
+     }
+    ]
+   },
+   {
+    "id": 10,
+    "title": "镜像仓库与发布",
+    "goal": "打标签、推送、拉取部署",
+    "case": "fastapi",
+    "status": "active",
+    "lesson": "<p>镜像发布流程：build → <b>tag 版本号</b>（不用 latest 当版本）→ push 到仓库 → 目标机器 pull → 用新标签启动。回滚就是换回旧标签。</p><p>本章起一个本地 registry 容器完整走一遍 push/pull，原理与推 Docker Hub/阿里云镜像仓库一致。</p>",
+    "nodes": [
+     {
+      "id": "image-tag",
+      "label": "镜像打版本标签",
+      "chapter": 10
+     },
+     {
+      "id": "registry-push-pull",
+      "label": "仓库推送拉取",
+      "chapter": 10
+     },
+     {
+      "id": "rollback-tag",
+      "label": "标签回滚",
+      "chapter": 10
+     }
+    ],
+    "quiz": [
+     {
+      "q": "发布镜像为什么打版本号？",
+      "options": [
+       "好看",
+       "可追溯、可回滚",
+       "下载快"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "回滚到上一版怎么做？",
+      "options": [
+       "换回旧标签启动",
+       "重写代码",
+       "删数据库"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "客户机器部署需要装开发环境吗？",
+      "options": [
+       "需要",
+       "不需要，只装 Docker 拉镜像",
+       "需要装数据库"
+      ],
+      "answer": 1
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t10-registry",
+      "label": "本地仓库 push/pull 完整走一遍",
+      "action": "registry-cycle",
+      "node": "registry-push-pull"
+     }
+    ]
+   },
+   {
+    "id": 11,
+    "title": "多节点与集群（选修）",
+    "goal": "kind/k3d 模拟多主机，衔接 K8s",
+    "case": "fastapi",
+    "status": "active",
+    "lesson": "<p>单机 compose 解决不了机器宕机和弹性扩缩，这才轮到集群：多台机器组池、服务多副本、挂了自动调度到别的机器。Kubernetes 是事实标准，kind/k3d 能在单机模拟多节点学习。</p><p>接单场景单机 compose 足够，本章选修：先理解概念与形态（副本、调度、自愈），真需要时再深入。</p>",
+    "nodes": [
+     {
+      "id": "replicas",
+      "label": "多副本概念",
+      "chapter": 11
+     },
+     {
+      "id": "scheduling",
+      "label": "调度与自愈",
+      "chapter": 11
+     },
+     {
+      "id": "k8s-when",
+      "label": "何时需要 K8s",
+      "chapter": 11
+     }
+    ],
+    "quiz": [
+     {
+      "q": "集群主要解决？",
+      "options": [
+       "机器宕机与扩缩容",
+       "代码写得快",
+       "页面好看"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "接单小项目通常？",
+      "options": [
+       "必须 K8s",
+       "单机 compose 足够",
+       "不用 Docker"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "多副本挂了一个，集群会？",
+      "options": [
+       "全站停",
+       "自动补一个副本",
+       "删数据"
+      ],
+      "answer": 1
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t11-inspect",
+      "label": "查看当前网络与容器拓扑",
+      "action": "inspect-topology",
+      "node": "replicas"
+     }
+    ]
+   },
+   {
+    "id": 12,
+    "title": "客户交付与运维",
+    "goal": "镜像+compose 一键部署、更新与回滚",
+    "case": "thinkphp",
+    "status": "active",
+    "lesson": "<p>交付形态：镜像 + compose + .env 模板 + 一键部署说明，客户服务器只装 Docker。更新流程：本地构建打新标签 → 推仓库/导镜像包 → 客户机拉取 → 更新前备份数据卷 → 切新版本 → 健康检查 → 失败切回旧标签。</p><p>安全底线：数据库端口不外露、非 root、密钥只在客户机 .env、入口走反向代理 HTTPS。本章用 ThinkPHP 案例（接单常见形态）走交付验收。</p>",
+    "nodes": [
+     {
+      "id": "delivery-package",
+      "label": "交付包形态",
+      "chapter": 12
+     },
+     {
+      "id": "update-rollback",
+      "label": "更新与回滚流程",
+      "chapter": 12
+     },
+     {
+      "id": "backup-before-update",
+      "label": "更新前备份",
+      "chapter": 12
+     },
+     {
+      "id": "delivery-security",
+      "label": "交付安全底线",
+      "chapter": 12
+     }
+    ],
+    "quiz": [
+     {
+      "q": "客户服务器需要装什么？",
+      "options": [
+       "PHP+MySQL 全套",
+       "只装 Docker",
+       "开发工具"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "更新前必须先？",
+      "options": [
+       "备份数据卷",
+       "删旧镜像",
+       "通知所有人"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "新版本健康检查失败应该？",
+      "options": [
+       "硬撑",
+       "切回旧标签回滚",
+       "重启服务器"
+      ],
+      "answer": 1
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t12-start",
+      "label": "拉取并运行 ThinkPHP 交付案例",
+      "action": "start",
+      "node": "delivery-package"
+     },
+     {
+      "id": "t12-probe",
+      "label": "验收首页响应（302 跳安装页）",
+      "action": "probe",
+      "node": "update-rollback"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "python",
+  "title": "Python",
+  "desc": "从语法到 FastAPI 接口，任务在 Python 容器里真跑",
+  "chapters": [
+   {
+    "id": 1,
+    "title": "变量、类型与字符串",
+    "goal": "写出第一段能跑的 Python",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>Python 不用声明类型，变量直接赋值。常用类型：int、float、str、bool、list、dict。字符串用 f-string 拼接：<code>f\"{name}={age}\"</code>。</p><p>任务在 python:3.11 容器里真跑，不用在电脑装 Python。</p>",
+    "nodes": [
+     {
+      "id": "py-var",
+      "label": "变量与类型",
+      "chapter": 1
+     },
+     {
+      "id": "py-str",
+      "label": "f-string",
+      "chapter": 1
+     }
+    ],
+    "quiz": [
+     {
+      "q": "Python 声明变量要写类型吗？",
+      "options": [
+       "要",
+       "不用，直接赋值",
+       "只能写 int"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "f-string 写法是？",
+      "options": [
+       "f\"{x}\"",
+       "\"$x\"",
+       "\"%x\""
+      ],
+      "answer": 0
+     },
+     {
+      "q": "查类型用？",
+      "options": [
+       "type()",
+       "typeof",
+       "class()"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "py1-t1",
+      "label": "运行：变量与 f-string",
+      "action": "code",
+      "node": "py-str",
+      "code": "name='lab'; age=3; print(f'{name}={age}')",
+      "expect": "lab=3"
+     },
+     {
+      "id": "py1-t2",
+      "label": "运行：列表求和",
+      "action": "code",
+      "node": "py-var",
+      "code": "print(sum([1,2,3,4]))",
+      "expect": "10"
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "title": "流程控制与函数",
+    "goal": "用 if/for/def 组织逻辑",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>缩进决定代码块。函数用 def 定义、return 返回。for 直接遍历列表，range 生成序列。</p>",
+    "nodes": [
+     {
+      "id": "py-flow",
+      "label": "if/for",
+      "chapter": 2
+     },
+     {
+      "id": "py-func",
+      "label": "函数定义",
+      "chapter": 2
+     }
+    ],
+    "quiz": [
+     {
+      "q": "Python 代码块靠什么划分？",
+      "options": [
+       "大括号",
+       "缩进",
+       "分号"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "定义函数关键字？",
+      "options": [
+       "func",
+       "def",
+       "function"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "遍历列表用？",
+      "options": [
+       "for x in list",
+       "foreach",
+       "loop"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "py2-t1",
+      "label": "运行：函数+循环求偶数和",
+      "action": "code",
+      "node": "py-func",
+      "code": "def evens(n):\n return sum(i for i in range(n+1) if i%2==0)\nprint(evens(10))",
+      "expect": "30"
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "title": "数据结构：列表/字典/集合",
+    "goal": "选对容器存数据",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>list 有序可重复，dict 键值对，set 去重。推导式一行生成新列表/字典，是 Python 标志性写法。</p>",
+    "nodes": [
+     {
+      "id": "py-list",
+      "label": "列表与推导式",
+      "chapter": 3
+     },
+     {
+      "id": "py-dict",
+      "label": "字典",
+      "chapter": 3
+     },
+     {
+      "id": "py-set",
+      "label": "集合去重",
+      "chapter": 3
+     }
+    ],
+    "quiz": [
+     {
+      "q": "去重用？",
+      "options": [
+       "list",
+       "set",
+       "dict"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "字典取值？",
+      "options": [
+       "d[key]",
+       "d.key",
+       "d->key"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "推导式是？",
+      "options": [
+       "[x*2 for x in xs]",
+       "for 循环的别名",
+       "装饰器"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "py3-t1",
+      "label": "运行：推导式+集合去重",
+      "action": "code",
+      "node": "py-list",
+      "code": "print(sorted({x%3 for x in range(10)}))",
+      "expect": "[0, 1, 2]"
+     },
+     {
+      "id": "py3-t2",
+      "label": "运行：字典计数",
+      "action": "code",
+      "node": "py-dict",
+      "code": "from collections import Counter; print(Counter('aab')['a'])",
+      "expect": "2"
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "title": "面向对象与异常",
+    "goal": "用 class 建模，try 兜底",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>class 定义类，__init__ 是构造器，self 是实例自己。异常用 try/except 捕获，别让程序裸崩。</p>",
+    "nodes": [
+     {
+      "id": "py-class",
+      "label": "类与实例",
+      "chapter": 4
+     },
+     {
+      "id": "py-except",
+      "label": "异常处理",
+      "chapter": 4
+     }
+    ],
+    "quiz": [
+     {
+      "q": "构造器名字？",
+      "options": [
+       "__init__",
+       "init",
+       "constructor"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "self 表示？",
+      "options": [
+       "类本身",
+       "当前实例",
+       "全局变量"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "捕获异常用？",
+      "options": [
+       "try/except",
+       "catch",
+       "error()"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "py4-t1",
+      "label": "运行：类与方法",
+      "action": "code",
+      "node": "py-class",
+      "code": "class Box:\n def __init__(self,w): self.w=w\n def area(self): return self.w*self.w\nprint(Box(5).area())",
+      "expect": "25"
+     },
+     {
+      "id": "py4-t2",
+      "label": "运行：异常捕获",
+      "action": "code",
+      "node": "py-except",
+      "code": "try:\n 1/0\nexcept ZeroDivisionError:\n print('caught')",
+      "expect": "caught"
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "title": "文件、模块与包",
+    "goal": "读写文件，组织多文件项目",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>open() 读写文件，with 自动关闭。import 导入模块，pip 装第三方包——在 Docker 里依赖写 requirements.txt 构建时安装。</p>",
+    "nodes": [
+     {
+      "id": "py-file",
+      "label": "文件读写",
+      "chapter": 5
+     },
+     {
+      "id": "py-module",
+      "label": "模块与 import",
+      "chapter": 5
+     }
+    ],
+    "quiz": [
+     {
+      "q": "读文件推荐？",
+      "options": [
+       "with open() as f",
+       "手动 close 也不关",
+       "print 文件名"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "第三方包清单文件？",
+      "options": [
+       "requirements.txt",
+       "package.json",
+       "composer.json"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "导入模块用？",
+      "options": [
+       "import",
+       "include",
+       "require"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "py5-t1",
+      "label": "运行：写文件再读回",
+      "action": "code",
+      "node": "py-file",
+      "code": "open('/tmp/a.txt','w').write('hello'); print(open('/tmp/a.txt').read())",
+      "expect": "hello"
+     }
+    ]
+   },
+   {
+    "id": 6,
+    "title": "FastAPI 接口开发",
+    "goal": "写出带路由的 RESTful 接口",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>FastAPI 用装饰器声明路由：<code>@app.get('/items')</code>。自动生成 /docs 接口文档，Pydantic 做参数校验。本实验室的 Docker 案例就是 FastAPI 项目，学完这章能看懂它。</p>",
+    "nodes": [
+     {
+      "id": "py-fastapi-route",
+      "label": "FastAPI 路由",
+      "chapter": 6
+     },
+     {
+      "id": "py-pydantic",
+      "label": "参数校验",
+      "chapter": 6
+     }
+    ],
+    "quiz": [
+     {
+      "q": "声明 GET 路由用？",
+      "options": [
+       "@app.get('/x')",
+       "route.get",
+       "@GET"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "接口文档地址？",
+      "options": [
+       "/docs",
+       "/help",
+       "/api"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "参数校验靠？",
+      "options": [
+       "Pydantic 模型",
+       "手写 if 全部",
+       "不校验"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "py6-t1",
+      "label": "运行：模拟路由表匹配",
+      "action": "code",
+      "node": "py-fastapi-route",
+      "code": "routes={'/health':'ok','/tasks':'list'}; print(routes['/health'])",
+      "expect": "ok"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "php",
+  "title": "PHP",
+  "desc": "从语法到 Laravel/ThinkPHP，接单主力语言，任务在 PHP 容器里真跑",
+  "chapters": [
+   {
+    "id": 1,
+    "title": "语法、变量与数组",
+    "goal": "写出第一段能跑的 PHP",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>PHP 变量以 $ 开头，语句以分号结束，字符串拼接用点号。数组是万能容器：索引数组和关联数组（键值对）是同一种类型。</p><p>任务在 php:8.2 容器里真跑。</p>",
+    "nodes": [
+     {
+      "id": "php-var",
+      "label": "变量与拼接",
+      "chapter": 1
+     },
+     {
+      "id": "php-array",
+      "label": "数组",
+      "chapter": 1
+     }
+    ],
+    "quiz": [
+     {
+      "q": "PHP 变量前缀？",
+      "options": [
+       "$",
+       "@",
+       "#"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "字符串拼接用？",
+      "options": [
+       "+",
+       ".",
+       "&"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "关联数组写法？",
+      "options": [
+       "['k'=>'v']",
+       "{k:v}",
+       "(k=v)"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "php1-t1",
+      "label": "运行：变量与拼接",
+      "action": "code",
+      "node": "php-var",
+      "code": "$n='lab'; echo $n.'='.strlen($n);",
+      "expect": "lab=3"
+     },
+     {
+      "id": "php1-t2",
+      "label": "运行：数组求和",
+      "action": "code",
+      "node": "php-array",
+      "code": "echo array_sum([1,2,3,4]);",
+      "expect": "10"
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "title": "函数与面向对象",
+    "goal": "用 function/class 组织代码",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>函数 function 定义，类 class、构造器 __construct，属性方法用 -> 访问。Laravel/ThinkPHP 全是面向对象，先过这一关。</p>",
+    "nodes": [
+     {
+      "id": "php-func",
+      "label": "函数",
+      "chapter": 2
+     },
+     {
+      "id": "php-class",
+      "label": "类与对象",
+      "chapter": 2
+     }
+    ],
+    "quiz": [
+     {
+      "q": "构造器名字？",
+      "options": [
+       "__construct",
+       "init",
+       "new"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "对象调用方法用？",
+      "options": [
+       "->",
+       ".",
+       ":: 只能"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "定义函数关键字？",
+      "options": [
+       "function",
+       "def",
+       "func"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "php2-t1",
+      "label": "运行：类与方法",
+      "action": "code",
+      "node": "php-class",
+      "code": "class Box{public $w;function __construct($w){$this->w=$w;}function area(){return $this->w*$this->w;}} echo (new Box(5))->area();",
+      "expect": "25"
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "title": "请求、响应与路由",
+    "goal": "理解 Web 请求怎么进 PHP",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>浏览器请求经 nginx 转给 php-fpm，PHP 用 $_GET/$_POST 拿参数，echo 输出响应。框架的路由就是把 URL 路径映射到控制器方法。</p>",
+    "nodes": [
+     {
+      "id": "php-request",
+      "label": "请求参数",
+      "chapter": 3
+     },
+     {
+      "id": "php-route",
+      "label": "路由概念",
+      "chapter": 3
+     }
+    ],
+    "quiz": [
+     {
+      "q": "GET 参数在？",
+      "options": [
+       "$_GET",
+       "$_POST",
+       "$_FILES"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "php-fpm 的角色？",
+      "options": [
+       "执行 PHP 的进程管理器",
+       "数据库",
+       "浏览器"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "路由的作用？",
+      "options": [
+       "URL 映射到控制器",
+       "加密",
+       "缓存"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "php3-t1",
+      "label": "运行：模拟路由分发",
+      "action": "code",
+      "node": "php-route",
+      "code": "$r=['/users'=>'list','/health'=>'ok']; echo $r['/health'];",
+      "expect": "ok"
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "title": "PDO 数据库操作",
+    "goal": "安全地查数据库",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>PDO 是 PHP 操作数据库的统一接口。<b>预处理语句</b>（prepare + 参数绑定）防 SQL 注入，永远不要把用户输入拼进 SQL 字符串。</p>",
+    "nodes": [
+     {
+      "id": "php-pdo",
+      "label": "PDO 连接",
+      "chapter": 4
+     },
+     {
+      "id": "php-prepare",
+      "label": "预处理防注入",
+      "chapter": 4
+     }
+    ],
+    "quiz": [
+     {
+      "q": "防 SQL 注入靠？",
+      "options": [
+       "预处理参数绑定",
+       "转义一下就行",
+       "不管"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "PDO 是？",
+      "options": [
+       "数据库统一接口",
+       "框架",
+       "模板引擎"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "拼 SQL 字符串的危险？",
+      "options": [
+       "注入攻击",
+       "慢",
+       "没危险"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "php4-t1",
+      "label": "运行：SQLite 内存库查询（PDO）",
+      "action": "code",
+      "node": "php-pdo",
+      "code": "$db=new PDO('sqlite::memory:');$db->exec('create table t(x)');$db->exec(\"insert into t values(42)\");echo $db->query('select x from t')->fetchColumn();",
+      "expect": "42"
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "title": "Laravel / ThinkPHP 入门",
+    "goal": "看懂接单项目结构",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>两大框架同构：路由 routes → 控制器 Controller → 模型 Model → 数据库。Laravel 用 artisan 命令行，ThinkPHP 约定式路由（控制器目录+方法名）。本实验室 Docker 案例里两个都有，学完能对照看。</p>",
+    "nodes": [
+     {
+      "id": "php-mvc",
+      "label": "MVC 结构",
+      "chapter": 5
+     },
+     {
+      "id": "php-artisan",
+      "label": "命令行工具",
+      "chapter": 5
+     }
+    ],
+    "quiz": [
+     {
+      "q": "请求先到哪？",
+      "options": [
+       "路由",
+       "数据库",
+       "模板"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "Laravel 命令行叫？",
+      "options": [
+       "artisan",
+       "think",
+       "composer"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "ThinkPHP 路由特点？",
+      "options": [
+       "约定式控制器",
+       "必须写注解",
+       "没有路由"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "php5-t1",
+      "label": "运行：模拟 MVC 分发",
+      "action": "code",
+      "node": "php-mvc",
+      "code": "class C{function index(){return 'hello';}} $c=new C(); echo $c->index();",
+      "expect": "hello"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "go",
+  "title": "Go",
+  "desc": "语法、并发、HTTP 服务，任务在 Go 容器里真编译运行",
+  "chapters": [
+   {
+    "id": 1,
+    "title": "语法、变量与函数",
+    "goal": "写出第一段能跑的 Go",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>Go 静态类型、编译成单个二进制，部署极简。变量 := 短声明，函数多返回值（值+error）是标志性风格。</p><p>任务在 golang 容器里真编译运行。</p>",
+    "nodes": [
+     {
+      "id": "go-var",
+      "label": "变量与类型",
+      "chapter": 1
+     },
+     {
+      "id": "go-func",
+      "label": "函数多返回值",
+      "chapter": 1
+     }
+    ],
+    "quiz": [
+     {
+      "q": "短变量声明用？",
+      "options": [
+       ":=",
+       "=",
+       "var 只能"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "Go 程序入口？",
+      "options": [
+       "func main()",
+       "start()",
+       "init 必须"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "错误处理风格？",
+      "options": [
+       "返回 error 值",
+       "抛异常",
+       "忽略"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "go1-t1",
+      "label": "运行：函数与多返回值",
+      "action": "code",
+      "node": "go-func",
+      "code": "package main\nimport \"fmt\"\nfunc add(a,b int)(int,error){return a+b,nil}\nfunc main(){v,_:=add(20,22);fmt.Println(v)}",
+      "expect": "42"
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "title": "结构体、切片与映射",
+    "goal": "Go 的数据建模",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>struct 定义结构体，slice 是动态数组，map 是键值对。没有类，方法挂在结构体上。</p>",
+    "nodes": [
+     {
+      "id": "go-struct",
+      "label": "结构体",
+      "chapter": 2
+     },
+     {
+      "id": "go-slice-map",
+      "label": "切片与映射",
+      "chapter": 2
+     }
+    ],
+    "quiz": [
+     {
+      "q": "动态数组叫？",
+      "options": [
+       "slice",
+       "list",
+       "array 只能"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "键值对叫？",
+      "options": [
+       "map",
+       "dict",
+       "hash"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "Go 有类吗？",
+      "options": [
+       "有",
+       "没有，用 struct+方法",
+       "只有接口"
+      ],
+      "answer": 1
+     }
+    ],
+    "tasks": [
+     {
+      "id": "go2-t1",
+      "label": "运行：结构体与切片求和",
+      "action": "code",
+      "node": "go-struct",
+      "code": "package main\nimport \"fmt\"\ntype Box struct{W int}\nfunc (b Box) Area()int{return b.W*b.W}\nfunc main(){fmt.Println(Box{5}.Area())}",
+      "expect": "25"
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "title": "并发：goroutine 与 channel",
+    "goal": "Go 的看家本领",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>go 关键字启动 goroutine，channel 在并发间传数据。口号：不要靠共享内存通信，要靠通信共享内存。</p>",
+    "nodes": [
+     {
+      "id": "go-goroutine",
+      "label": "goroutine",
+      "chapter": 3
+     },
+     {
+      "id": "go-channel",
+      "label": "channel",
+      "chapter": 3
+     }
+    ],
+    "quiz": [
+     {
+      "q": "启动 goroutine 用？",
+      "options": [
+       "go f()",
+       "thread f()",
+       "async f()"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "并发传数据靠？",
+      "options": [
+       "channel",
+       "全局变量",
+       "文件"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "Go 并发口号？",
+      "options": [
+       "通信共享内存",
+       "共享内存通信",
+       "不用并发"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "go3-t1",
+      "label": "运行：channel 传值",
+      "action": "code",
+      "node": "go-channel",
+      "code": "package main\nimport \"fmt\"\nfunc main(){ch:=make(chan int);go func(){ch<-42}();fmt.Println(<-ch)}",
+      "expect": "42"
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "title": "HTTP 服务与模块",
+    "goal": "用标准库写接口，打包部署",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>标准库 net/http 就能写 RESTful 服务，不依赖框架。go.mod 管依赖，go build 出单个二进制——塞进 Docker 镜像可以小到几 MB，接单交付很香。</p>",
+    "nodes": [
+     {
+      "id": "go-http",
+      "label": "net/http 服务",
+      "chapter": 4
+     },
+     {
+      "id": "go-module",
+      "label": "模块与构建",
+      "chapter": 4
+     }
+    ],
+    "quiz": [
+     {
+      "q": "写 HTTP 服务必须用框架吗？",
+      "options": [
+       "必须",
+       "标准库就够",
+       "不能写"
+      ],
+      "answer": 1
+     },
+     {
+      "q": "依赖清单文件？",
+      "options": [
+       "go.mod",
+       "package.json",
+       "requirements.txt"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "构建产物？",
+      "options": [
+       "单个二进制",
+       "一堆 dll",
+       "源码"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "go4-t1",
+      "label": "运行：模拟路由处理",
+      "action": "code",
+      "node": "go-http",
+      "code": "package main\nimport \"fmt\"\nfunc main(){routes:=map[string]string{\"/health\":\"ok\"};fmt.Println(routes[\"/health\"])}",
+      "expect": "ok"
+     }
+    ]
+   }
+  ]
+ }
+]

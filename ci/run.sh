@@ -35,6 +35,11 @@ case "$case_name" in
       curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"chapter\":$1,\"task\":\"$2\"}" | grep -q '"ok":true' || fail "lab-task-$2"
     done
     curl -fs http://localhost:7071/api/state | grep -q '"id":12' || fail lab-chapters
+
+    for t in "python 1 py1-t1" "php 1 php1-t1" "go 1 go1-t1"; do
+      set -- $t
+      curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"
+    done
     curl -fs -X POST http://localhost:7071/api/case/stop -H 'Content-Type: application/json' -d '{}' >/dev/null || true
     (cd app-lab && docker compose down -v) || true
     ;;
