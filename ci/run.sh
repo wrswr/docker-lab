@@ -19,6 +19,7 @@ case "$case_name" in
     [ "$ok" = 1 ] || fail health
     curl -fs -o /dev/null http://localhost:8000/docs || fail docs
 
+    (cd app && docker compose down -v) || true
     # 阶段1：实验室 App 自身验证（构建 agent、启动、经 API 拉起案例并断言）
     (cd app-lab && docker compose up -d --build) || fail lab-up
     ok=0; for i in $(seq 1 30); do curl -fs http://localhost:7071/api/state >/dev/null && { ok=1; break; }; sleep 2; done
