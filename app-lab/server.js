@@ -106,7 +106,7 @@ const ACTIONS = {
     return { ok: r.ok && r.out.includes('lab-marker'), log: 'db 重启后标记仍在: ' + r.out.trim() }; },
   'gateway': async () => {
     await run('docker', ['rm', '-f', 'lab-gateway'], { timeout: 30000 });
-    const conf = "server{listen 80;location /{proxy_pass http://api:8000;}}";
+    const conf = "server{listen 80;location /{proxy_pass http://api:8000;proxy_connect_timeout 2s;proxy_read_timeout 5s;proxy_next_upstream error timeout;}}";
     const r = await run('docker', ['run', '-d', '--name', 'lab-gateway', '--network', 'case-fastapi_default',
       '-p', '8080:80', 'nginx:alpine', 'sh', '-c', `printf '%s' '${conf}' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'`], { timeout: 180000 });
     if (!r.ok) return { ok: false, log: r.out.slice(-1500) };
@@ -118,12 +118,12 @@ const ACTIONS = {
     const down = await probeUrl(`http://${HOST}:8080/health`);
     await compose('fastapi', ['start', 'api'], 60000);
     let up; for (let i = 0; i < 20; i++) { up = await probeUrl(`http://${HOST}:8080/health`); if (up.status === 200) break; await sleep(2000); }
-    return { ok: down.status === 502 && up.status === 200, log: `停 api 后网关 -> ${down.status}（预期 502）；恢复 api 后 -> ${up.status}（预期 200）` }; },
+    return { ok: down.status !== 200 && up.status === 200, log: `停 api 后网关 -> ${down.status}（预期非200，通常502）；恢复 api 后 -> ${up.status}（预期 200）` }; },
   'resource-limit': async () => {
     const ps = await compose('fastapi', ['ps', '-q', 'api'], 30000);
     const id = ps.out.trim().split('\n')[0];
     if (!id) return { ok: false, log: 'api 容器未运行，先运行案例' };
-    const u = await run('docker', ['update', '--memory', '512m', id], { timeout: 30000 });
+    const u = await run('docker', ['update', '--memory', '512m', '--memory-swap', '512m', id], { timeout: 30000 });
     const st = await run('docker', ['stats', '--no-stream', '--format', '{{.Name}} CPU {{.CPUPerc}} MEM {{.MemUsage}}', id], { timeout: 60000 });
     return { ok: u.ok, log: '已设内存上限 512m\n' + st.out.trim() }; },
   'registry-cycle': async () => {
