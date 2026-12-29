@@ -152,6 +152,7 @@ const ACTIONS = {
       php: ['run', '--rm', 'php:8.2-cli', 'php', '-r', task.code],
       go: ['run', '--rm', 'golang:1.22-alpine', 'sh', '-c', 'mkdir -p /tmp/g && cat > /tmp/g/main.go <<\'EOF\'\n' + task.code + '\nEOF\ncd /tmp/g && go mod init lab >/dev/null 2>&1; go run main.go'],
       nginx: ['run', '--rm', 'nginx:alpine', 'sh', '-c', task.code],
+      shell: ['run', '--rm', 'alpine:3.20', 'sh', '-c', task.code],
     };
     const r = (lang === 'mysql' || lang === 'redis')
       ? await run('sh', ['-c', task.code], { timeout: 300000 })

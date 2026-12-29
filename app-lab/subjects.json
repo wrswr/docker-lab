@@ -2993,5 +2993,306 @@
     ]
    }
   ]
+ },
+ {
+  "id": "shell",
+  "title": "Shell 脚本",
+  "desc": "Linux 命令行语言：管道、三剑客、部署备份脚本，任务在 Alpine 容器真跑",
+  "icon": "🐚",
+  "color": "#4eaa25",
+  "chapters": [
+   {
+    "id": 1,
+    "title": "Shell 是什么：命令、变量与管道",
+    "goal": "会拼命令完成日常操作",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>Shell 是 Linux 的命令行语言，Dockerfile 的 RUN、容器里敲的命令都是它。变量 <code>name=lab</code>（等号两边不能有空格），用 <code>$name</code> 取值。管道 <code>|</code> 把前一个命令的输出喂给下一个。</p>",
+    "example": "管道像流水线：洗菜→切菜→下锅，每个工位只做一件事，串起来完成整道菜。",
+    "minutes": 55,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "sh-var",
+      "label": "变量",
+      "chapter": 1
+     },
+     {
+      "id": "sh-pipe",
+      "label": "管道",
+      "chapter": 1
+     }
+    ],
+    "quiz": [
+     {
+      "q": "变量赋值正确写法？",
+      "options": [
+       "name=lab",
+       "name = lab",
+       "$name=lab"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "管道符号？",
+      "options": [
+       "|",
+       ">",
+       "&"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "取变量值用？",
+      "options": [
+       "$name",
+       "name",
+       "%name%"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sh1-t1",
+      "label": "运行：变量+管道统计",
+      "action": "code",
+      "node": "sh-pipe",
+      "code": "name=lab; echo \"hello-$name\" | tr a-z A-Z",
+      "expect": "HELLO-LAB"
+     },
+     {
+      "id": "sh1-t2",
+      "label": "运行：管道过滤计数",
+      "action": "code",
+      "node": "sh-var",
+      "code": "printf 'a\\nb\\na\\n' | grep -c a",
+      "expect": "2"
+     }
+    ],
+    "cheat": [
+     "变量赋值等号两边无空格",
+     "$变量 取值，$(命令) 取命令输出",
+     "| 管道串联，> 写文件，>> 追加"
+    ]
+   },
+   {
+    "id": 2,
+    "title": "文件与文本处理三剑客",
+    "goal": "grep/sed/awk 处理日志",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>grep 按关键字筛行，sed 替换文本，awk 按列提取。查日志、改配置、统计数据全靠它们组合。</p>",
+    "example": "grep 是筛子，sed 是涂改液，awk 是按列剪裁的剪刀。",
+    "minutes": 55,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "sh-grep",
+      "label": "grep 筛选",
+      "chapter": 2
+     },
+     {
+      "id": "sh-sed-awk",
+      "label": "sed/awk",
+      "chapter": 2
+     }
+    ],
+    "quiz": [
+     {
+      "q": "按关键字筛行用？",
+      "options": [
+       "grep",
+       "sed",
+       "awk"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "替换文本用？",
+      "options": [
+       "sed",
+       "grep",
+       "cat"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "按列提取用？",
+      "options": [
+       "awk",
+       "grep",
+       "ls"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sh2-t1",
+      "label": "运行：grep+awk 提取列",
+      "action": "code",
+      "node": "sh-grep",
+      "code": "printf 'api 200\\ndb 500\\napi 404\\n' | grep api | awk '{print $2}' | tr '\\n' ' '",
+      "expect": "200 404"
+     },
+     {
+      "id": "sh2-t2",
+      "label": "运行：sed 替换",
+      "action": "code",
+      "node": "sh-sed-awk",
+      "code": "echo 'port=8000' | sed 's/8000/9000/'",
+      "expect": "port=9000"
+     }
+    ],
+    "cheat": [
+     "grep -n 关键字 文件（带行号）",
+     "sed 's/旧/新/g' 全局替换",
+     "awk '{print $1}' 第一列"
+    ]
+   },
+   {
+    "id": 3,
+    "title": "流程控制与脚本文件",
+    "goal": "写 .sh 脚本自动化",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>if 判断、for 循环、函数，脚本文件以 <code>#!/bin/sh</code> 开头。<code>set -e</code> 让脚本出错就停，别带着错误继续跑。部署脚本、备份脚本都是这个套路。</p>",
+    "example": "脚本像写给机器的值班表：先做什么、出错怎么办、循环做几次，都写清楚，它照着执行不偷懒。",
+    "minutes": 55,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "sh-flow",
+      "label": "if/for",
+      "chapter": 3
+     },
+     {
+      "id": "sh-script",
+      "label": "脚本与 set -e",
+      "chapter": 3
+     }
+    ],
+    "quiz": [
+     {
+      "q": "脚本第一行叫？",
+      "options": [
+       "shebang #!/bin/sh",
+       "注释随便",
+       "import"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "出错就停用？",
+      "options": [
+       "set -e",
+       "set -x 只",
+       "exit 0"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "循环关键字？",
+      "options": [
+       "for/do/done",
+       "loop",
+       "foreach"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sh3-t1",
+      "label": "运行：for 循环求和",
+      "action": "code",
+      "node": "sh-flow",
+      "code": "s=0; for i in 1 2 3 4; do s=$((s+i)); done; echo $s",
+      "expect": "10"
+     },
+     {
+      "id": "sh3-t2",
+      "label": "运行：if 判断文件",
+      "action": "code",
+      "node": "sh-script",
+      "code": "touch /tmp/a.txt; if [ -f /tmp/a.txt ]; then echo exists; else echo missing; fi",
+      "expect": "exists"
+     }
+    ],
+    "cheat": [
+     "#!/bin/sh 开头，chmod +x 加执行权",
+     "set -e 出错即停",
+     "if [ 条件 ]; then ... fi"
+    ]
+   },
+   {
+    "id": 4,
+    "title": "实战：部署与备份脚本",
+    "goal": "写客户交付用的脚本",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>把学到的拼成实战脚本：备份数据库、拉新镜像、重启服务、健康检查。判断命令成败看退出码 <code>$?</code>，0 是成功。</p>",
+    "example": "部署脚本像搬家清单：先打包（备份）、再搬新家具（拉镜像）、最后检查水电（健康检查），一步错了就停下来喊人。",
+    "minutes": 40,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "sh-deploy",
+      "label": "部署脚本",
+      "chapter": 4
+     },
+     {
+      "id": "sh-exit",
+      "label": "退出码",
+      "chapter": 4
+     }
+    ],
+    "quiz": [
+     {
+      "q": "退出码 0 表示？",
+      "options": [
+       "成功",
+       "失败",
+       "没运行"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "看上条命令退出码？",
+      "options": [
+       "$?",
+       "$#",
+       "$@"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "部署前先？",
+      "options": [
+       "备份",
+       "删旧版",
+       "关机"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sh4-t1",
+      "label": "运行：模拟部署流程与退出码",
+      "action": "code",
+      "node": "sh-deploy",
+      "code": "echo backup-done; echo pull-image; true; if [ $? -eq 0 ]; then echo deploy-ok; fi",
+      "expect": "deploy-ok"
+     }
+    ],
+    "cheat": [
+     "$? 上条命令退出码，0 成功",
+     "脚本里每步检查成败",
+     "备份→更新→健康检查→失败回滚"
+    ]
+   }
+  ]
  }
 ]
