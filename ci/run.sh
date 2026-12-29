@@ -30,7 +30,7 @@ case "$case_name" in
     [ "$ok" = 1 ] || fail lab-probe
 
     # 全章节任务抽验：DNS/数据库/缓存/网关/仓库/小测试
-    for t in "4 t4-dns" "6 t6-pg" "6 t6-redis" "7 t7-gateway" "8 t8-fault" "9 t9-limit" "10 t10-registry"; do
+    for t in "4 t4-dns" "6 t6-pg" "6 t6-redis" "7 t7-gateway" "8 t8-fault" "9 t9-stats" "10 t10-registry"; do
       set -- $t
       curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}" | grep -q '"ok":true' || fail "lab-task-$2"
     done
