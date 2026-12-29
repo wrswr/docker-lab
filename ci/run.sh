@@ -36,7 +36,7 @@ case "$case_name" in
     done
     curl -fs http://localhost:7071/api/state | grep -q '"id":12' || fail lab-chapters
 
-    for t in "python 1 py1-t1" "php 1 php1-t1" "go 1 go1-t1" "nginx 1 ng1-t1" "mysql 1 my1-t1" "redis 1 rd1-t1" "shell 1 sh1-t1"; do
+    for t in "python 1 py1-t1" "python 1 py1-t2" "python 2 py2-t1" "python 3 py3-t1" "python 3 py3-t2" "python 4 py4-t1" "python 4 py4-t2" "python 5 py5-t1" "python 6 py6-t1" "php 1 php1-t1" "php 1 php1-t2" "php 2 php2-t1" "php 3 php3-t1" "php 4 php4-t1" "php 5 php5-t1" "go 1 go1-t1" "go 2 go2-t1" "go 3 go3-t1" "go 4 go4-t1" "nginx 1 ng1-t1" "nginx 2 ng2-t1" "nginx 3 ng3-t1" "nginx 4 ng4-t1" "mysql 1 my1-t1" "mysql 2 my2-t1" "mysql 3 my3-t1" "mysql 4 my4-t1" "mysql 5 my5-t1" "redis 1 rd1-t1" "redis 2 rd2-t1" "redis 3 rd3-t1" "redis 4 rd4-t1" "shell 1 sh1-t1" "shell 1 sh1-t2" "shell 2 sh2-t1" "shell 2 sh2-t2" "shell 3 sh3-t1" "shell 3 sh3-t2" "shell 4 sh4-t1"; do
       set -- $t
       curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"
     done

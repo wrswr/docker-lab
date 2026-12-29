@@ -2848,8 +2848,8 @@
       "label": "运行：设过期时间并查看 TTL",
       "action": "code",
       "node": "rd-expire",
-      "code": "docker exec lab-redis redis-cli set session abc ex 60 >/dev/null; docker exec lab-redis redis-cli ttl session",
-      "expect": "60"
+      "code": "docker exec lab-redis redis-cli set session abc ex 60 >/dev/null; v=$(docker exec lab-redis redis-cli ttl session); echo ttl=$v; test \"$v\" -gt 0 && echo ttl-ok",
+      "expect": "ttl-ok"
      }
     ],
     "cheat": [
