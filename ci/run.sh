@@ -48,7 +48,7 @@ case "$case_name" in
     cp -r cases/laravel/* app/
     export APP_KEY='base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' DB_PASSWORD=ci-test-password DB_ROOT_PASSWORD=ci-root-password
     (cd app && docker compose up -d --build) || fail build-up
-    (cd app && docker compose exec -T app php artisan migrate --force) || fail migrate
+    ok=0; for i in $(seq 1 20); do (cd app && docker compose exec -T app php artisan migrate --force) && { ok=1; break; }; sleep 5; done; [ "$ok" = 1 ] || fail migrate
     code=$(curl -s -H 'Accept: application/json' -o /tmp/resp.txt -w '%{http_code}' http://localhost:8000/api/me)
     echo "::notice title=laravel-assert::GET /api/me -> $code $(head -c 300 /tmp/resp.txt)"
     [ "$code" = "401" ] || fail "assert-me-$code"
