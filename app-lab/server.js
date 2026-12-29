@@ -151,8 +151,11 @@ const ACTIONS = {
       python: ['run', '--rm', 'python:3.11-slim', 'python', '-c', task.code],
       php: ['run', '--rm', 'php:8.2-cli', 'php', '-r', task.code],
       go: ['run', '--rm', 'golang:1.22-alpine', 'sh', '-c', 'mkdir -p /tmp/g && cat > /tmp/g/main.go <<\'EOF\'\n' + task.code + '\nEOF\ncd /tmp/g && go mod init lab >/dev/null 2>&1; go run main.go'],
+      nginx: ['run', '--rm', 'nginx:alpine', 'sh', '-c', task.code],
     };
-    const r = await run('docker', cmds[lang], { timeout: 300000 });
+    const r = (lang === 'mysql' || lang === 'redis')
+      ? await run('sh', ['-c', task.code], { timeout: 300000 })
+      : await run('docker', cmds[lang], { timeout: 300000 });
     return { ok: r.ok && r.out.includes(task.expect), log: r.out.slice(-1500) };
   },
 };

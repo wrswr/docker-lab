@@ -2092,5 +2092,906 @@
   ],
   "icon": "🐹",
   "color": "#00add8"
+ },
+ {
+  "id": "nginx",
+  "title": "Nginx",
+  "desc": "静态站、反向代理、负载均衡、限流，任务在 nginx 容器真跑",
+  "icon": "🌐",
+  "color": "#009639",
+  "chapters": [
+   {
+    "id": 1,
+    "title": "Nginx 是什么：静态网站与配置结构",
+    "goal": "能看懂并改 nginx 配置",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>Nginx 是高性能 Web 服务器兼反向代理。配置分层：http → server（一个网站）→ location（一条路径规则）。改完配置先 <code>nginx -t</code> 检查语法，再 reload 生效。</p>",
+    "example": "nginx 像大楼前台兼传达室：静态文件它直接递给你，动态请求转交里面的办公室（后端服务）。",
+    "minutes": 40,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "ng-conf",
+      "label": "配置结构",
+      "chapter": 1
+     },
+     {
+      "id": "ng-static",
+      "label": "静态文件服务",
+      "chapter": 1
+     }
+    ],
+    "quiz": [
+     {
+      "q": "改完配置先做什么？",
+      "options": [
+       "nginx -t 检查",
+       "直接重启生产",
+       "不用管"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "一个网站对应哪个块？",
+      "options": [
+       "server",
+       "location",
+       "events"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "静态文件目录指令？",
+      "options": [
+       "root",
+       "proxy_pass",
+       "listen"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "ng1-t1",
+      "label": "运行：校验一份 nginx 配置语法",
+      "action": "code",
+      "node": "ng-conf",
+      "code": "mkdir -p /tmp/www && echo hello-nginx > /tmp/www/index.html && printf 'server{listen 8080;root /tmp/www;}' > /etc/nginx/conf.d/default.conf && nginx -t && nginx && sleep 1 && wget -qO- http://127.0.0.1:8080/",
+      "expect": "hello-nginx"
+     }
+    ],
+    "cheat": [
+     "nginx -t 查语法",
+     "nginx -s reload 热重载",
+     "server{listen 80;root /目录;}",
+     "日志：/var/log/nginx/access.log"
+    ]
+   },
+   {
+    "id": 2,
+    "title": "反向代理：把请求转给后端",
+    "goal": "用 nginx 做统一入口",
+    "case": null,
+    "status": "active",
+    "lesson": "<p><code>proxy_pass http://api:8000;</code> 把请求转发给后端。配合 proxy_set_header 把真实 IP、域名传过去，后端才知道客人是谁。</p>",
+    "example": "客人只跟前台说话，前台转述给办公室，还会附一句「这位客人是从正门进来的」（真实 IP 头）。",
+    "minutes": 40,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "ng-proxy",
+      "label": "proxy_pass 转发",
+      "chapter": 2
+     },
+     {
+      "id": "ng-header",
+      "label": "转发请求头",
+      "chapter": 2
+     }
+    ],
+    "quiz": [
+     {
+      "q": "转发指令是？",
+      "options": [
+       "proxy_pass",
+       "root",
+       "alias"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "传真实 IP 用？",
+      "options": [
+       "proxy_set_header X-Real-IP",
+       "listen",
+       "server_name"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "后端挂了 nginx 回？",
+      "options": [
+       "502",
+       "200",
+       "404"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "ng2-t1",
+      "label": "运行：代理到本地后端并拿到响应",
+      "action": "code",
+      "node": "ng-proxy",
+      "code": "mkdir -p /tmp/www && echo backend-ok > /tmp/www/index.html && printf 'server{listen 8081;root /tmp/www;} server{listen 8080;location /{proxy_pass http://127.0.0.1:8081;proxy_connect_timeout 2s;}}' > /etc/nginx/conf.d/default.conf && nginx -t && nginx && sleep 1 && wget -qO- http://127.0.0.1:8080/",
+      "expect": "backend-ok"
+     }
+    ],
+    "cheat": [
+     "location / { proxy_pass http://服务名:端口; }",
+     "proxy_connect_timeout 2s 快速失败",
+     "proxy_set_header Host $host;"
+    ]
+   },
+   {
+    "id": 3,
+    "title": "负载均衡与 HTTPS 入门",
+    "goal": "多后端分流，证书加密",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>upstream 定义一组后端，nginx 轮流分发请求。HTTPS 需要证书，listen 443 ssl 并指定证书路径；生产常用 certbot 自动签发续期。</p>",
+    "example": "负载均衡像超市多开几个收银台，客人自动排到短的那队；HTTPS 是给对话加了隔音间，旁人听不见。",
+    "minutes": 40,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "ng-upstream",
+      "label": "upstream 负载均衡",
+      "chapter": 3
+     },
+     {
+      "id": "ng-https",
+      "label": "HTTPS 配置",
+      "chapter": 3
+     }
+    ],
+    "quiz": [
+     {
+      "q": "一组后端用？",
+      "options": [
+       "upstream",
+       "server",
+       "location"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "HTTPS 端口？",
+      "options": [
+       "443",
+       "80",
+       "8080"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "证书免费签发常用？",
+      "options": [
+       "certbot",
+       "手动抄",
+       "不用证书"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "ng3-t1",
+      "label": "运行：upstream 双后端轮询配置校验",
+      "action": "code",
+      "node": "ng-upstream",
+      "code": "printf 'upstream backend{server 127.0.0.1:8081;server 127.0.0.1:8082;} server{listen 8080;location /{proxy_pass http://backend;}}' > /etc/nginx/conf.d/default.conf && nginx -t && echo upstream-ok",
+      "expect": "upstream-ok"
+     }
+    ],
+    "cheat": [
+     "upstream 名字 { server ip:端口; ... }",
+     "listen 443 ssl; ssl_certificate 路径;",
+     "80 跳 443：return 301 https://$host$request_uri;"
+    ]
+   },
+   {
+    "id": 4,
+    "title": "限流、缓存与常见排错",
+    "goal": "挡住刷接口，查 502",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>limit_req 限制单 IP 请求速率防刷。502 先查后端活没活、端口对不对、日志 error.log 写了什么。</p>",
+    "example": "限流像门口保安：一个人一分钟只能进几次，刷票的直接拦下。",
+    "minutes": 40,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "ng-limit",
+      "label": "限流",
+      "chapter": 4
+     },
+     {
+      "id": "ng-502",
+      "label": "502 排错",
+      "chapter": 4
+     }
+    ],
+    "quiz": [
+     {
+      "q": "502 先查？",
+      "options": [
+       "后端是否活着",
+       "换浏览器",
+       "删配置"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "限流指令？",
+      "options": [
+       "limit_req",
+       "proxy_pass",
+       "root"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "错误日志看？",
+      "options": [
+       "error.log",
+       "access.log 只",
+       "不用看"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "ng4-t1",
+      "label": "运行：限流配置语法校验",
+      "action": "code",
+      "node": "ng-limit",
+      "code": "printf 'limit_req_zone $binary_remote_addr zone=one:10m rate=5r/s; server{listen 8080;location /{limit_req zone=one burst=10;return 200 \"ok\";}}' > /etc/nginx/conf.d/default.conf && nginx -t && echo limit-ok",
+      "expect": "limit-ok"
+     }
+    ],
+    "cheat": [
+     "limit_req_zone 定义限流区",
+     "502=后端没响应，先 curl 后端端口",
+     "tail -f /var/log/nginx/error.log"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "mysql",
+  "title": "MySQL",
+  "desc": "增删改查、索引、事务、备份、权限，任务连真 MySQL 容器执行",
+  "icon": "🐬",
+  "color": "#00758f",
+  "chapters": [
+   {
+    "id": 1,
+    "title": "MySQL 入门：库、表与增删改查",
+    "goal": "会建表并增删改查",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>数据库像仓库，表像货架，行是一件货，列是货的属性。SQL 四件套：INSERT 增、SELECT 查、UPDATE 改、DELETE 删。</p>",
+    "example": "SELECT 像按清单找货，WHERE 是筛选条件：「把价格大于 100 的货都拿出来」。",
+    "minutes": 40,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "my-crud",
+      "label": "增删改查",
+      "chapter": 1
+     },
+     {
+      "id": "my-table",
+      "label": "建表",
+      "chapter": 1
+     }
+    ],
+    "quiz": [
+     {
+      "q": "查数据用？",
+      "options": [
+       "SELECT",
+       "INSERT",
+       "DROP"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "筛选条件用？",
+      "options": [
+       "WHERE",
+       "ORDER BY 只",
+       "GROUP"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "主键作用？",
+      "options": [
+       "唯一标识一行",
+       "排序",
+       "加密"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "my1-t1",
+      "label": "运行：建表插入并查询",
+      "action": "code",
+      "node": "my-crud",
+      "code": "docker rm -f lab-mysql >/dev/null 2>&1; docker run -d --name lab-mysql -e MYSQL_ROOT_PASSWORD=labpass mysql:8.4 >/dev/null; for i in $(seq 1 40); do docker exec lab-mysql mysql -uroot -plabpass -e 'select 1' >/dev/null 2>&1 && break; sleep 3; done; docker exec lab-mysql mysql -uroot -plabpass -e \"create database if not exists lab;use lab;create table if not exists t(id int primary key,name varchar(50));insert into t values(1,'hello-mysql') on duplicate key update name=values(name);select name from t where id=1;\"",
+      "expect": "hello-mysql"
+     }
+    ],
+    "cheat": [
+     "create database 库名; use 库名;",
+     "insert into 表 values(...);",
+     "select * from 表 where 条件;",
+     "update 表 set 列=值 where 条件;"
+    ]
+   },
+   {
+    "id": 2,
+    "title": "索引：为什么查询慢",
+    "goal": "给常用查询列加索引",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>没索引查数据像一页页翻字典；索引是字典的拼音目录，定位快得多。代价是写入稍慢、占空间。EXPLAIN 看查询有没有走索引。</p>",
+    "example": "索引就是书的目录：找一章不用从第一页翻起。",
+    "minutes": 40,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "my-index",
+      "label": "索引原理",
+      "chapter": 2
+     },
+     {
+      "id": "my-explain",
+      "label": "EXPLAIN 分析",
+      "chapter": 2
+     }
+    ],
+    "quiz": [
+     {
+      "q": "索引像？",
+      "options": [
+       "书的目录",
+       "书的封面",
+       "书的页码贴"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "看查询计划用？",
+      "options": [
+       "EXPLAIN",
+       "SHOW",
+       "DESC 只"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "索引代价？",
+      "options": [
+       "写入稍慢占空间",
+       "没代价",
+       "查询更慢"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "my2-t1",
+      "label": "运行：建索引并 EXPLAIN",
+      "action": "code",
+      "node": "my-index",
+      "code": "docker exec lab-mysql mysql -uroot -plabpass -e \"use lab;create index idx_name on t(name);explain select * from t where name='hello-mysql';\" 2>/dev/null || docker exec lab-mysql mysql -uroot -plabpass -e \"use lab;explain select * from t where name='hello-mysql';\"",
+      "expect": "idx_name"
+     }
+    ],
+    "cheat": [
+     "create index 索引名 on 表(列);",
+     "explain select ... 看 key 列",
+     "常查的列建索引，少写的表更划算"
+    ]
+   },
+   {
+    "id": 3,
+    "title": "事务与锁：钱不能算错",
+    "goal": "用事务保证要么全成要么全败",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>转账扣款+到账必须一起成功。事务：BEGIN 开始，COMMIT 提交，ROLLBACK 回滚。隔离级别决定并发时互相能看到什么。</p>",
+    "example": "事务像银行柜台的整笔业务：要么办完，要么当没来过，不存在扣了钱没到账。",
+    "minutes": 40,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "my-tx",
+      "label": "事务",
+      "chapter": 3
+     },
+     {
+      "id": "my-lock",
+      "label": "锁与隔离",
+      "chapter": 3
+     }
+    ],
+    "quiz": [
+     {
+      "q": "提交事务用？",
+      "options": [
+       "COMMIT",
+       "BEGIN",
+       "ROLLBACK"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "出错撤销用？",
+      "options": [
+       "ROLLBACK",
+       "COMMIT",
+       "DELETE"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "事务保证？",
+      "options": [
+       "要么全成要么全败",
+       "查询更快",
+       "不用备份"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "my3-t1",
+      "label": "运行：事务回滚验证",
+      "action": "code",
+      "node": "my-tx",
+      "code": "docker exec lab-mysql mysql -uroot -plabpass -e \"use lab;start transaction;insert into t values(2,'temp');rollback;select count(*) from t where id=2;\"",
+      "expect": "0"
+     }
+    ],
+    "cheat": [
+     "start transaction; ... commit;",
+     "出错 rollback 回滚",
+     "转账类操作必须放一个事务"
+    ]
+   },
+   {
+    "id": 4,
+    "title": "备份恢复与客户交付",
+    "goal": "mysqldump 备份，能恢复才算数",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>mysqldump 导出 SQL 文件备份；恢复是把文件导回去。没验证过恢复的备份等于没备份。交付客户时更新前先备份。</p>",
+    "example": "备份像给账本拍照存档；恢复验证是确认照片真能看清，不然拍了也白拍。",
+    "minutes": 40,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "my-backup",
+      "label": "备份",
+      "chapter": 4
+     },
+     {
+      "id": "my-restore",
+      "label": "恢复验证",
+      "chapter": 4
+     }
+    ],
+    "quiz": [
+     {
+      "q": "导出备份用？",
+      "options": [
+       "mysqldump",
+       "SELECT",
+       "SHOW"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "备份合格标准？",
+      "options": [
+       "能成功恢复",
+       "文件存在",
+       "体积大"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "更新客户系统前先？",
+      "options": [
+       "备份数据库",
+       "直接覆盖",
+       "删旧版"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "my4-t1",
+      "label": "运行：导出备份并检查内容",
+      "action": "code",
+      "node": "my-backup",
+      "code": "docker exec lab-mysql mysqldump -uroot -plabpass lab t 2>/dev/null | grep -c 'CREATE TABLE'",
+      "expect": "1"
+     }
+    ],
+    "cheat": [
+     "mysqldump -uroot -p 库 > backup.sql",
+     "恢复：mysql -uroot -p 库 < backup.sql",
+     "定期备份+抽查恢复"
+    ]
+   },
+   {
+    "id": 5,
+    "title": "用户权限与安全",
+    "goal": "最小权限，别用 root 连应用",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>应用连数据库用专用账号，只给它需要的库权限。root 只做管理。数据库端口不对公网开放。</p>",
+    "example": "给保洁阿姨大门钥匙就行，别把保险柜密码也给她——这就是最小权限。",
+    "minutes": 40,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "my-user",
+      "label": "用户与授权",
+      "chapter": 5
+     },
+     {
+      "id": "my-safe",
+      "label": "安全底线",
+      "chapter": 5
+     }
+    ],
+    "quiz": [
+     {
+      "q": "应用连接应该用？",
+      "options": [
+       "专用最小权限账号",
+       "root",
+       "免密"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "授权语句？",
+      "options": [
+       "GRANT",
+       "SELECT",
+       "CREATE USER 只"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "数据库端口？",
+      "options": [
+       "不对公网开",
+       "随便开",
+       "开 3306 全网"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "my5-t1",
+      "label": "运行：建专用账号并授权",
+      "action": "code",
+      "node": "my-user",
+      "code": "docker exec lab-mysql mysql -uroot -plabpass -e \"create user if not exists 'app'@'%' identified by 'apppass';grant select,insert,update,delete on lab.* to 'app'@'%';show grants for 'app'@'%';\"",
+      "expect": "GRANT SELECT"
+     }
+    ],
+    "cheat": [
+     "create user 'app'@'%' identified by '密码';",
+     "grant 权限 on 库.* to 'app'@'%';",
+     "root 不给应用用"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "redis",
+  "title": "Redis",
+  "desc": "五种类型、缓存三坑、分布式锁、持久化，任务连真 Redis 容器执行",
+  "icon": "🧠",
+  "color": "#dc382d",
+  "chapters": [
+   {
+    "id": 1,
+    "title": "Redis 入门：键值与五种类型",
+    "goal": "会用 string/hash/list/set/zset",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>Redis 是内存键值库，快得像手边小抄。五种类型：string 单值、hash 对象、list 队列、set 去重集合、zset 带分数排行。</p>",
+    "example": "Redis 像便利贴墙：随手贴、随手撕，比跑仓库（数据库）快得多，但断电要靠持久化兜底。",
+    "minutes": 40,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "rd-types",
+      "label": "五种类型",
+      "chapter": 1
+     },
+     {
+      "id": "rd-kv",
+      "label": "键值操作",
+      "chapter": 1
+     }
+    ],
+    "quiz": [
+     {
+      "q": "排行榜用？",
+      "options": [
+       "zset",
+       "list",
+       "string"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "存对象字段用？",
+      "options": [
+       "hash",
+       "set",
+       "string 只"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "Redis 快因为？",
+      "options": [
+       "数据在内存",
+       "硬盘快",
+       "网络快"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "rd1-t1",
+      "label": "运行：SET/GET 与排行榜",
+      "action": "code",
+      "node": "rd-types",
+      "code": "docker rm -f lab-redis >/dev/null 2>&1; docker run -d --name lab-redis redis:7-alpine >/dev/null; sleep 2; docker exec lab-redis redis-cli set greeting hello-redis >/dev/null; docker exec lab-redis redis-cli zadd rank 100 alice 90 bob >/dev/null; docker exec lab-redis redis-cli get greeting; docker exec lab-redis redis-cli zrevrange rank 0 0",
+      "expect": "hello-redis"
+     }
+    ],
+    "cheat": [
+     "set 键 值 / get 键",
+     "hset 键 字段 值",
+     "zadd 键 分数 成员，zrevrange 查排行",
+     "expire 键 秒数 设过期"
+    ]
+   },
+   {
+    "id": 2,
+    "title": "缓存：穿透、击穿、雪崩",
+    "goal": "缓存用对，别把数据库打穿",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>缓存穿透：查不存在的数据每次打到库，空值也缓存。击穿：热点过期瞬间大量请求涌入库，加锁或永不过期。雪崩：大批同时过期，过期时间加随机。</p>",
+    "example": "缓存像小卖部：常买的放柜台。穿透是总有人问没有的货，老板每次跑仓库确认；雪崩是柜台货同一天全过期。",
+    "minutes": 40,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "rd-cache",
+      "label": "缓存三坑",
+      "chapter": 2
+     },
+     {
+      "id": "rd-expire",
+      "label": "过期策略",
+      "chapter": 2
+     }
+    ],
+    "quiz": [
+     {
+      "q": "防穿透？",
+      "options": [
+       "空值也缓存",
+       "不缓存",
+       "删库"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "防雪崩？",
+      "options": [
+       "过期加随机",
+       "同时过期",
+       "永不过期全部"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "热点击穿？",
+      "options": [
+       "加锁/逻辑过期",
+       "多查几次",
+       "不管"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "rd2-t1",
+      "label": "运行：设过期时间并查看 TTL",
+      "action": "code",
+      "node": "rd-expire",
+      "code": "docker exec lab-redis redis-cli set session abc ex 60 >/dev/null; docker exec lab-redis redis-cli ttl session",
+      "expect": "60"
+     }
+    ],
+    "cheat": [
+     "set 键 值 ex 秒",
+     "ttl 键 看剩余时间",
+     "过期时间加随机防雪崩"
+    ]
+   },
+   {
+    "id": 3,
+    "title": "分布式锁与计数器",
+    "goal": "多台机器抢同一把锁",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>SET key val NX EX 10 原子地抢锁：不存在才设置成功并带过期，防死锁。INCR 原子计数，做限流和秒杀库存。</p>",
+    "example": "分布式锁像会议室门口的占用牌：谁先挂牌谁用，牌子还会自动过期，忘了摘也不堵死。",
+    "minutes": 40,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "rd-lock",
+      "label": "分布式锁",
+      "chapter": 3
+     },
+     {
+      "id": "rd-incr",
+      "label": "原子计数",
+      "chapter": 3
+     }
+    ],
+    "quiz": [
+     {
+      "q": "抢锁用？",
+      "options": [
+       "SET NX EX",
+       "GET 后 SET",
+       "DEL"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "锁为什么带过期？",
+      "options": [
+       "防死锁",
+       "省内存",
+       "好看"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "计数用？",
+      "options": [
+       "INCR",
+       "GET+1 写回",
+       "COUNT"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "rd3-t1",
+      "label": "运行：抢锁与原子计数",
+      "action": "code",
+      "node": "rd-lock",
+      "code": "docker exec lab-redis redis-cli del lock1 counter >/dev/null; docker exec lab-redis redis-cli set lock1 me nx ex 10; docker exec lab-redis redis-cli incr counter; docker exec lab-redis redis-cli incr counter",
+      "expect": "OK"
+     }
+    ],
+    "cheat": [
+     "set 锁名 标识 nx ex 10",
+     "释放锁校验标识再删",
+     "incr 键 原子加一"
+    ]
+   },
+   {
+    "id": 4,
+    "title": "持久化与高可用",
+    "goal": "RDB/AOF，重启不丢数据",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>RDB 定时快照，恢复快但可能丢几分钟；AOF 记录每条写命令，丢得少。生产常两者结合。主从复制+哨兵做故障切换。</p>",
+    "example": "RDB 像定时给便利贴墙拍照，AOF 像把每张便利贴都抄进笔记本。拍照快，抄本全。",
+    "minutes": 40,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "rd-persist",
+      "label": "RDB/AOF",
+      "chapter": 4
+     },
+     {
+      "id": "rd-ha",
+      "label": "主从与哨兵",
+      "chapter": 4
+     }
+    ],
+    "quiz": [
+     {
+      "q": "快照方式？",
+      "options": [
+       "RDB",
+       "AOF",
+       "不用"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "丢数据更少？",
+      "options": [
+       "AOF",
+       "RDB",
+       "一样"
+      ],
+      "answer": 0
+     },
+     {
+      "q": "故障自动切换靠？",
+      "options": [
+       "哨兵",
+       "手动",
+       "重启"
+      ],
+      "answer": 0
+     }
+    ],
+    "tasks": [
+     {
+      "id": "rd4-t1",
+      "label": "运行：触发 RDB 快照并确认",
+      "action": "code",
+      "node": "rd-persist",
+      "code": "docker exec lab-redis redis-cli bgsave; sleep 2; docker exec lab-redis redis-cli lastsave",
+      "expect": "Background saving started"
+     }
+    ],
+    "cheat": [
+     "bgsave 手动快照",
+     "appendonly yes 开 AOF",
+     "数据卷挂 /data 防丢"
+    ]
+   }
+  ]
  }
 ]
