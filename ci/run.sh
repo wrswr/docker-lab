@@ -39,7 +39,7 @@ case "$case_name" in
     # P2批次1抽验：Docker主线项目级任务+结业清单
     for t in "1 t1-p2-nonroot-size" "2 t2-p2-cache-slim" "3 t3-p2-env-secret" "3 t3-p2-backup-restore" "4 t4-p2-network-guard" "5 t5-p2-compose-health" "6 t6-p2-db-cache-persist" "7 t7-p2-gateway-route" "8 t8-p2-resilience" "9 t9-p2-fault-inject" "10 t10-p2-registry-tag" "11 t11-p2-topology" "12 t12-p2-delivery-backup" "13 t13-capstone"; do
       set -- $t
-      curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}" | grep -q '"ok":true' || fail "p2-$2"
+      resp=$(curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}"); echo "$resp" | head -c 1500; echo; echo "$resp" | grep -q '"ok":true' || fail "p2-$2"
     done
     # AI 科抽验：models 接口 / 规则评分 / 反推题库 / 答案讲解 / 演示任务全跑
     curl -fs http://localhost:7071/api/models | grep -q '"models"' || fail lab-ai-models
