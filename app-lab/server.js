@@ -175,7 +175,7 @@ async function deliverySwitch(tag) {
 const P2 = { dir: path.join(DATA, 'p2') };
 fs.mkdirSync(P2.dir, { recursive: true });
 const p2log = (title, lines) => title + '\n' + lines.join('\n');
-async function imageSize(img) { const r = await run('docker', ['image', 'inspect', '-f', '{{.Size}}', img], { timeout: 60000 }); return r.ok ? Number(r.out.trim()) : 0; }
+async function imageSize(img) { let r = await run('docker', ['image', 'inspect', '-f', '{{.Size}}', img], { timeout: 60000 }); if (!r.ok) { await run('docker', ['pull', img], { timeout: 300000 }); r = await run('docker', ['image', 'inspect', '-f', '{{.Size}}', img], { timeout: 60000 }); } return r.ok ? Number(r.out.trim()) : 0; }
 async function p2Probe(port, pathname = '/') { return probeUrl(`http://${HOST}:${port}${pathname}`); }
 async function p2Wait(port, pathname = '/', tries = 20) { let p; for (let i = 0; i < tries; i++) { p = await p2Probe(port, pathname); if (p.status === 200) break; await sleep(1000); } return p; }
 async function p2Nginx(name, port, conf, network) {
