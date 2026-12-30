@@ -1,0 +1,374 @@
+{
+ "updated": "2026-12-30",
+ "models": [
+  {
+   "category": "文本/通用",
+   "vendor": "OpenAI",
+   "model": "GPT-6.3 Astra",
+   "strength": "旗舰，最难项目；复杂编码、视觉设计、研究推理",
+   "context": "1.05M",
+   "price": "$8 / $40",
+   "url": "https://developers.openai.com/api/docs/models/compare"
+  },
+  {
+   "category": "文本/通用",
+   "vendor": "OpenAI",
+   "model": "GPT-6.2 Sol",
+   "strength": "日常主力，编码到规模化Agent，性价比平衡",
+   "context": "1.05M",
+   "price": "$2 / $10",
+   "url": "https://developers.openai.com/api/docs/models/compare"
+  },
+  {
+   "category": "文本/通用",
+   "vendor": "OpenAI",
+   "model": "GPT-6.1 Terra",
+   "strength": "视觉推理、精准电脑操作、自然写作",
+   "context": "1.05M",
+   "price": "$1 / $5",
+   "url": "https://developers.openai.com/api/docs/models/compare"
+  },
+  {
+   "category": "文本/通用",
+   "vendor": "OpenAI",
+   "model": "GPT-6 Luna",
+   "strength": "最高效低成本，高并发聚焦任务",
+   "context": "1.05M",
+   "price": "$0.10 / $0.50",
+   "url": "https://developers.openai.com/api/docs/models/compare"
+  },
+  {
+   "category": "文本/通用",
+   "vendor": "Google",
+   "model": "Gemini 4 Carbon",
+   "strength": "最强推理；Agent编码、多模态精准、科学推理",
+   "context": "1M",
+   "price": "$4 / $20",
+   "url": "https://aistudio.google.com/docs/latest-model"
+  },
+  {
+   "category": "文本/通用",
+   "vendor": "Google",
+   "model": "Gemini 4 Neon",
+   "strength": "前沿智能+快速交付；复杂软件工程",
+   "context": "1M",
+   "price": "$3 / $15",
+   "url": "https://aistudio.google.com/docs/latest-model"
+  },
+  {
+   "category": "文本/通用",
+   "vendor": "Google",
+   "model": "Gemini Helium",
+   "strength": "默认通用档；高并发、并行子Agent",
+   "context": "1M",
+   "price": "$1.50 / $7.50",
+   "url": "https://aistudio.google.com/docs/latest-model"
+  },
+  {
+   "category": "文本/通用",
+   "vendor": "Google",
+   "model": "Gemini 3.5 Flash-Lite",
+   "strength": "最快最低成本；高吞吐子Agent、路由",
+   "context": "1M",
+   "price": "$0.30 / $2.50",
+   "url": "https://aistudio.google.com/docs/latest-model"
+  },
+  {
+   "category": "文本/通用",
+   "vendor": "Anthropic",
+   "model": "Claude Fable 5.2",
+   "strength": "最高能力；高难度推理、长程Agent",
+   "context": "1M",
+   "price": "$8 / $40",
+   "url": "https://platform.claude.com/docs/en/models/overview"
+  },
+  {
+   "category": "文本/通用",
+   "vendor": "Anthropic",
+   "model": "Claude Opus 5.6",
+   "strength": "官方推荐默认；长时Agent编码、知识工作",
+   "context": "1M",
+   "price": "$4 / $20",
+   "url": "https://platform.claude.com/docs/en/models/overview"
+  },
+  {
+   "category": "文本/通用",
+   "vendor": "Anthropic",
+   "model": "Claude Sonnet 5.6",
+   "strength": "速度与智能平衡；日常编码/分析",
+   "context": "1M",
+   "price": "$2 / $10",
+   "url": "https://platform.claude.com/docs/en/models/overview"
+  },
+  {
+   "category": "文本/通用",
+   "vendor": "Anthropic",
+   "model": "Claude Haiku 5.5",
+   "strength": "最快最低价；分类、抽取、路由",
+   "context": "1M",
+   "price": "$0.10起 / $0.50起",
+   "url": "https://platform.claude.com/docs/en/models/overview"
+  },
+  {
+   "category": "国产主力",
+   "vendor": "DeepSeek",
+   "model": "DeepSeek-V4.1-Flash-1214 (deepseek-flash)",
+   "strength": "Agent/并行工具调用/电脑操作，性价比极高，权重MIT开源",
+   "context": "1M",
+   "price": "输入¥1/输出¥4 每百万(闲时)",
+   "url": "https://www.deepseek.com"
+  },
+  {
+   "category": "国产主力",
+   "vendor": "阿里通义",
+   "model": "Qwen4-Max",
+   "strength": "旗舰多模态，原生视觉，开源生态强",
+   "context": "1M",
+   "price": "输入¥10/输出¥30 每百万",
+   "url": "https://tongyi.aliyun.com"
+  },
+  {
+   "category": "国产主力",
+   "vendor": "字节豆包",
+   "model": "豆包 Seed 2.1 Pro / 2.2 Preview",
+   "strength": "消费级部署、Agent与多模态",
+   "context": "待核实",
+   "price": "输入¥6/输出¥30 每百万(2.1Pro)",
+   "url": "https://www.doubao.com"
+  },
+  {
+   "category": "国产主力",
+   "vendor": "月之暗面",
+   "model": "Kimi K3.1 Pro",
+   "strength": "长上下文、Agent式编程、原生视觉",
+   "context": "1M",
+   "price": "输入¥13/输出¥68 每百万",
+   "url": "https://www.kimi.com"
+  },
+  {
+   "category": "国产主力",
+   "vendor": "智谱",
+   "model": "GLM-5.4 / GLM-5.3",
+   "strength": "编程、工具调用、企业部署；5.4泛Coding",
+   "context": "1M",
+   "price": "5.3输入¥8/输出¥28 每百万",
+   "url": "https://open.bigmodel.cn"
+  },
+  {
+   "category": "国产主力",
+   "vendor": "百度文心",
+   "model": "ERNIE 5.5 Flash",
+   "strength": "搜索整合、企业AI",
+   "context": "待核实",
+   "price": "待核实",
+   "url": "https://yiyan.baidu.com"
+  },
+  {
+   "category": "国产主力",
+   "vendor": "MiniMax",
+   "model": "MiniMax M4 / M3.1-Flash",
+   "strength": "长上下文Agent、编码知识工作",
+   "context": "待核实",
+   "price": "待核实",
+   "url": "https://www.minimaxi.com"
+  },
+  {
+   "category": "编程",
+   "vendor": "Anthropic",
+   "model": "Claude Opus 5.6",
+   "strength": "长时Agent编码官方推荐默认档",
+   "context": "1M",
+   "price": "$4 / $20",
+   "url": "https://platform.claude.com/docs/en/models/overview"
+  },
+  {
+   "category": "编程",
+   "vendor": "OpenAI",
+   "model": "GPT-6.2 Sol",
+   "strength": "编码到规模化Agent主力",
+   "context": "1.05M",
+   "price": "$2 / $10",
+   "url": "https://developers.openai.com/api/docs/models/compare"
+  },
+  {
+   "category": "推理",
+   "vendor": "Google",
+   "model": "Gemini 4 Carbon",
+   "strength": "最强推理、科学/安全推理",
+   "context": "1M",
+   "price": "$4 / $20",
+   "url": "https://aistudio.google.com/docs/latest-model"
+  },
+  {
+   "category": "推理",
+   "vendor": "DeepSeek",
+   "model": "DeepSeek-V4.1-Flash 思考模式",
+   "strength": "思考/非思考双模式，推理性价比高",
+   "context": "1M",
+   "price": "输入¥1/输出¥4 每百万(闲时)",
+   "url": "https://www.deepseek.com"
+  },
+  {
+   "category": "图片",
+   "vendor": "Google",
+   "model": "Nano Banana 3",
+   "strength": "图片生成与编辑，文字渲染强",
+   "context": "-",
+   "price": "待核实",
+   "url": "https://gemini.google.com"
+  },
+  {
+   "category": "图片",
+   "vendor": "OpenAI",
+   "model": "ChatGPT Images 2.6 (GPT Image 2.6)",
+   "strength": "图片编辑与带字海报",
+   "context": "-",
+   "price": "待核实",
+   "url": "https://chatgpt.com"
+  },
+  {
+   "category": "图片",
+   "vendor": "Midjourney",
+   "model": "Midjourney V9",
+   "strength": "艺术风格图片生成",
+   "context": "-",
+   "price": "订阅制，待核实",
+   "url": "https://www.midjourney.com"
+  },
+  {
+   "category": "图片",
+   "vendor": "字节",
+   "model": "Seedream 5.5",
+   "strength": "国产图片生成",
+   "context": "-",
+   "price": "待核实",
+   "url": "https://www.doubao.com"
+  },
+  {
+   "category": "视频",
+   "vendor": "快手",
+   "model": "Kling 4.0 / 4.5 Preview",
+   "strength": "图生视频、动作控制、长片段",
+   "context": "-",
+   "price": "待核实",
+   "url": "https://klingai.com"
+  },
+  {
+   "category": "视频",
+   "vendor": "字节",
+   "model": "Seedance 2.5 / 2.6",
+   "strength": "30秒带声音、多镜头一致性",
+   "context": "-",
+   "price": "待核实",
+   "url": "https://www.doubao.com"
+  },
+  {
+   "category": "视频",
+   "vendor": "Google",
+   "model": "Veo 3.1 / Gemini Omni 1.2 Flash",
+   "strength": "写实视频带对白声音、对话式创作",
+   "context": "-",
+   "price": "待核实",
+   "url": "https://gemini.google.com"
+  },
+  {
+   "category": "语音",
+   "vendor": "Google",
+   "model": "Gemini Live 1",
+   "strength": "实时语音对话",
+   "context": "-",
+   "price": "待核实",
+   "url": "https://aistudio.google.com/docs/latest-model"
+  },
+  {
+   "category": "语音",
+   "vendor": "DeepSeek",
+   "model": "DeepSeek TTS/ASR",
+   "strength": "语音合成与识别，价格低",
+   "context": "-",
+   "price": "TTS $0.225/万字符(限时)",
+   "url": "https://www.deepseek.com"
+  },
+  {
+   "category": "音乐",
+   "vendor": "Google",
+   "model": "Lyria 4",
+   "strength": "AI音乐生成",
+   "context": "-",
+   "price": "待核实",
+   "url": "https://aistudio.google.com/docs/latest-model"
+  },
+  {
+   "category": "音乐",
+   "vendor": "Suno",
+   "model": "Suno 最新版",
+   "strength": "歌曲生成",
+   "context": "-",
+   "price": "订阅制，待核实",
+   "url": "https://suno.com"
+  },
+  {
+   "category": "多模态",
+   "vendor": "Google",
+   "model": "Gemini 4 系列",
+   "strength": "文本/图片/音频/视频/PDF统一输入",
+   "context": "1M",
+   "price": "见文本类",
+   "url": "https://aistudio.google.com/docs/latest-model"
+  },
+  {
+   "category": "多模态",
+   "vendor": "阿里通义",
+   "model": "Qwen4-Max",
+   "strength": "原生视觉多模态",
+   "context": "1M",
+   "price": "输入¥10/输出¥30 每百万",
+   "url": "https://tongyi.aliyun.com"
+  },
+  {
+   "category": "向量Embedding",
+   "vendor": "Google",
+   "model": "Gemini Embedding 2",
+   "strength": "文本向量化，RAG检索",
+   "context": "待核实",
+   "price": "待核实",
+   "url": "https://aistudio.google.com/docs/latest-model"
+  },
+  {
+   "category": "向量Embedding",
+   "vendor": "阿里通义",
+   "model": "text-embedding 系列",
+   "strength": "国产向量模型，RAG常用",
+   "context": "待核实",
+   "price": "待核实",
+   "url": "https://tongyi.aliyun.com"
+  },
+  {
+   "category": "开源本地",
+   "vendor": "DeepSeek",
+   "model": "DeepSeek-V4.1-Flash 权重(MIT)",
+   "strength": "开源权重可自部署(全量约510GB，需大显存)",
+   "context": "1M",
+   "price": "免费(自备硬件)",
+   "url": "https://www.deepseek.com"
+  },
+  {
+   "category": "开源本地",
+   "vendor": "阿里通义",
+   "model": "Qwen 开源系列",
+   "strength": "开源生态最全，7B-14B量化适合16G内存本地跑",
+   "context": "待核实",
+   "price": "免费(自备硬件)",
+   "url": "https://tongyi.aliyun.com"
+  },
+  {
+   "category": "开源本地",
+   "vendor": "Ollama",
+   "model": "Ollama 本地运行时",
+   "strength": "一键本地跑开源模型，数据不出门",
+   "context": "-",
+   "price": "免费",
+   "url": "https://ollama.com"
+  }
+ ]
+}

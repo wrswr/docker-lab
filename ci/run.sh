@@ -36,6 +36,19 @@ case "$case_name" in
     done
     curl -fs http://localhost:7071/api/state | grep -q '"id":12' || fail lab-chapters
 
+    # AI 科抽验：models 接口 / 规则评分 / 反推题库 / 答案讲解 / 演示任务全跑
+    curl -fs http://localhost:7071/api/models | grep -q '"models"' || fail lab-ai-models
+    curl -fs http://localhost:7071/api/ai/config | grep -q 'deepseek' || fail lab-ai-config
+    curl -fs -X POST http://localhost:7071/api/ai/score -H 'Content-Type: application/json' -d '{"exercise":"ai2-e1","text":"角色：你是PHP审查员。步骤：第一步查注入第二步查XSS。约束：禁止编造。输出格式：JSON {issues:[{line,fix}]}。验收：检查行号齐全。"}' | grep -q '"score":100' || fail lab-ai-score
+    curl -fs http://localhost:7071/api/state > /tmp/state.json || fail lab-ai-state
+    grep -q '"reverseBank"' /tmp/state.json || fail lab-ai-reverse
+    grep -q 'rev-12' /tmp/state.json || fail lab-ai-reverse-count
+    grep -q '"explanation"' /tmp/state.json || fail lab-ai-explain
+    for t in "ai 1 ai1-t1" "ai 1 ai1-t2" "ai 2 ai2-t1" "ai 2 ai2-t2" "ai 3 ai3-t1" "ai 3 ai3-t2" "ai 4 ai4-t1" "ai 4 ai4-t2" "ai 5 ai5-t1" "ai 5 ai5-t2" "ai 6 ai6-t1" "ai 6 ai6-t2" "ai 7 ai7-t1" "ai 7 ai7-t2" "ai 8 ai8-t1" "ai 8 ai8-t2" "ai 9 ai9-t1" "ai 9 ai9-t2" "ai 10 ai10-t1" "ai 10 ai10-t2" "ai 11 ai11-t1" "ai 11 ai11-t2" "ai 12 ai12-t1" "ai 12 ai12-t2"; do
+      set -- $t
+      curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"
+    done
+
     for t in "python 1 py1-t1" "python 1 py1-t2" "python 2 py2-t1" "python 3 py3-t1" "python 3 py3-t2" "python 4 py4-t1" "python 4 py4-t2" "python 5 py5-t1" "python 6 py6-t1" "php 1 php1-t1" "php 1 php1-t2" "php 2 php2-t1" "php 3 php3-t1" "php 4 php4-t1" "php 5 php5-t1" "go 1 go1-t1" "go 2 go2-t1" "go 3 go3-t1" "go 4 go4-t1" "nginx 1 ng1-t1" "nginx 2 ng2-t1" "nginx 3 ng3-t1" "nginx 4 ng4-t1" "mysql 1 my1-t1" "mysql 2 my2-t1" "mysql 3 my3-t1" "mysql 4 my4-t1" "mysql 5 my5-t1" "redis 1 rd1-t1" "redis 2 rd2-t1" "redis 3 rd3-t1" "redis 4 rd4-t1" "shell 1 sh1-t1" "shell 1 sh1-t2" "shell 2 sh2-t1" "shell 2 sh2-t2" "shell 3 sh3-t1" "shell 3 sh3-t2" "shell 4 sh4-t1"; do
       set -- $t
       curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"

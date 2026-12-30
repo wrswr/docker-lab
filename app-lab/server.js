@@ -153,6 +153,7 @@ const ACTIONS = {
       go: ['run', '--rm', 'golang:1.22-alpine', 'sh', '-c', 'mkdir -p /tmp/g && cat > /tmp/g/main.go <<\'EOF\'\n' + task.code + '\nEOF\ncd /tmp/g && go mod init lab >/dev/null 2>&1; go run main.go'],
       nginx: ['run', '--rm', 'nginx:alpine', 'sh', '-c', task.code],
       shell: ['run', '--rm', 'alpine:3.20', 'sh', '-c', task.code],
+      ai: ['run', '--rm', 'python:3.11-slim', 'python', '-c', task.code],
     };
     const r = (lang === 'mysql' || lang === 'redis')
       ? await run('sh', ['-c', task.code], { timeout: 300000 })
@@ -160,6 +161,54 @@ const ACTIONS = {
     return { ok: r.ok && r.out.includes(task.expect), log: r.out.slice(-1500) };
   },
 };
+
+
+// ===== AI 科：模型大脑 / 评分 / 错题本 / 模型介绍页 =====
+const AI_CFG_FILE = path.join(DATA, 'ai-config.json');
+const MODELS_FILE = path.join(DATA, 'models-cache.json');
+const AI_PROVIDERS = {
+  deepseek: { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash', priceIn: 1, priceOut: 4 },
+  qwen: { label: '通义千问', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', priceIn: 0, priceOut: 0 },
+  doubao: { label: '豆包', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: '', priceIn: 0, priceOut: 0 },
+  kimi: { label: 'Kimi', baseUrl: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', priceIn: 0, priceOut: 0 },
+  ollama: { label: '本地 Ollama', baseUrl: 'http://host.docker.internal:11434/v1', model: 'qwen2.5:7b', priceIn: 0, priceOut: 0 },
+  custom: { label: '自定义(OpenAI兼容)', baseUrl: '', model: '', priceIn: 0, priceOut: 0 },
+};
+function loadAiCfg() { try { return JSON.parse(fs.readFileSync(AI_CFG_FILE, 'utf8')); } catch { return { provider: 'deepseek', baseUrl: AI_PROVIDERS.deepseek.baseUrl, model: AI_PROVIDERS.deepseek.model, apiKey: '' }; } }
+function bundledModels() { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'models.json'), 'utf8')); } catch { return { updated: null, models: [] }; } }
+async function refreshModels() { // 每日更新：缓存超24h尝试拉仓库 raw 最新 models.json，失败用内置/缓存
+  try {
+    const cache = JSON.parse(fs.readFileSync(MODELS_FILE, 'utf8'));
+    if (Date.now() - cache.fetchedAt < 24 * 3600 * 1000) return cache.data;
+  } catch {}
+  try {
+    const res = await fetch('https://raw.githubusercontent.com/wrswr/docker-lab/main/app-lab/models.json', { signal: AbortSignal.timeout(6000) });
+    if (res.ok) { const data = await res.json(); fs.writeFileSync(MODELS_FILE, JSON.stringify({ fetchedAt: Date.now(), data })); return data; }
+  } catch {}
+  return bundledModels();
+}
+function findExercise(id) {
+  const ai = SUBJECTS.find(x => x.id === 'ai'); if (!ai) return null;
+  for (const c of ai.chapters) { const e = (c.exercises || []).find(x => x.id === id); if (e) return { ...e, chapter: c.id }; }
+  const r = (ai.reverseBank || []).find(x => x.id === id); if (r) return { ...r, chapter: 3 };
+  return null;
+}
+function scoreExercise(ex, text) {
+  const t = String(text || ''); let score = 0; const items = [];
+  for (const r of ex.rubric) {
+    const hit = r.keywords.some(k => t.toLowerCase().includes(String(k).toLowerCase()));
+    if (hit) score += r.points;
+    items.push({ label: r.label, points: r.points, got: hit ? r.points : 0, hint: hit ? '达标' : r.missing });
+  }
+  // 结果验收：格式类硬指标（JSON字段/结构）单独判，刷关键词过不了这一关
+  const resultChecks = [
+    { label: '结果验收:含结构化输出标记', ok: /JSON|\{[^}]*\}/.test(t) },
+    { label: '结果验收:长度达标(≥80字)', ok: t.length >= 80 },
+    { label: '结果验收:无许愿式空话', ok: !/尽量|简单说说|看着办|随便/.test(t) },
+  ];
+  const resultScore = resultChecks.filter(c => c.ok).length;
+  return { score, total: ex.rubric.reduce((a, r) => a + r.points, 0), items, resultChecks, resultScore, resultTotal: resultChecks.length };
+}
 
 const api = {
   'GET /api/state': async () => ({ subjects: SUBJECTS.map(s => ({ ...s, chapters: s.chapters.map(c => ({ ...c, quiz: c.quiz.map(q => ({ q: q.q, options: q.options })) })) })), state: loadState() }),
@@ -169,6 +218,55 @@ const api = {
     return { docker: v.ok ? v.out.trim() : null, compose: c.ok ? c.out.trim() : null, error: v.ok ? null : (v.out.slice(-300) || 'docker 命令无响应') };
   },
 
+
+  'GET /api/models': async () => refreshModels(),
+  'GET /api/ai/config': async () => { const c = loadAiCfg(); return { providers: AI_PROVIDERS, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: !!c.apiKey }; },
+  'POST /api/ai/config': async (body) => {
+    const c = loadAiCfg();
+    if (body.provider && AI_PROVIDERS[body.provider]) { c.provider = body.provider; if (!body.baseUrl) c.baseUrl = AI_PROVIDERS[body.provider].baseUrl; if (!body.model) c.model = AI_PROVIDERS[body.provider].model; }
+    if (body.baseUrl != null) c.baseUrl = body.baseUrl;
+    if (body.model != null) c.model = body.model;
+    if (body.apiKey) c.apiKey = body.apiKey; // key 只存本机数据卷，不进代码不回传
+    fs.writeFileSync(AI_CFG_FILE, JSON.stringify(c));
+    return { ok: true, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: !!c.apiKey };
+  },
+  'POST /api/ai/chat': async (body) => {
+    const c = loadAiCfg();
+    const messages = body.messages || [{ role: 'user', content: body.prompt || '' }];
+    if (!c.apiKey && c.provider !== 'ollama') {
+      return { ok: true, offline: true, content: '（离线模拟模式：未填 key。预录输出示例——订单已发货，预计明天送达。填 key 后这里是真实模型回复。）', usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }, costYuan: 0 };
+    }
+    try {
+      const res = await fetch(c.baseUrl.replace(/\/$/, '') + '/chat/completions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.apiKey },
+        body: JSON.stringify({ model: c.model, messages, temperature: body.temperature ?? 0 }),
+        signal: AbortSignal.timeout(60000),
+      });
+      const j = await res.json();
+      if (!res.ok) return { ok: false, error: JSON.stringify(j).slice(0, 400) };
+      const u = j.usage || {}; const pr = AI_PROVIDERS[c.provider] || {};
+      const costYuan = ((u.prompt_tokens || 0) * (pr.priceIn || 0) + (u.completion_tokens || 0) * (pr.priceOut || 0)) / 1e6;
+      const s = loadState(); s.aiUsage = s.aiUsage || { calls: 0, tokens: 0, costYuan: 0 };
+      s.aiUsage.calls++; s.aiUsage.tokens += u.total_tokens || 0; s.aiUsage.costYuan += costYuan; saveState(s);
+      return { ok: true, offline: false, content: j.choices?.[0]?.message?.content || '', usage: u, costYuan, ledger: s.aiUsage };
+    } catch (e) { return { ok: false, error: String(e.message || e) }; }
+  },
+  'POST /api/ai/score': async (body) => {
+    const ex = findExercise(body.exercise); if (!ex) return { ok: false, error: '未知练习' };
+    const r = scoreExercise(ex, body.text);
+    const s = loadState();
+    s.aiVersions = s.aiVersions || {}; (s.aiVersions[body.exercise] = s.aiVersions[body.exercise] || []).push({ at: Date.now(), text: String(body.text || '').slice(0, 4000), score: r.score });
+    s.aiMistakes = s.aiMistakes || {};
+    r.items.filter(i => i.got === 0).forEach(i => { s.aiMistakes[i.label] = (s.aiMistakes[i.label] || 0) + 1; });
+    s.aiScores = s.aiScores || {}; s.aiScores[body.exercise] = Math.max(s.aiScores[body.exercise] || 0, r.score);
+    saveState(s);
+    return { ok: true, ...r, answer: ex.answer, explanation: ex.explanation, mistakes: s.aiMistakes, versions: s.aiVersions[body.exercise].map(v => ({ at: v.at, score: v.score })) };
+  },
+  'POST /api/ai/seen': async (body) => { // 主动看答案：标记看过不记掌握，3天后变体重出
+    const s = loadState(); s.aiSeen = s.aiSeen || {};
+    s.aiSeen[body.exercise] = { at: Date.now(), retryAt: Date.now() + 3 * 24 * 3600 * 1000 };
+    saveState(s); return { ok: true, retryAt: s.aiSeen[body.exercise].retryAt };
+  },
   'POST /api/position': async (body) => { const s = loadState(); s.last = { subject: body.subject, chapter: body.chapter }; saveState(s); return { ok: true }; },
   'POST /api/skip': async (body) => { const s = loadState(); s.skipped = s.skipped || {}; const k = body.subject + '-' + body.chapter; if (body.undo) delete s.skipped[k]; else s.skipped[k] = true; saveState(s); return { ok: true, skipped: s.skipped }; },
   'POST /api/reset': async () => { saveState({ ledger: {}, quiz: {}, tasks: {}, last: null, skipped: {} }); return { ok: true }; },
@@ -194,7 +292,7 @@ const api = {
     ch.quiz.forEach((q, i) => { const ok = body.answers && body.answers[i] === q.answer; s.quiz[`${body.subject}-${ch.id}-${i}`] = ok; if (ok) correct++; });
     saveState(s);
     if (correct === ch.quiz.length) ch.nodes.forEach(n => { if (loadState().ledger[n.id]) mark(n.id, 'mastered'); });
-    return { correct, total: ch.quiz.length };
+    return { correct, total: ch.quiz.length, details: ch.quiz.map((q, i) => ({ ok: body.answers && body.answers[i] === q.answer, answer: q.answer, explain: q.explain || '回看本章讲解与速查。' })) };
   },
 };
 

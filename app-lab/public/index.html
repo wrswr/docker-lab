@@ -67,7 +67,9 @@ function render(){
  <pre id="log" style="display:none"></pre></div>`:''}
  <div class="card"><h2>改动任务（程序自动验收）</h2>
  ${c.tasks.map(t=>`<div class="task"><span>${DATA.state.tasks[t.id]?'✅':'⬜'} ${t.label}</span><button class="ghost" onclick="runTask('${t.id}',this)">执行并验收</button></div>`).join('')}
- <pre id="task-log" style="display:none"></pre></div>
+ <pre id="task-log" style="display:none"></pre>
+ ${c.tasks.map(t=>t.answer?`<details style="margin:6px 0"><summary style="cursor:pointer" onclick="seenAns('${t.id}')">看参考实现与讲解（${t.label}）</summary><pre>${esc(t.answer)}</pre><p class="muted">${t.explanation||''}</p></details>`:'').join('')}</div>
+ ${SUB==='ai'?aiCards(c):''}
  <div class="card"><h2>🔧 ${subj().title} 排错案例库（真人踩过的坑）</h2>
  <input id="tsq" placeholder="搜症状，如 502 / 权限 / 乱码…" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="filterTS()">
  <div id="ts-list"></div></div>
@@ -88,7 +90,7 @@ async function runTask(task,btn){if(btn){btn.disabled=true;btn.textContent='执�
 async function quiz(){
  const c=chapters()[CUR];const answers=c.quiz.map((q,i)=>{const el=document.querySelector(`input[name=q${i}]:checked`);return el?+el.value:-1});
  const r=await api('/api/quiz','POST',{subject:SUB,chapter:chapters()[CUR].id,answers});
- $('quiz-out').innerHTML=`答对 ${r.correct}/${r.total}。`+(r.correct===r.total?'全对，已练过的节点记为掌握。':'错题回看讲解再答一次。');
+ $('quiz-out').innerHTML=`答对 ${r.correct}/${r.total}。`+(r.details?r.details.map((d,i)=>`<br>${i+1}. ${d.ok?'✅':'❌ 正确答案选项'+(d.answer+1)} ${d.explain}`).join(''):'');
  refresh(true);
 }
 
@@ -104,6 +106,7 @@ function renderHome(){
       <h2>${s.icon} ${s.title}</h2><p class="muted">${s.desc}</p>
       <div class="bar"><i style="width:${pct}%;background:${s.color}"></i></div>
       <p>${s.chapters.length} 章 · 任务 ${done}/${tasks.length}（${pct}%）· 已掌握节点 ${mastered}/${nodes.length}</p></div>`}).join('')+
+   `<p><button onclick="renderModels()">🧠 模型介绍大全（最新模型/擅长/价格）</button></p>`+
    (DATA.state.last?`<p><button onclick="enter('${DATA.state.last.subject}',${DATA.state.last.chapter})">▶ 继续上次学习</button></p>`:'');
 }
 function enter(id,chId){SUB=id;CUR=chId!=null?Math.max(0,chapters().findIndex(c=>c.id===chId)):(SUB==='docker'?1:0);$('home').style.display='none';$('main').style.display='grid';refresh();}
@@ -114,5 +117,67 @@ function filterTS(){const kw=($('tsq')?.value||'').trim();const list=(subj().tro
  $('ts-list').innerHTML=list.length?list.map(t=>`<div style="border-bottom:1px dashed var(--line);padding:10px 0"><b>❌ ${t.symptom}</b> <span class="badge">${t.source}</span><br><span class="muted">原因：</span>${t.cause}<br><span class="ok">解法：</span>${t.fix}</div>`).join(''):'<p class="muted">没搜到，换个关键词试试。</p>';}
 async function exportState(){const s=await api('/api/export');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='lab-progress.json';a.click()}
 async function resetState(){if(confirm('确定清空全部学习进度？')){await api('/api/reset','POST',{});refresh();}}
+
+const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let AICFG=null;
+async function loadAiCfg(){AICFG=await api('/api/ai/config');const sel=$('ai-provider');if(sel){sel.innerHTML=Object.entries(AICFG.providers).map(([k,v])=>`<option value="${k}" ${k===AICFG.provider?'selected':''}>${v.label}</option>`).join('');$('ai-base').value=AICFG.baseUrl||'';$('ai-model').value=AICFG.model||'';$('ai-key').placeholder=AICFG.hasKey?'已保存 key（留空不改）':'填 API key（只存本机）';}}
+async function saveAiCfg(){const provider=$('ai-provider').value;const preset=AICFG.providers[provider];
+ const r=await api('/api/ai/config','POST',{provider,baseUrl:$('ai-base').value||preset.baseUrl,model:$('ai-model').value||preset.model,apiKey:$('ai-key').value});
+ $('ai-cfg-out').textContent='已保存：'+r.provider+' / '+r.model+(r.hasKey?'（已填key）':'（无key，离线模拟）');loadAiCfg();}
+function aiProviderChange(){const preset=AICFG.providers[$('ai-provider').value];$('ai-base').value=preset.baseUrl;$('ai-model').value=preset.model;}
+async function aiChatTest(){show('ai-chat-out','调用中…');const r=await api('/api/ai/chat','POST',{prompt:'用一句话介绍你自己'});
+ show('ai-chat-out',(r.ok?r.content:'❌ '+r.error)+`\n[用量 ${JSON.stringify(r.usage||{})} 费用约 ¥${(r.costYuan||0).toFixed(4)}${r.offline?' 离线模拟':''}]`);}
+async function seenAns(id){await api('/api/ai/seen','POST',{exercise:id});}
+async function scoreEx(id){const text=$('ex-'+id).value;const r=await api('/api/ai/score','POST',{exercise:id,text});
+ if(!r.ok){show('ex-out-'+id,'❌ '+(r.error||''));return}
+ show('ex-out-'+id,`规则评分 ${r.score}/${r.total} · 结果验收 ${r.resultScore}/${r.resultTotal}\n`+
+  r.items.map(i=>`${i.got?'✅':'❌'} ${i.label} ${i.got}/${i.points} ${i.got?'':i.hint}`).join('\n')+'\n'+
+  r.resultChecks.map(c=>`${c.ok?'✅':'❌'} ${c.label}`).join('\n')+
+  `\n版本存档 ${r.versions.length} 版（分数 ${r.versions.map(v=>v.score).join('→')}）`+
+  `\n错题本：${Object.entries(r.mistakes).map(([k,v])=>k+'×'+v).join('；')||'无'}`);
+ const d=$('ex-ans-'+id);if(d)d.open=true;refresh(true);}
+function exCard(e){const seen=(DATA.state.aiSeen||{})[e.id];const best=(DATA.state.aiScores||{})[e.id];
+ return `<div style="border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0">
+ <b>[${e.level}] ${e.title}</b> ${best!=null?`<span class="badge practiced">最高分 ${best}</span>`:''} ${seen?'<span class="badge seen">看过答案·3天后变体重出</span>':''}
+ <p>${e.scenario||e.output||''}</p><p class="muted">笨蛋模式五段式：角色/步骤/约束/输出格式/验收，写全再提交评分。</p>
+ <textarea id="ex-${e.id}" rows="7" style="width:100%;background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px">${esc(e.starter||'')}</textarea>
+ <p><button onclick="scoreEx('${e.id}')">提交评分（规则+结果验收）</button></p>
+ <pre id="ex-out-${e.id}" style="display:none"></pre>
+ <details id="ex-ans-${e.id}"><summary style="cursor:pointer" onclick="seenAns('${e.id}')">看标准答案与讲解（标记看过，不记掌握）</summary>
+ <pre>${esc(e.answer)}</pre><p class="muted">讲解：${e.explanation}</p></details></div>`;}
+function aiCards(c){setTimeout(loadAiCfg,0);
+ const mistakes=DATA.state.aiMistakes||{};const usage=DATA.state.aiUsage||{calls:0,tokens:0,costYuan:0};
+ return `<div class="card"><h2>🧠 模型大脑（下拉选择）</h2>
+ <p class="muted">默认 DeepSeek；通义/豆包/Kimi/Ollama/自定义均为 OpenAI 兼容接口。key 只存本机数据卷，不进代码。没填 key 走离线模拟，不卡学习。累计调用 ${usage.calls} 次 · ${usage.tokens} tokens · 约 ¥${(usage.costYuan||0).toFixed(4)}</p>
+ <select id="ai-provider" onchange="aiProviderChange()" style="padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"></select>
+ <input id="ai-base" placeholder="接口地址 baseUrl" style="width:320px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
+ <input id="ai-model" placeholder="模型名" style="width:180px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
+ <input id="ai-key" type="password" placeholder="API key" style="width:200px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
+ <p><button onclick="saveAiCfg()">保存模型配置</button><button class="ghost" onclick="aiChatTest()">测试调用一次</button> <span id="ai-cfg-out" class="muted"></span></p>
+ <pre id="ai-chat-out" style="display:none"></pre></div>
+ <div class="card"><h2>✍️ 场景练习（写/评分/答案讲解）</h2>
+ ${Object.keys(mistakes).length?`<p class="warn">错题本：${Object.entries(mistakes).map(([k,v])=>k+'×'+v).join('；')}</p>`:''}
+ ${(c.exercises||[]).map(exCard).join('')}</div>
+ ${c.id===3?`<div class="card"><h2>🔍 提示词反推题库（${(subj().reverseBank||[]).length} 道真实场景）</h2>
+ <p class="muted">三步：先拆解输出线索，再反推五段提示词，提交评分后展开原版对照改写。</p>
+ ${(subj().reverseBank||[]).map(e=>exCard({...e,level:'反推',title:e.scene,scenario:'只看输出反推提示词：'+e.output,starter:''})).join('')}</div>`:''}`;}
+let MODELS=null;
+async function renderModels(){$('home').style.display='block';$('main').style.display='none';
+ if(!MODELS)MODELS=await api('/api/models');
+ const cats=[...new Set(MODELS.models.map(m=>m.category))];
+ $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p>
+ <h2 style="font-size:22px">🧠 模型介绍大全</h2>
+ <p class="muted">数据日期 ${MODELS.updated||'待核实'}，来源各厂商官网；价格为 API 价（美元/百万token 输入/输出），查不到标待核实。实验室每天尝试从仓库拉取最新 models.json 自动更新。</p>
+ <input id="mq" placeholder="搜模型/厂商/擅长…" style="width:60%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)" oninput="filterModels()">
+ <select id="mcat" onchange="filterModels()" style="padding:9px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"><option value="">全部类别</option>${cats.map(c=>`<option>${c}</option>`).join('')}</select>
+ <div id="mlist" style="margin-top:14px"></div>`;
+ filterModels();}
+function filterModels(){const kw=($('mq')?.value||'').trim().toLowerCase();const cat=$('mcat')?.value||'';
+ const list=MODELS.models.filter(m=>(!cat||m.category===cat)&&(!kw||JSON.stringify(m).toLowerCase().includes(kw)));
+ $('mlist').innerHTML=list.length?list.map(m=>`<div class="card" style="border-left:4px solid #a371f7">
+ <h2>${m.model} <span class="badge">${m.category}</span> <span class="badge">${m.vendor}</span></h2>
+ <p>${m.strength}</p><p class="muted">上下文：${m.context||'待核实'} · 价格：${m.price||'待核实'} · <a href="${m.url}" target="_blank">官网</a></p></div>`).join('')
+ :'<p class="muted">没搜到，换个关键词。</p>';}
+
 boot();
 </script></body></html>
