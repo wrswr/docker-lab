@@ -49,7 +49,7 @@ case "$case_name" in
       curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"
     done
 
-    for t in "python 1 py1-t1" "python 1 py1-t2" "python 2 py2-t1" "python 3 py3-t1" "python 3 py3-t2" "python 4 py4-t1" "python 4 py4-t2" "python 5 py5-t1" "python 6 py6-t1" "php 1 php1-t1" "php 1 php1-t2" "php 2 php2-t1" "php 3 php3-t1" "php 4 php4-t1" "php 5 php5-t1" "go 1 go1-t1" "go 2 go2-t1" "go 3 go3-t1" "go 4 go4-t1" "nginx 1 ng1-t1" "nginx 2 ng2-t1" "nginx 3 ng3-t1" "nginx 4 ng4-t1" "mysql 1 my1-t1" "mysql 2 my2-t1" "mysql 3 my3-t1" "mysql 4 my4-t1" "mysql 5 my5-t1" "redis 1 rd1-t1" "redis 2 rd2-t1" "redis 3 rd3-t1" "redis 4 rd4-t1" "shell 1 sh1-t1" "shell 1 sh1-t2" "shell 2 sh2-t1" "shell 2 sh2-t2" "shell 3 sh3-t1" "shell 3 sh3-t2" "shell 4 sh4-t1"; do
+    for t in "python 1 py1-t1" "python 1 py1-t2" "python 2 py2-t1" "python 3 py3-t1" "python 3 py3-t2" "python 4 py4-t1" "python 4 py4-t2" "python 5 py5-t1" "python 6 py6-t1" "php 1 php1-t1" "php 1 php1-t2" "php 2 php2-t1" "php 3 php3-t1" "php 4 php4-t1" "php 5 php5-t1" "go 1 go1-t1" "go 2 go2-t1" "go 3 go3-t1" "go 4 go4-t1" "nginx 1 ng1-t1" "nginx 2 ng2-t1" "nginx 3 ng3-t1" "nginx 4 ng4-t1" "mysql 1 my1-t1" "mysql 2 my2-t1" "mysql 3 my3-t1" "mysql 4 my4-t1" "mysql 5 my5-t1" "redis 1 rd1-t1" "redis 2 rd2-t1" "redis 3 rd3-t1" "redis 4 rd4-t1" "shell 1 sh1-t1" "shell 1 sh1-t2" "shell 2 sh2-t1" "shell 2 sh2-t2" "shell 3 sh3-t1" "shell 3 sh3-t2" "shell 4 sh4-t1" "python 6 py6-t2" "php 5 php5-t2" "go 4 go4-t2" "nginx 4 ng4-t2" "mysql 5 my5-t2" "redis 4 rd4-t2" "shell 4 sh4-t2"; do
       set -- $t
       curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"
     done
@@ -71,6 +71,16 @@ PYEOF
     for t in t12-deploy t12-release t12-health t12-rollback; do
       curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":12,\"task\":\"$t\"}" | grep -q '"ok":true' || fail "p0-$t"
     done
+    # P1 抽验：pitfalls 数据/术语表/错因汇总/复测到期逻辑/任务分层
+    curl -fs http://localhost:7071/api/state > /tmp/state.json || fail p1-state
+    grep -q '"pitfalls"' /tmp/state.json || fail p1-pitfalls
+    grep -q 'localhost 陷阱' /tmp/state.json || fail p1-pitfall-content
+    grep -q '"tier":"排错"' /tmp/state.json || fail p1-tier
+    curl -fs http://localhost:7071/api/glossary | grep -q 'Model Context Protocol' || fail p1-glossary
+    curl -fs -X POST http://localhost:7071/api/pitfall -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"index":0,"answer":0}' | grep -q '"explain"' || fail p1-pitfall-grade
+    curl -fs -X POST http://localhost:7071/api/quiz -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"answers":[9,9,9]}' >/dev/null || fail p1-quiz
+    curl -fs http://localhost:7071/api/mistakes | grep -q '"pitfall"' || fail p1-mistakes
+    curl -fs 'http://localhost:7071/api/review?daysAhead=2' | grep -q '复测变式' || fail p1-review-variant
     curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     (cd app-lab && docker compose down -v) || true
     ;;

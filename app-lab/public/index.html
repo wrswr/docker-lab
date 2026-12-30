@@ -45,7 +45,7 @@ async function refresh(keep){
  const names={seen:'见过',practiced:'练过',mastered:'掌握'};
  const kw=($('q')?.value||'').trim();$('subj-title').textContent=subj().icon+' '+subj().title;$('chapters').innerHTML=chapters().filter(c=>!kw||(c.title+c.goal).includes(kw)).map(c=>{
    const done=c.tasks.filter(t=>DATA.state.tasks[t.id]).length;
-   return `<div class="ch ${chapters()[CUR]&&c.id===chapters()[CUR].id?'active':''}" onclick="openCh(${c.id})"><b>第 ${c.id} 章 · ${c.title}</b><small>${done===c.tasks.length?'✅ ':((DATA.state.skipped||{})[SUB+'-'+c.id]?'⏭ 已跳过 · ':'')}${c.level} · 约${c.minutes}分钟 · 任务 ${done}/${c.tasks.length}</small></div>`}).join('');
+   const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id).length;return `<div class="ch ${chapters()[CUR]&&c.id===chapters()[CUR].id?'active':''}" onclick="openCh(${c.id})"><b>第 ${c.id} 章 · ${c.title}</b><small>${done===c.tasks.length?'✅ ':((DATA.state.skipped||{})[SUB+'-'+c.id]?'⏭ 已跳过 · ':'')}${due?'🔁 复测到期 '+due+' · ':''}${c.level} · 约${c.minutes}分钟 · 任务 ${done}/${c.tasks.length}</small></div>`}).join('');
  const allNodes=DATA.subjects.flatMap(s=>s.chapters.flatMap(c=>c.nodes));
  const mastered=allNodes.filter(n=>DATA.state.ledger[n.id]==='mastered').length;
  $('ledger').innerHTML=`<p class="muted">共 ${allNodes.length} 个节点，已掌握 ${mastered}</p>`+
@@ -59,6 +59,8 @@ function render(){
  const c=chapters()[CUR];api('/api/position','POST',{subject:SUB,chapter:c.id});setTimeout(filterTS,0);
  $('content').innerHTML=`
  <div class="card"><h2>第 ${c.id} 章 · ${c.title}</h2><p><b>学完能做什么：</b>${c.goal} <span class='badge'>${c.level}</span> <span class='badge'>约${c.minutes}分钟</span></p>${c.lesson}${c.example?`<div style='background:#14202e;border-left:4px solid var(--warn);border-radius:8px;padding:12px 14px;margin:14px 0'><b>💡 举个例子</b><br>${c.example}</div>`:''}<h3>本章速查</h3><ul>${c.cheat.map(x=>`<li>${x}</li>`).join('')}</ul><p><button class='ghost' onclick='skipChapter()'>⏭ 跳过本章，学下一章</button>${(DATA.state.skipped||{})[SUB+'-'+c.id]?`<button class='ghost' onclick='unskipChapter()'>取消跳过标记</button>`:''}</p><p>${CUR>0?`<button class='ghost' onclick='CUR--;refresh()'>← 上一章</button>`:''}${CUR<chapters().length-1?`<button class='ghost' onclick='CUR++;refresh()'>下一章 →</button>`:''}</p></div>
+ ${(c.pitfalls||[]).length?`<div class="card"><h2>⚠️ 新手误区（先预测，再看纠正）</h2>${c.pitfalls.map((p,i)=>`<p><b>${p.title}</b>：${p.q}</p>`+p.options.map((o,j)=>`<label><input type="radio" name="pf${i}" value="${j}"> ${o}</label>`).join('')+`<button class="ghost" onclick="pitfall(${i})">提交预测</button> <span id="pf-out-${i}" class="muted"></span>`).join('')}</div>`:''}
+ ${reviewCard(c)}
  ${SUB==='docker'?`<div class="card"><h2>案例控制（${c.case}）</h2>
  <button onclick="caseAct('start')">▶ 拉取并运行案例</button>
  <button class="ghost" onclick="caseAct('status')">刷新状态</button>
@@ -66,7 +68,7 @@ function render(){
  <button class="ghost" onclick="caseAct('stop')">停止案例</button>
  <pre id="log" style="display:none"></pre></div>`:''}
  <div class="card"><h2>改动任务（程序自动验收）</h2>
- ${c.tasks.map(t=>`<div class="task"><span>${DATA.state.tasks[t.id]?'✅':'⬜'} ${t.label}</span><button class="ghost" onclick="runTask('${t.id}',this)">执行并验收</button></div>`).join('')}
+ ${c.tasks.map(t=>`<div class="task"><span>${DATA.state.tasks[t.id]?'✅':'⬜'} <span class="badge">${t.tier||'动手改'}</span> ${t.label}${t.predict?`<br><span class="warn">先预测：${t.predict.q}</span>`+t.predict.options.map((o,j)=>`<label style="display:inline-block;margin-right:12px"><input type="radio" name="pred-${t.id}" value="${j}"> ${o}</label>`).join(''):''}</span><button class="ghost" onclick="runTask('${t.id}',this)">执行并验收</button></div>`).join('')}
  <pre id="task-log" style="display:none"></pre>
  ${c.tasks.map(t=>t.answer?`<details style="margin:6px 0"><summary style="cursor:pointer" onclick="seenAns('${t.id}')">看参考实现与讲解（${t.label}）</summary><pre>${esc(t.answer)}</pre><p class="muted">${t.explanation||''}</p></details>`:'').join('')}</div>
  ${SUB==='ai'?aiCards(c):''}
@@ -83,9 +85,9 @@ async function caseAct(action){document.querySelectorAll('button').forEach(b=>b.
  show('log',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));document.querySelectorAll('button').forEach(b=>b.disabled=false); refresh(true);
 }
 async function runTask(task,btn){if(btn){btn.disabled=true;btn.textContent='执行中…'} show('task-log','执行并验收中，首次拉镜像可能几分钟…');
- const r=await api('/api/task','POST',{subject:SUB,chapter:chapters()[CUR].id,task});
- show('task-log',(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||r.error||''));
- await refresh(true); render(); show('task-log',(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||''));
+ const pe=document.querySelector(`input[name=pred-${task}]:checked`);const r=await api('/api/task','POST',{subject:SUB,chapter:chapters()[CUR].id,task,predictAnswer:pe?+pe.value:null});
+ const pl=r.predict?`预测${r.predict.ok?'✅对了':'❌错了（正确答案选项'+(r.predict.answer+1)+'）'}：${r.predict.explain}\n`:'';show('task-log',pl+(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||r.error||''));
+ await refresh(true); render(); show('task-log',pl+(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||''));
 }
 async function quiz(){
  const c=chapters()[CUR];const answers=c.quiz.map((q,i)=>{const el=document.querySelector(`input[name=q${i}]:checked`);return el?+el.value:-1});
@@ -106,7 +108,7 @@ function renderHome(){
       <h2>${s.icon} ${s.title}</h2><p class="muted">${s.desc}</p>
       <div class="bar"><i style="width:${pct}%;background:${s.color}"></i></div>
       <p>${s.chapters.length} 章 · 任务 ${done}/${tasks.length}（${pct}%）· 已掌握节点 ${mastered}/${nodes.length}</p></div>`}).join('')+
-   `<p><button onclick="renderModels()">🧠 模型介绍大全（最新模型/擅长/价格）</button></p>`+
+   `<p><button onclick="renderModels()">🧠 模型介绍大全（最新模型/擅长/价格）</button><button class="ghost" onclick="renderGlossary()">📖 术语表</button><button class="ghost" onclick="renderMistakes()">📕 错因本（${(DATA.mistakesSummary||{}).total||0}）</button>${(DATA.reviewDue||[]).length?`<span class="warn">🔁 有 ${DATA.reviewDue.length} 项复测到期，进对应章节完成</span>`:''}</p>`+
    (DATA.state.last?`<p><button onclick="enter('${DATA.state.last.subject}',${DATA.state.last.chapter})">▶ 继续上次学习</button></p>`:'');
 }
 function enter(id,chId){SUB=id;CUR=chId!=null?Math.max(0,chapters().findIndex(c=>c.id===chId)):(SUB==='docker'?1:0);$('home').style.display='none';$('main').style.display='grid';refresh();}
@@ -178,6 +180,34 @@ function filterModels(){const kw=($('mq')?.value||'').trim().toLowerCase();const
  <h2>${m.model} <span class="badge">${m.category}</span> <span class="badge">${m.vendor}</span></h2>
  <p>${m.strength}</p><p class="muted">上下文：${m.context||'待核实'} · 价格：${m.price||'待核实'} · <a href="${m.url}" target="_blank">官网</a></p></div>`).join('')
  :'<p class="muted">没搜到，换个关键词。</p>';}
+
+async function pitfall(i){const el=document.querySelector(`input[name=pf${i}]:checked`);if(!el){$('pf-out-'+i).textContent='先选一个预测';return}
+ const r=await api('/api/pitfall','POST',{subject:SUB,chapter:chapters()[CUR].id,index:i,answer:+el.value});
+ $('pf-out-'+i).innerHTML=(r.ok?'✅ 预测对了。':'❌ 正确答案选项'+(r.answer+1)+'。')+r.explain;refresh(true);}
+function reviewCard(c){const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id&&d.type==='node');
+ if(!due.length)return '';
+ return `<div class="card"><h2>🔁 遗忘复测到期（${due.length} 项，1/3/7 天变式题）</h2>`+due.map((d,i)=>
+  `<p><b>${d.label}</b>（第 ${d.stage+1} 轮）</p><p>${d.q}</p>`+d.options.map((o,j)=>`<label><input type="radio" name="rv${i}" value="${j}"> ${o}</label>`).join('')+
+  `<button class="ghost" onclick="reviewAns('${d.node}',${i})">提交复测</button> <span id="rv-out-${i}" class="muted"></span>`).join('')+'</div>';}
+async function reviewAns(node,i){const el=document.querySelector(`input[name=rv${i}]:checked`);if(!el){$('rv-out-'+i).textContent='先选答案';return}
+ const r=await api('/api/review','POST',{node,answer:+el.value});
+ $('rv-out-'+i).innerHTML=(r.ok?'✅ 对了。':'❌ 正确答案选项'+(r.answer+1)+'，已记错因本，1天后重出。')+r.explain+(r.done?' 三轮复测完成，记掌握。':'');
+ setTimeout(()=>refresh(),1500);}
+let GLOSSARY=null;
+async function renderGlossary(){$('home').style.display='block';$('main').style.display='none';
+ if(!GLOSSARY)GLOSSARY=await api('/api/glossary');
+ $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p><h2 style="font-size:22px">📖 术语表（中英对照）</h2>
+ <input id="gq" placeholder="搜术语，如 镜像 / token / 502…" style="width:60%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)" oninput="filterGlossary()"><div id="glist" style="margin-top:14px"></div>`;
+ filterGlossary();}
+function filterGlossary(){const kw=($('gq')?.value||'').trim().toLowerCase();
+ const list=GLOSSARY.terms.filter(t=>!kw||JSON.stringify(t).toLowerCase().includes(kw));
+ $('glist').innerHTML=list.length?list.map(t=>`<div class="card"><h2>${t.zh} <span class="badge">${t.en}</span> <span class="badge">${t.subject}</span></h2><p>${t.desc}</p></div>`).join(''):'<p class="muted">没搜到。</p>';}
+async function renderMistakes(){$('home').style.display='block';$('main').style.display='none';
+ const m=await api('/api/mistakes');
+ $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p><h2 style="font-size:22px">📕 通用错因本</h2>
+ <p class="muted">共 ${m.total} 条。按科目：${Object.entries(m.bySubject).map(([k,v])=>k+'×'+v).join('；')||'无'}。按类型：${Object.entries(m.byKind).map(([k,v])=>k+'×'+v).join('；')||'无'}。AI 扣分：${Object.entries(m.aiMistakes).map(([k,v])=>k+'×'+v).join('；')||'无'}。</p>
+ <p><button class="ghost" onclick="exportState()">导出进度（含错因本）</button></p>
+ ${m.list.length?m.list.map(x=>`<div class="card"><b>${x.label}</b> <span class="badge">${x.subject} 第${x.chapter}章</span> <span class="badge">${x.kind}</span><p class="muted">${new Date(x.at).toLocaleString()}</p></div>`).join(''):'<p class="muted">还没有错题，继续保持。</p>'}`;}
 
 boot();
 </script></body></html>

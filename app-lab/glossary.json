@@ -1,0 +1,293 @@
+{
+ "updated": "2026-12-31",
+ "terms": [
+  {
+   "zh": "镜像",
+   "en": "Image",
+   "desc": "只读模板，打包了程序与环境，容器由它启动。",
+   "subject": "docker"
+  },
+  {
+   "zh": "容器",
+   "en": "Container",
+   "desc": "镜像跑起来的隔离进程实例。",
+   "subject": "docker"
+  },
+  {
+   "zh": "数据卷",
+   "en": "Volume",
+   "desc": "独立于容器生命周期的数据存储，删容器不丢。",
+   "subject": "docker"
+  },
+  {
+   "zh": "端口映射",
+   "en": "Port Mapping",
+   "desc": "把容器端口暴露到宿主机，如 8000:8000。",
+   "subject": "docker"
+  },
+  {
+   "zh": "编排",
+   "en": "Orchestration / Compose",
+   "desc": "用一个文件声明多容器服务、网络与卷。",
+   "subject": "docker"
+  },
+  {
+   "zh": "健康检查",
+   "en": "Healthcheck",
+   "desc": "定期探活判断服务是否真能接客。",
+   "subject": "docker"
+  },
+  {
+   "zh": "镜像仓库",
+   "en": "Registry",
+   "desc": "存放与分发镜像的仓库，如 Docker Hub/私有仓库。",
+   "subject": "docker"
+  },
+  {
+   "zh": "标签",
+   "en": "Tag",
+   "desc": "镜像版本名，如 lab-v1，回滚靠它。",
+   "subject": "docker"
+  },
+  {
+   "zh": "反向代理",
+   "en": "Reverse Proxy",
+   "desc": "网关替客户端转发请求到后端。",
+   "subject": "nginx"
+  },
+  {
+   "zh": "负载均衡",
+   "en": "Load Balancing",
+   "desc": "请求分发到多个后端分摊压力。",
+   "subject": "nginx"
+  },
+  {
+   "zh": "限流",
+   "en": "Rate Limiting",
+   "desc": "限制单位时间请求数，防刷防打崩。",
+   "subject": "nginx"
+  },
+  {
+   "zh": "状态码 502",
+   "en": "Bad Gateway",
+   "desc": "网关后面的服务没正常回应。",
+   "subject": "nginx"
+  },
+  {
+   "zh": "索引",
+   "en": "Index",
+   "desc": "加速查询的数据结构，代价是写入变慢。",
+   "subject": "mysql"
+  },
+  {
+   "zh": "事务",
+   "en": "Transaction",
+   "desc": "一组操作要么全成要么全撤销。",
+   "subject": "mysql"
+  },
+  {
+   "zh": "预处理",
+   "en": "Prepared Statement",
+   "desc": "SQL 与参数分离，防注入。",
+   "subject": "mysql"
+  },
+  {
+   "zh": "备份恢复",
+   "en": "Backup / Restore",
+   "desc": "导出数据并能还原，备份必须验证可恢复。",
+   "subject": "mysql"
+  },
+  {
+   "zh": "缓存",
+   "en": "Cache",
+   "desc": "把热数据放快存储加速读取，可过期。",
+   "subject": "redis"
+  },
+  {
+   "zh": "缓存雪崩",
+   "en": "Cache Avalanche",
+   "desc": "大量缓存同时过期，请求砸向数据库。",
+   "subject": "redis"
+  },
+  {
+   "zh": "分布式锁",
+   "en": "Distributed Lock",
+   "desc": "多进程/多机互斥执行的锁。",
+   "subject": "redis"
+  },
+  {
+   "zh": "持久化",
+   "en": "Persistence",
+   "desc": "内存数据落盘，重启不丢。",
+   "subject": "redis"
+  },
+  {
+   "zh": "管道",
+   "en": "Pipe",
+   "desc": "把前命令输出喂给后命令。",
+   "subject": "shell"
+  },
+  {
+   "zh": "退出码",
+   "en": "Exit Code",
+   "desc": "命令成败数字，0 为成功。",
+   "subject": "shell"
+  },
+  {
+   "zh": "环境变量",
+   "en": "Environment Variable",
+   "desc": "注入配置的方式，密钥走它不进代码。",
+   "subject": "shell"
+  },
+  {
+   "zh": "幂等",
+   "en": "Idempotent",
+   "desc": "重复执行结果不变，重试才安全。",
+   "subject": "docker"
+  },
+  {
+   "zh": "路由",
+   "en": "Route",
+   "desc": "URL 路径到处理函数的映射。",
+   "subject": "php"
+  },
+  {
+   "zh": "中间件",
+   "en": "Middleware",
+   "desc": "请求进业务前后的统一处理层。",
+   "subject": "php"
+  },
+  {
+   "zh": "协程",
+   "en": "Goroutine",
+   "desc": "Go 的轻量并发单元。",
+   "subject": "go"
+  },
+  {
+   "zh": "通道",
+   "en": "Channel",
+   "desc": "goroutine 间传数据的管道。",
+   "subject": "go"
+  },
+  {
+   "zh": "异常",
+   "en": "Exception",
+   "desc": "可捕获的错误信号，别裸吞。",
+   "subject": "python"
+  },
+  {
+   "zh": "虚拟环境",
+   "en": "Virtualenv",
+   "desc": "隔离 Python 依赖的目录。",
+   "subject": "python"
+  },
+  {
+   "zh": "Token",
+   "en": "Token",
+   "desc": "模型计费与上下文的基本单位，约大半个汉字。",
+   "subject": "ai"
+  },
+  {
+   "zh": "上下文窗口",
+   "en": "Context Window",
+   "desc": "模型一次能看的文本上限。",
+   "subject": "ai"
+  },
+  {
+   "zh": "温度",
+   "en": "Temperature",
+   "desc": "控制输出随机性，低稳高散。",
+   "subject": "ai"
+  },
+  {
+   "zh": "幻觉",
+   "en": "Hallucination",
+   "desc": "模型编造看似合理的不实内容。",
+   "subject": "ai"
+  },
+  {
+   "zh": "提示词",
+   "en": "Prompt",
+   "desc": "给模型的任务说明书，要写全计划。",
+   "subject": "ai"
+  },
+  {
+   "zh": "函数调用",
+   "en": "Tool Use",
+   "desc": "模型决定调哪个函数，代码负责执行。",
+   "subject": "ai"
+  },
+  {
+   "zh": "技能",
+   "en": "Skill",
+   "desc": "把做事方法写成说明书让 AI 按规矩干活。",
+   "subject": "ai"
+  },
+  {
+   "zh": "MCP",
+   "en": "Model Context Protocol",
+   "desc": "AI 工具的标准化接口协议。",
+   "subject": "ai"
+  },
+  {
+   "zh": "RAG",
+   "en": "Retrieval-Augmented Generation",
+   "desc": "先检索资料再带出处回答。",
+   "subject": "ai"
+  },
+  {
+   "zh": "向量",
+   "en": "Embedding",
+   "desc": "文本的语义坐标，用于相似检索。",
+   "subject": "ai"
+  },
+  {
+   "zh": "智能体",
+   "en": "Agent",
+   "desc": "规划→调工具→观察→再规划的循环体。",
+   "subject": "ai"
+  },
+  {
+   "zh": "提示注入",
+   "en": "Prompt Injection",
+   "desc": "把恶意指令藏进 AI 读取的内容里。",
+   "subject": "ai"
+  },
+  {
+   "zh": "微调",
+   "en": "Fine-tuning",
+   "desc": "用数据再训练模型改行为，贵且慢。",
+   "subject": "ai"
+  },
+  {
+   "zh": "量化",
+   "en": "Quantization",
+   "desc": "压缩模型精度换体积与速度。",
+   "subject": "ai"
+  },
+  {
+   "zh": "回滚",
+   "en": "Rollback",
+   "desc": "新版出问题切回旧标签恢复服务。",
+   "subject": "docker"
+  },
+  {
+   "zh": "熔断",
+   "en": "Circuit Breaker",
+   "desc": "后端持续失败时快速失败防拖垮。",
+   "subject": "docker"
+  },
+  {
+   "zh": "服务发现",
+   "en": "Service Discovery",
+   "desc": "按服务名找到后端地址。",
+   "subject": "docker"
+  },
+  {
+   "zh": "最小权限",
+   "en": "Least Privilege",
+   "desc": "只给完成任务必需的权限。",
+   "subject": "ai"
+  }
+ ]
+}

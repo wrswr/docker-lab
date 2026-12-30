@@ -12,6 +12,7 @@ const HOST = process.env.CASE_HOST || 'host.docker.internal';
 fs.mkdirSync(DATA, { recursive: true });
 
 const SUBJECTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'subjects.json'), 'utf8'));
+const GLOSSARY = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'glossary.json'), 'utf8')); } catch { return { terms: [] }; } })();
 const findChapter = (sub, id) => { const s = SUBJECTS.find(x => x.id === sub) || SUBJECTS[0]; return s.chapters.find(c => c.id === id); };
 const CASES = {
   fastapi: { repo: 'https://github.com/Godde3s/taskflow-api.git', commit: '3d0d741', port: 8000, probe: '/health', okStatus: [200],
@@ -28,7 +29,41 @@ function saveState(s) { fs.writeFileSync(STATE_FILE, JSON.stringify(s, null, 2))
 function mark(node, level) {
   const s = loadState(); const order = { seen: 1, practiced: 2, mastered: 3 };
   if ((order[s.ledger[node]] || 0) < order[level]) s.ledger[node] = level;
+  if (order[level] >= 2) { // P1-5 遗忘复测：练过即记 learnedAt 并排 1 天复测（已有排期不重置）
+    s.learnedAt = s.learnedAt || {}; if (!s.learnedAt[node]) s.learnedAt[node] = Date.now();
+    s.review = s.review || {}; if (!s.review[node]) s.review[node] = { stage: 0, nextAt: Date.now() + 86400000 };
+  }
   saveState(s); return s;
+}
+// P1-6 通用错因本：各科答错题/失败任务/误区/预测统一归集
+function recordMistake(subject, chapter, kind, ref, label) {
+  const s = loadState(); s.mistakes = s.mistakes || [];
+  s.mistakes.push({ at: Date.now(), subject, chapter, kind, ref, label });
+  if (s.mistakes.length > 300) s.mistakes = s.mistakes.slice(-300);
+  saveState(s);
+}
+const NODE_HOME = {}; SUBJECTS.forEach(sub => sub.chapters.forEach(c => c.nodes.forEach(n => { NODE_HOME[n.id] = { subject: sub.id, chapter: c.id, label: n.label }; })));
+// 复测变式题：原题选项轮换一位（改选项变式），服务端判分用同一轮换
+function reviewVariant(ch) {
+  const q = ch.quiz[0]; const options = q.options.map((_, i) => q.options[(i + 1) % q.options.length]);
+  return { q: '复测变式：' + q.q, options, answer: (q.answer - 1 + q.options.length) % q.options.length, explain: q.explain || '回看本章讲解与速查。' };
+}
+function dueReviews(daysAhead = 0) {
+  const s = loadState(); const now = Date.now() + daysAhead * 86400000; const due = [];
+  for (const [node, r] of Object.entries(s.review || {})) {
+    if (r.nextAt > now || r.stage >= 3) continue;
+    const home = NODE_HOME[node]; if (!home) continue;
+    const ch = findChapter(home.subject, home.chapter); const v = reviewVariant(ch);
+    due.push({ type: 'node', node, ...home, stage: r.stage, nextAt: r.nextAt, q: v.q, options: v.options });
+  }
+  for (const [ex, v] of Object.entries(s.aiSeen || {})) // AI 看过答案 3 天重出，与通用复测统一展示
+    if (v.retryAt <= now) due.push({ type: 'ai-seen', node: ex, subject: 'ai', chapter: 3, label: 'AI练习看过答案重做: ' + ex, stage: 0, nextAt: v.retryAt });
+  return due;
+}
+function mistakesSummary() {
+  const s = loadState(); const bySubject = {}, byKind = {};
+  (s.mistakes || []).forEach(m => { bySubject[m.subject] = (bySubject[m.subject] || 0) + 1; byKind[m.kind] = (byKind[m.kind] || 0) + 1; });
+  return { total: (s.mistakes || []).length, bySubject, byKind, aiMistakes: s.aiMistakes || {}, list: (s.mistakes || []).slice(-100).reverse() };
 }
 function run(cmd, args, opts = {}) {
   return new Promise((resolve) => {
@@ -315,7 +350,33 @@ function scoreExercise(ex, text) {
 }
 
 const api = {
-  'GET /api/state': async () => ({ subjects: SUBJECTS.map(s => ({ ...s, chapters: s.chapters.map(c => ({ ...c, quiz: c.quiz.map(q => ({ q: q.q, options: q.options })) })) })), state: loadState() }),
+  'GET /api/state': async () => ({ subjects: SUBJECTS.map(s => ({ ...s, chapters: s.chapters.map(c => ({ ...c,
+      quiz: c.quiz.map(q => ({ q: q.q, options: q.options })),
+      pitfalls: (c.pitfalls || []).map(p => ({ title: p.title, q: p.q, options: p.options })),
+      tasks: c.tasks.map(t => t.predict ? { ...t, predict: { q: t.predict.q, options: t.predict.options } } : t) })) })),
+    state: loadState(), reviewDue: dueReviews(), mistakesSummary: mistakesSummary() }),
+  'GET /api/glossary': async () => GLOSSARY,
+  'GET /api/mistakes': async () => mistakesSummary(),
+  'GET /api/review': async (body, query) => ({ due: dueReviews(Number(query?.get('daysAhead') || 0)) }),
+  'POST /api/review': async (body) => { // 复测判分：对→推进 3/7 天阶梯，错→记错因本并 1 天后重出
+    const home = NODE_HOME[body.node]; if (!home) return { ok: false, error: '未知节点' };
+    const v = reviewVariant(findChapter(home.subject, home.chapter));
+    const ok = body.answer === v.answer; const s = loadState(); s.review = s.review || {};
+    const cur = s.review[body.node] || { stage: 0, nextAt: Date.now() };
+    if (ok) { cur.stage += 1; cur.nextAt = Date.now() + [1, 3, 7][Math.min(cur.stage, 2)] * 86400000; if (cur.stage >= 3) cur.nextAt = Infinity; }
+    else cur.nextAt = Date.now() + 86400000;
+    s.review[body.node] = cur; saveState(s);
+    if (!ok) recordMistake(home.subject, home.chapter, 'review', body.node, '复测答错: ' + home.label);
+    if (ok && cur.stage >= 3) mark(body.node, 'mastered');
+    return { ok, answer: v.answer, explain: v.explain, stage: cur.stage, nextAt: cur.nextAt === Infinity ? null : cur.nextAt, done: cur.stage >= 3 };
+  },
+  'POST /api/pitfall': async (body) => {
+    const ch = findChapter(body.subject, body.chapter); const p = ch && (ch.pitfalls || [])[body.index];
+    if (!p) return { ok: false, error: '未知误区题' };
+    const ok = body.answer === p.answer;
+    if (!ok) recordMistake(body.subject, body.chapter, 'pitfall', p.title, '误区预测错: ' + p.title);
+    return { ok, answer: p.answer, explain: p.explain };
+  },
   'GET /api/doctor': async () => {
     const v = await run('docker', ['version', '--format', '{{.Server.Version}}'], { timeout: 15000 });
     const c = await run('docker', ['compose', 'version', '--short'], { timeout: 15000 });
@@ -380,9 +441,15 @@ const api = {
     const task = ch && ch.tasks.find(t => t.id === body.task);
     if (!task || !ACTIONS[task.action]) return { ok: false, log: '未知任务' };
     ch._subject = body.subject || 'docker';
+    let predict = null;
+    if (task.predict && body.predictAnswer != null) { // P1-7 先预测后验证
+      predict = { ok: body.predictAnswer === task.predict.answer, answer: task.predict.answer, explain: task.predict.explain };
+      if (!predict.ok) recordMistake(body.subject, body.chapter, 'predict', task.id, '任务预测错: ' + task.label);
+    }
     const r = await ACTIONS[task.action](ch, task);
     if (r.ok) { const s = loadState(); s.tasks[task.id] = true; saveState(s); mark(task.node, 'practiced'); }
-    return r;
+    else recordMistake(body.subject, body.chapter, 'task', task.id, '任务未通过: ' + task.label);
+    return { ...r, predict };
   },
   'POST /api/case': async (body) => { // 章节页通用案例控制：start/stop/status/logs/probe
     const ch = findChapter(body.subject, body.chapter) || SUBJECTS[0].chapters[1];
@@ -393,7 +460,8 @@ const api = {
     const ch = findChapter(body.subject, body.chapter);
     if (!ch) return { correct: 0, total: 0 };
     const s = loadState(); let correct = 0;
-    ch.quiz.forEach((q, i) => { const ok = body.answers && body.answers[i] === q.answer; s.quiz[`${body.subject}-${ch.id}-${i}`] = ok; if (ok) correct++; });
+    ch.quiz.forEach((q, i) => { const ok = body.answers && body.answers[i] === q.answer; s.quiz[`${body.subject}-${ch.id}-${i}`] = ok; if (ok) correct++;
+      else { s.mistakes = s.mistakes || []; s.mistakes.push({ at: Date.now(), subject: body.subject, chapter: ch.id, kind: 'quiz', ref: `${ch.id}-${i}`, label: '小测试答错: ' + q.q }); } });
     saveState(s);
     if (correct === ch.quiz.length) ch.nodes.forEach(n => { if (loadState().ledger[n.id]) mark(n.id, 'mastered'); });
     return { correct, total: ch.quiz.length, details: ch.quiz.map((q, i) => ({ ok: body.answers && body.answers[i] === q.answer, answer: q.answer, explain: q.explain || '回看本章讲解与速查。' })) };
@@ -412,7 +480,7 @@ http.createServer(async (req, res) => {
         if (chunks.length) body = JSON.parse(Buffer.concat(chunks).toString() || '{}');
       }
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      return res.end(JSON.stringify(await api[key](body)));
+      return res.end(JSON.stringify(await api[key](body, url.searchParams)));
     }
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     const fp = path.join(__dirname, 'public', file);
