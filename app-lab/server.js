@@ -170,8 +170,249 @@ async function deliverySwitch(tag) {
   return { ok: p.status === 200, status: p.status, version: (p.body || '').trim() };
 }
 
+
+// ===== P2 Docker 主线项目级任务 =====
+const P2 = { dir: path.join(DATA, 'p2') };
+fs.mkdirSync(P2.dir, { recursive: true });
+const p2log = (title, lines) => title + '\n' + lines.join('\n');
+async function imageSize(img) { const r = await run('docker', ['image', 'inspect', '-f', '{{.Size}}', img], { timeout: 60000 }); return r.ok ? Number(r.out.trim()) : 0; }
+async function p2Probe(port, pathname = '/') { return probeUrl(`http://${HOST}:${port}${pathname}`); }
+async function p2Wait(port, pathname = '/', tries = 20) { let p; for (let i = 0; i < tries; i++) { p = await p2Probe(port, pathname); if (p.status === 200) break; await sleep(1000); } return p; }
+async function p2Nginx(name, port, conf, network) {
+  await run('docker', ['rm', '-f', name], { timeout: 30000 });
+  const args = ['run', '-d', '--name', name];
+  if (network) args.push('--network', network);
+  if (port) args.push('-p', `${port}:80`);
+  args.push('nginx:alpine', 'sh', '-c', `printf '%s' '${conf.replace(/'/g, "'\\''")}' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'`);
+  return run('docker', args, { timeout: 180000 });
+}
+const P2_ACTIONS = {
+  'nonroot-size': async () => {
+    const id = await run('docker', ['run', '--rm', '--user', 'nobody', 'nginx:alpine', 'id'], { timeout: 180000 });
+    const a = await imageSize('nginx:alpine'); const b = await imageSize('python:3.11-slim');
+    const ok = id.ok && !id.out.includes('uid=0') && a > 0 && b > 0;
+    return { ok, log: p2log('非 root 校验 + 镜像体积对比（为什么：容器被攻破时非 root 限制破坏面；基础镜像选型直接决定拉取速度与攻击面）',
+      [`容器内进程用户: ${id.out.trim()}（断言 uid≠0）`, `nginx:alpine ${(a/1048576).toFixed(1)}MB vs python:3.11-slim ${(b/1048576).toFixed(1)}MB`,
+       '线上坑：默认 root 跑应用 + latest 大镜像，漏洞利用即宿主机高权限。定位：docker exec <容器> id 看用户，docker images 看体积。']) };
+  },
+  'cache-slim': async () => {
+    const dir = path.join(P2.dir, 'build'); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'app.py'), 'print("lab-app")\n');
+    fs.writeFileSync(path.join(dir, 'Dockerfile.fat'), 'FROM python:3.11-slim\nCOPY app.py /app.py\nCMD ["python","/app.py"]\n');
+    fs.writeFileSync(path.join(dir, 'Dockerfile.slim'),
+      'FROM python:3.11-slim AS build\nCOPY app.py /app.py\nFROM alpine:3.20\nCOPY --from=build /app.py /app.py\nCMD ["cat","/app.py"]\n');
+    let r = await run('docker', ['build', '--progress=plain', '-f', path.join(dir, 'Dockerfile.fat'), '-t', 'lab-p2-fat:v1', dir], { timeout: 300000 });
+    if (!r.ok) return { ok: false, log: 'fat 构建失败:\n' + r.out.slice(-1500) };
+    r = await run('docker', ['build', '--progress=plain', '-f', path.join(dir, 'Dockerfile.fat'), '-t', 'lab-p2-fat:v1', dir], { timeout: 300000 });
+    const cached = /CACHED/i.test(r.out);
+    const s = await run('docker', ['build', '-f', path.join(dir, 'Dockerfile.slim'), '-t', 'lab-p2-slim:v1', dir], { timeout: 300000 });
+    if (!s.ok) return { ok: false, log: 'slim 构建失败:\n' + s.out.slice(-1500) };
+    const fat = await imageSize('lab-p2-fat:v1'), slim = await imageSize('lab-p2-slim:v1');
+    const runSlim = await run('docker', ['run', '--rm', 'lab-p2-slim:v1'], { timeout: 60000 });
+    return { ok: cached && slim > 0 && slim < fat && runSlim.out.includes('lab-app'),
+      log: p2log('分层缓存 + 多阶段瘦身（为什么：依赖层不变就命中缓存，构建从分钟变秒；最终镜像只带运行必需文件）',
+        [`第二次构建缓存命中 CACHED=${cached}`, `单阶段 ${(fat/1048576).toFixed(1)}MB → 多阶段 ${(slim/1048576).toFixed(1)}MB`, `瘦身镜像可运行输出: ${runSlim.out.trim()}`,
+         '线上坑：COPY . . 放最前面，改一行代码全层失效。定位：构建日志看哪层 CACHED、哪层重跑。']) };
+  },
+  'env-secret': async () => {
+    const dir = path.join(P2.dir, 'secret'); fs.mkdirSync(dir, { recursive: true });
+    const secret = 'p2-secret-' + Date.now();
+    fs.writeFileSync(path.join(dir, '.env'), `APP_ENV=prod\nDB_PASSWORD=${secret}\n`);
+    fs.writeFileSync(path.join(dir, 'Dockerfile'), 'FROM alpine:3.20\nCMD ["sh","-c","echo env=$APP_ENV password-set=${DB_PASSWORD:+yes}"]\n');
+    const b = await run('docker', ['build', '-t', 'lab-p2-secret:v1', dir], { timeout: 180000 });
+    if (!b.ok) return { ok: false, log: b.out.slice(-1200) };
+    const r = await run('docker', ['run', '--rm', '--env-file', path.join(dir, '.env'), 'lab-p2-secret:v1'], { timeout: 60000 });
+    const hist = await run('docker', ['history', '--no-trunc', 'lab-p2-secret:v1'], { timeout: 60000 });
+    const leaked = hist.out.includes(secret) || r.out.includes(secret);
+    return { ok: r.ok && r.out.includes('env=prod') && r.out.includes('password-set=yes') && !leaked,
+      log: p2log('.env 外置 + 密钥不进镜像（为什么：镜像会分发到仓库/客户机，写进镜像等于公开密钥；配置随环境变、镜像只做一份）',
+        [`容器读到配置: ${r.out.trim()}（密码只显示已设置，不回显明文）`, `docker history 含密钥=${leaked}（断言 false）`,
+         '线上坑：ENV DB_PASSWORD=xxx 写进 Dockerfile，删了文件历史层还在。定位：docker history --no-trunc 查每层命令。']) };
+  },
+  'backup-restore': async () => {
+    const e = await ensureLabDb('mysql'); if (!e.ok) return { ok: false, log: e.log };
+    const sql = (q) => run('docker', ['exec', '-e', 'MYSQL_PWD=' + LAB_MYSQL_PASSWORD, 'lab-mysql', 'mysql', '-uroot', '-N', '-e', q], { timeout: 60000 });
+    let r = await sql("use lab; create table if not exists orders_p2(id int primary key, amount int); replace into orders_p2 values(1,100),(2,200); select concat('rows-before=',count(*)) from orders_p2;");
+    if (!r.ok) return { ok: false, log: r.out.slice(-1000) };
+    const file = path.join(P2.dir, 'orders-backup.sql');
+    r = await run('sh', ['-c', `docker exec -e MYSQL_PWD=$LAB_MYSQL_PASSWORD lab-mysql mysqldump -uroot lab orders_p2 > '${file}'`],
+      { timeout: 120000, env: { LAB_MYSQL_PASSWORD } });
+    if (!r.ok || !fs.existsSync(file) || fs.statSync(file).size < 100) return { ok: false, log: '备份失败:\n' + r.out.slice(-1000) };
+    await sql('use lab; drop table orders_p2;');
+    r = await run('sh', ['-c', `docker exec -i -e MYSQL_PWD=$LAB_MYSQL_PASSWORD lab-mysql mysql -uroot lab < '${file}'`],
+      { timeout: 120000, env: { LAB_MYSQL_PASSWORD } });
+    if (!r.ok) return { ok: false, log: '恢复失败:\n' + r.out.slice(-1000) };
+    const q = await sql("use lab; select concat('rows-after-restore=',count(*),' sum=',sum(amount)) from orders_p2;");
+    return { ok: q.out.includes('rows-after-restore=2') && q.out.includes('sum=300'),
+      log: p2log('数据库备份→删表→恢复（为什么：没恢复验证过的备份等于没有备份；更新前先备份是交付铁律）',
+        [`备份文件 ${file}（${fs.statSync(file).size} 字节）`, `删表后恢复查询: ${q.out.trim()}`,
+         '线上坑：备份脚本跑了但文件是空的/没权限，故障时才发现。定位：看备份文件大小并定期真恢复一次。']) };
+  },
+  'network-guard': async () => {
+    await run('docker', ['network', 'create', 'lab-p2-net'], { timeout: 30000 });
+    const be = await p2Nginx('lab-p2-backend', null, 'server{listen 80;location /{return 200 "backend-ok";}}', 'lab-p2-net');
+    if (!be.ok) return { ok: false, log: be.out.slice(-1200) };
+    await sleep(1500);
+    const okCall = await run('docker', ['run', '--rm', '--network', 'lab-p2-net', 'nginx:alpine', 'wget', '-qO-', 'http://lab-p2-backend/'], { timeout: 120000 });
+    const ports = await run('docker', ['inspect', '-f', '{{json .NetworkSettings.Ports}}', 'lab-p2-backend'], { timeout: 30000 });
+    const dnsFail = await run('docker', ['run', '--rm', '--network', 'lab-p2-net', 'nginx:alpine', 'wget', '-qO-', 'http://no-such-service/'], { timeout: 60000 });
+    const exposed = /HostPort/.test(ports.out);
+    return { ok: okCall.out.includes('backend-ok') && !exposed && !dnsFail.ok,
+      log: p2log('端口不外露 + 服务名跨服务调用 + DNS 故障排查（为什么：数据库/后端只给网关和同网容器访问，公网只开入口）',
+        [`同网容器按服务名调用: ${okCall.out.trim()}`, `后端端口映射: ${ports.out.trim()}（断言无 HostPort，未外露）`,
+         `查不存在服务名失败（预期）: ${(dnsFail.out || 'wget exit ' + dnsFail.code).trim().slice(-200)}`,
+         '定位路径：先 docker network inspect 看容器在不在同一网络，再容器内 wget 服务名，最后查端口映射。']) };
+  },
+  'compose-health': async () => {
+    const dir = path.join(P2.dir, 'compose'); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'docker-compose.yml'), [
+      'services:',
+      '  db:',
+      '    image: nginx:alpine',
+      '    healthcheck:',
+      '      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]',
+      '      interval: 2s', '      timeout: 2s', '      retries: 10',
+      '  app:',
+      '    image: nginx:alpine',
+      '    restart: unless-stopped',
+      '    depends_on:',
+      '      db:', '        condition: service_healthy',
+      '  debug:',
+      '    image: alpine:3.20', '    profiles: ["dev"]', '    command: ["sleep", "30"]', ''].join('\n'));
+    const dc = (args, t = 180000) => run('docker', ['compose', '-p', 'labp2', ...args], { cwd: dir, timeout: t });
+    await dc(['down', '-v'], 60000);
+    const up = await dc(['up', '-d']);
+    if (!up.ok) return { ok: false, log: up.out.slice(-2000) };
+    const ps = await dc(['ps', '--format', '{{.Service}} {{.State}} {{.Health}}'], 60000);
+    const cfg = await dc(['config'], 60000);
+    const appId = (await dc(['ps', '-q', 'app'], 60000)).out.trim();
+    const restart = appId ? await run('docker', ['inspect', '-f', '{{.HostConfig.RestartPolicy.Name}}', appId], { timeout: 30000 }) : { out: '' };
+    await dc(['down', '-v'], 60000);
+    const ok = /db .*healthy/.test(ps.out) && cfg.out.includes('service_healthy') && restart.out.trim() === 'unless-stopped' && !/^debug /m.test(ps.out);
+    return { ok, log: p2log('depends_on 健康条件 + 重启策略 + profile（为什么：depends_on 只管启动顺序不管就绪，应用连不上库就崩溃循环）',
+      [`compose ps:\n${ps.out.trim()}`, `app 重启策略=${restart.out.trim()}`, 'debug 服务带 dev profile，默认未启动（断言不在 ps 里）',
+       '线上坑：应用先于数据库就绪启动、连不上直接退出。定位：docker compose ps 看 health，logs 看连接报错。']) };
+  },
+  'db-cache-persist': async () => {
+    const e1 = await ensureLabDb('mysql'); if (!e1.ok) return { ok: false, log: e1.log };
+    const e2 = await ensureLabDb('redis'); if (!e2.ok) return { ok: false, log: e2.log };
+    const sql = await run('docker', ['exec', '-e', 'MYSQL_PWD=' + LAB_MYSQL_PASSWORD, 'lab-mysql', 'mysql', '-uroot', '-N', '-e',
+      "use lab; create table if not exists orders_p2(id int primary key, amount int); replace into orders_p2 values(1,100),(2,200); select concat('orders=',count(*)) from orders_p2;"], { timeout: 60000 });
+    await run('docker', ['exec', 'lab-redis', 'redis-cli', 'set', 'p2:cache', 'persist-ok'], { timeout: 30000 });
+    await run('docker', ['restart', 'lab-redis'], { timeout: 120000 });
+    let val = '';
+    for (let i = 0; i < 15; i++) { const r = await run('docker', ['exec', 'lab-redis', 'redis-cli', 'get', 'p2:cache'], { timeout: 15000 }); val = r.out.trim(); if (val === 'persist-ok') break; await sleep(1000); }
+    return { ok: sql.out.includes('orders=2') && val === 'persist-ok',
+      log: p2log('建表写入查询 + Redis 重启不丢（AOF 持久化+命名卷）',
+        [`MySQL 查询: ${sql.out.trim()}`, `Redis 重启后读回: ${val}`,
+         '线上坑：缓存没开持久化、数据卷没挂，重启全丢。定位：redis-cli info persistence 看 aof_enabled。']) };
+  },
+  'gateway-route': async () => {
+    await run('docker', ['network', 'create', 'lab-p2-net'], { timeout: 30000 });
+    await p2Nginx('lab-p2-backend', null, 'server{listen 80;location /{return 200 "backend-ok";}}', 'lab-p2-net');
+    const conf = 'server{listen 80;error_page 404 /404.txt;location = /404.txt{return 404 "custom-404";}' +
+      'location /api/{proxy_pass http://lab-p2-backend/;proxy_connect_timeout 2s;proxy_read_timeout 5s;}' +
+      'location /web/{return 200 "web-ok";}location /{return 404;}}';
+    const gw = await p2Nginx('lab-p2-gateway', 18081, conf, 'lab-p2-net');
+    if (!gw.ok) return { ok: false, log: gw.out.slice(-1200) };
+    await sleep(1500);
+    const api = await p2Probe(18081, '/api/orders'); const web = await p2Probe(18081, '/web/'); const nf = await p2Probe(18081, '/nope');
+    return { ok: api.body.includes('backend-ok') && web.body.includes('web-ok') && nf.status === 404 && nf.body.includes('custom-404'),
+      log: p2log('网关按路径路由 + 超时 + 自定义错误页（为什么：一个入口分发多后端，超时不设会把请求堆死）',
+        [`/api/orders -> ${api.status} ${api.body.trim()}`, `/web/ -> ${web.status} ${web.body.trim()}`, `/nope -> ${nf.status} ${nf.body.trim()}`,
+         '线上坑：location 尾斜杠写错导致路径拼接错。定位：nginx -t 查配置，curl 分路径验证。']) };
+  },
+  'resilience': async () => {
+    await run('docker', ['network', 'create', 'lab-p2-net'], { timeout: 30000 });
+    await p2Nginx('lab-p2-backend', null, 'server{listen 80;location /{return 200 "backend-ok";}}', 'lab-p2-net');
+    const conf = 'server{listen 80;location /{proxy_pass http://lab-p2-backend;proxy_connect_timeout 2s;proxy_read_timeout 3s;proxy_next_upstream error timeout http_502;}}';
+    await p2Nginx('lab-p2-gateway', 18081, conf, 'lab-p2-net');
+    await sleep(1500);
+    const before = await p2Wait(18081, '/');
+    await run('docker', ['stop', 'lab-p2-backend'], { timeout: 60000 });
+    const down = await p2Probe(18081, '/');
+    await run('docker', ['start', 'lab-p2-backend'], { timeout: 60000 });
+    const up = await p2Wait(18081, '/');
+    return { ok: before.status === 200 && down.status !== 200 && up.status === 200,
+      log: p2log('超时/重试/降级恢复（配置含 connect/read 超时与 proxy_next_upstream 重试）',
+        [`正常 ${before.status} → 停后端 ${down.status}（预期非200，通常502）→ 恢复 ${up.status}`,
+         '为什么：没超时时请求挂到客户端先断，线程池被拖死。定位：网关日志看 upstream timed out / connect() failed。']) };
+  },
+  'fault-inject': async () => {
+    await run('docker', ['rm', '-f', 'lab-p2-fault'], { timeout: 30000 });
+    const bad = await run('docker', ['run', '-d', '--name', 'lab-p2-fault', '-p', '18082:80', 'nginx:alpine', 'sh', '-c',
+      "printf 'server{listen 80;location /{proxy_pass http://;}}' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'"], { timeout: 120000 });
+    await sleep(2000);
+    const logs = await run('docker', ['logs', '--tail=20', 'lab-p2-fault'], { timeout: 30000 });
+    const state = await run('docker', ['inspect', '-f', '{{.State.Status}}', 'lab-p2-fault'], { timeout: 30000 });
+    const fixed = await p2Nginx('lab-p2-fault', 18082, 'server{listen 80;location /{return 200 "fault-fixed";}}');
+    if (!fixed.ok) return { ok: false, log: fixed.out.slice(-1200) };
+    const p = await p2Wait(18082, '/');
+    await run('docker', ['update', '--cpus', '0.5', '--memory', '256m', '--memory-swap', '256m', 'lab-p2-fault'], { timeout: 30000 });
+    const lim = await run('docker', ['inspect', '-f', '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}', 'lab-p2-fault'], { timeout: 30000 });
+    const injected = state.out.trim() !== 'running' && /emerg|invalid|failed/i.test(logs.out);
+    return { ok: injected && p.body.includes('fault-fixed') && lim.out.includes('500000000') && lim.out.includes('268435456'),
+      log: p2log('故障注入→定位→修复→限额（错配置让容器退出，日志定位，改对恢复）',
+        [`故障态: 容器状态=${state.out.trim()}，日志关键行: ${(logs.out.match(/.*(emerg|invalid|failed).*/i) || [''])[0].slice(0, 160)}`,
+         `修复后探活: ${p.status} ${p.body.trim()}`, `CPU/内存限额: NanoCpus/Memory=${lim.out.trim()}（0.5核/256MB）`,
+         '定位路径：ps 看状态→logs 看报错→inspect 看配置→改配置重启→探活验证。']) };
+  },
+  'registry-tag': async () => {
+    await run('docker', ['rm', '-f', 'lab-registry'], { timeout: 30000 });
+    let r = await run('docker', ['run', '-d', '--name', 'lab-registry', '-p', '5000:5000', 'registry:2'], { timeout: 180000 });
+    if (!r.ok) return { ok: false, log: r.out.slice(-1200) };
+    await sleep(3000);
+    r = await run('docker', ['tag', 'nginx:alpine', 'localhost:5000/lab-app:lab-v2'], { timeout: 60000 });
+    if (r.ok) r = await run('docker', ['push', 'localhost:5000/lab-app:lab-v2'], { timeout: 300000 });
+    if (!r.ok) return { ok: false, log: r.out.slice(-1500) };
+    await run('docker', ['rmi', 'localhost:5000/lab-app:lab-v2'], { timeout: 60000 });
+    r = await run('docker', ['pull', 'localhost:5000/lab-app:lab-v2'], { timeout: 300000 });
+    const tags = await run('docker', ['images', '--format', '{{.Repository}}:{{.Tag}}', 'localhost:5000/lab-app'], { timeout: 30000 });
+    return { ok: r.ok && tags.out.includes('lab-v2'),
+      log: p2log('版本标签推送/删本地/拉回（为什么：客户机只拉标签，标签即版本，回滚就是换旧标签）',
+        [`仓库镜像: ${tags.out.trim()}`, '线上坑：只用 latest 标签，出问题不知道线上是哪版、回滚无路。']) };
+  },
+  'topology': async () => {
+    const n = await run('docker', ['network', 'ls', '--format', '{{.Name}} {{.Driver}}'], { timeout: 30000 });
+    const c = await run('docker', ['ps', '-a', '--format', '{{.Names}} {{.Status}}'], { timeout: 30000 });
+    const v = await run('docker', ['volume', 'ls', '--format', '{{.Name}}'], { timeout: 30000 });
+    return { ok: n.ok && c.ok && v.ok,
+      log: p2log('拓扑清单 + 单机 Compose 边界',
+        ['网络:\n' + n.out.trim(), '容器:\n' + c.out.trim(), '数据卷:\n' + v.out.trim(),
+         '边界：单机 Compose 适合客户单服务器交付；多机高可用/自动调度/滚动发布才需要集群（K8s），别为小项目上重型编排。']) };
+  },
+  'delivery-backup': async () => {
+    const b = await deliveryBuild('lab-v1', 'lab-v1'); if (!b.ok) return { ok: false, log: b.out.slice(-1200) };
+    const s = await deliverySwitch('lab-v1'); if (!s.ok) return { ok: false, log: s.log || '切换失败' };
+    const tar = path.join(P2.dir, 'delivery-backup.tar');
+    const r = await run('tar', ['-cf', tar, '-C', DELIVERY.dir, 'version.txt', 'index.html'], { timeout: 60000 });
+    const list = await run('tar', ['-tf', tar], { timeout: 30000 });
+    const p = await deliveryProbe();
+    return { ok: r.ok && list.out.includes('version.txt') && p.status === 200,
+      log: p2log('交付数据备份打包 + 清单校验（更新前备份、回滚有据）',
+        [`备份包 ${tar}（${fs.existsSync(tar) ? fs.statSync(tar).size : 0} 字节）含: ${list.out.trim().replace(/\n/g, ', ')}`,
+         `线上探活 ${p.status} 版本=${(p.body || '').trim()}`]) };
+  },
+  'capstone': async () => {
+    const checks = [];
+    const add = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+    const nr = await P2_ACTIONS['nonroot-size'](); add('1 源码容器化非root+健康探活', nr.ok, '非root校验与体积对比');
+    const es = await P2_ACTIONS['env-secret'](); add('2 配置密钥外置不进镜像', es.ok, '.env注入+history无密钥');
+    const ng = await P2_ACTIONS['network-guard'](); add('3 编排网络端口不外露', ng.ok, '服务名调用+无HostPort');
+    const ch = await P2_ACTIONS['compose-health'](); add('4 启动顺序健康等待+重启策略', ch.ok, 'service_healthy+unless-stopped');
+    const db = await P2_ACTIONS['db-cache-persist'](); add('5 数据库缓存持久化', db.ok, 'MySQL查询+Redis重启不丢');
+    const dv = await ACTIONS['deploy-tag'](); add('6 发布v1并探活', dv.ok, dv.log.split('\n')[0]);
+    const rel = await ACTIONS['release-new'](); add('7 改造发v2健康检查', rel.ok, '备份后切换v2');
+    const rb = await ACTIONS['rollback'](); add('8 故障回滚v1+备份恢复', rb.ok, '切回lab-v1探活200');
+    const ok = checks.every(c => c.ok);
+    return { ok, log: p2log('结业综合实战清单（八项逐项机检，缺项不记掌握）',
+      checks.map(c => `${c.ok ? '✅' : '❌'} ${c.name}：${c.detail}`)) };
+  },
+};
+
 // 任务动作：返回 {ok, log}，ok 必须由程序判定（HTTP 断言/命令退出码/输出匹配）
 const ACTIONS = {
+  'p2': async (ch, task) => P2_ACTIONS[task.p2] ? P2_ACTIONS[task.p2](ch, task) : { ok: false, log: '未知P2任务 '+task.p2 },
   'start-mysql': async () => ensureLabDb('mysql'),
   'start-redis': async () => ensureLabDb('redis'),
   'deploy-tag': async () => {

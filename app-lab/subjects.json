@@ -106,7 +106,7 @@
     "goal": "把一个真实 RESTful 服务装进容器并访问它的接口",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p><b>镜像</b>是打包好的模板（代码+运行时+依赖），<b>容器</b>是镜像跑起来的实例。一个镜像能跑出很多容器。</p><p><b>端口映射</b> <code>8000:8000</code> 左边宿主机、右边容器。没映射，容器里的服务外面够不着。</p><p class='warn'>⚠️ 容器里的 localhost 指容器自己，不是你的电脑。</p><p class='muted'>官方文档：<a target=_blank href='https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/'>什么是镜像</a> · <a target=_blank href='https://docs.docker.com/engine/network/port-publishing/'>端口发布</a></p>",
+    "lesson": "<p><b>镜像</b>是打包好的模板（代码+运行时+依赖），<b>容器</b>是镜像跑起来的实例。一个镜像能跑出很多容器。</p><p><b>端口映射</b> <code>8000:8000</code> 左边宿主机、右边容器。没映射，容器里的服务外面够不着。</p><p class='warn'>⚠️ 容器里的 localhost 指容器自己，不是你的电脑。</p><p class='muted'>官方文档：<a target=_blank href='https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/'>什么是镜像</a> · <a target=_blank href='https://docs.docker.com/engine/network/port-publishing/'>端口发布</a></p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "image-vs-container",
@@ -196,6 +196,16 @@
       "action": "logs",
       "node": "logs",
       "tier": "看懂"
+     },
+     {
+      "id": "t1-p2-nonroot-size",
+      "label": "项目级：非root校验+镜像体积对比",
+      "action": "p2",
+      "p2": "nonroot-size",
+      "node": "image-vs-container",
+      "tier": "动手改",
+      "answer": "docker run --rm --user nobody nginx:alpine id；docker image inspect 看 Size 对比基础镜像",
+      "explanation": "容器被攻破时非 root 限制破坏面；基础镜像决定拉取速度与攻击面。线上坑：默认 root+latest 大镜像。定位：exec id 看用户、images 看体积。"
      }
     ],
     "minutes": 85,
@@ -249,7 +259,7 @@
     "goal": "写分层缓存友好的多阶段 Dockerfile",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>Dockerfile 是做镜像的菜谱，每条指令一层。<b>层缓存</b>：没变的层直接复用，所以把不常变的依赖安装放前面、常变的代码放后面，构建才快。</p><p><b>多阶段构建</b>：第一阶段装编译工具打包，第二阶段只拷产物，镜像小且不带构建工具。固定版本标签（<code>python:3.11-slim</code>）不用 latest，保证可复现。</p><p>原版案例 Dockerfile 有 bug（复制不存在的目录），教学版已修复——审查原版、标准化，就是本章的真实教材。</p>",
+    "lesson": "<p>Dockerfile 是做镜像的菜谱，每条指令一层。<b>层缓存</b>：没变的层直接复用，所以把不常变的依赖安装放前面、常变的代码放后面，构建才快。</p><p><b>多阶段构建</b>：第一阶段装编译工具打包，第二阶段只拷产物，镜像小且不带构建工具。固定版本标签（<code>python:3.11-slim</code>）不用 latest，保证可复现。</p><p>原版案例 Dockerfile 有 bug（复制不存在的目录），教学版已修复——审查原版、标准化，就是本章的真实教材。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "dockerfile-layers",
@@ -315,6 +325,16 @@
       "action": "rebuild",
       "node": "build-cache",
       "tier": "动手改"
+     },
+     {
+      "id": "t2-p2-cache-slim",
+      "label": "项目级：分层缓存命中+多阶段瘦身",
+      "action": "p2",
+      "p2": "cache-slim",
+      "node": "multi-stage",
+      "tier": "动手改",
+      "answer": "依赖层在前、代码层在后；多阶段构建最终镜像只 COPY 运行产物",
+      "explanation": "改一行代码全层失效是常见坑；构建日志看 CACHED 层定位。瘦身后体积对比机检。"
      }
     ],
     "minutes": 55,
@@ -357,7 +377,7 @@
     "goal": "用数据卷持久化、用 .env 管配置",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>容器文件系统是临时的，删容器就没。<b>命名数据卷</b>把数据放在容器外，容器删了数据还在——数据库必须用卷。</p><p><b>配置与密钥</b>走环境变量/.env 注入，不写死在镜像和代码里。同一镜像靠不同 .env 跑开发/客户环境，这正是接单交付的基础。</p>",
+    "lesson": "<p>容器文件系统是临时的，删容器就没。<b>命名数据卷</b>把数据放在容器外，容器删了数据还在——数据库必须用卷。</p><p><b>配置与密钥</b>走环境变量/.env 注入，不写死在镜像和代码里。同一镜像靠不同 .env 跑开发/客户环境，这正是接单交付的基础。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "volumes",
@@ -418,6 +438,26 @@
       "action": "volume-verify",
       "node": "volumes",
       "tier": "动手改"
+     },
+     {
+      "id": "t3-p2-env-secret",
+      "label": "项目级：.env外置+密钥不进镜像",
+      "action": "p2",
+      "p2": "env-secret",
+      "node": "secrets",
+      "tier": "动手改",
+      "answer": "docker run --env-file .env；密钥只在部署机 .env，docker history 查不到",
+      "explanation": "写进 Dockerfile 的密钥删文件也留在历史层，镜像分发即泄漏。"
+     },
+     {
+      "id": "t3-p2-backup-restore",
+      "label": "项目级：数据库备份→删表→恢复",
+      "action": "p2",
+      "p2": "backup-restore",
+      "node": "volumes",
+      "tier": "动手改",
+      "answer": "mysqldump 备份→drop table→mysql 恢复→查询行数校验",
+      "explanation": "没恢复验证过的备份等于没有备份；更新前先备份。"
      }
     ],
     "minutes": 55,
@@ -449,7 +489,7 @@
     "goal": "讲清端口映射与服务名 DNS",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>同一 compose 网络里，容器用<b>服务名</b>互相访问：api 连数据库写 <code>db:5432</code>，Docker 内置 DNS 把 db 解析到数据库容器。IP 会变，服务名不变。</p><p>数据库端口不映射到宿主机，外面连不进来，只有同网络容器能连——这是默认安全姿势。</p>",
+    "lesson": "<p>同一 compose 网络里，容器用<b>服务名</b>互相访问：api 连数据库写 <code>db:5432</code>，Docker 内置 DNS 把 db 解析到数据库容器。IP 会变，服务名不变。</p><p>数据库端口不映射到宿主机，外面连不进来，只有同网络容器能连——这是默认安全姿势。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "service-dns",
@@ -510,6 +550,16 @@
       "action": "exec-port",
       "node": "network-isolation",
       "tier": "动手改"
+     },
+     {
+      "id": "t4-p2-network-guard",
+      "label": "项目级：端口不外露+跨服务调用+DNS排查",
+      "action": "p2",
+      "p2": "network-guard",
+      "node": "network-isolation",
+      "tier": "排错",
+      "answer": "后端不映射端口，同网按服务名 wget 调用；查不存在服务名验证 DNS 故障现象",
+      "explanation": "数据库/后端只给同网容器，公网只开入口。定位：network inspect→容器内 wget 服务名→查端口映射。"
      }
     ],
     "minutes": 55,
@@ -541,7 +591,7 @@
     "goal": "一键起全套、健康检查与启动顺序",
     "case": "laravel",
     "status": "active",
-    "lesson": "<p>Compose 用一个 YAML 描述全套服务：谁依赖谁、端口、环境变量、数据卷。<code>docker compose up -d</code> 一键起全套。</p><p><code>depends_on</code> 只管启动顺序不管就绪；要等数据库真正能连，得配 <b>healthcheck</b> + <code>condition: service_healthy</code>。本章案例换 Laravel 四容器（nginx+php-fpm+MySQL+Redis，接单标准包形态）。</p>",
+    "lesson": "<p>Compose 用一个 YAML 描述全套服务：谁依赖谁、端口、环境变量、数据卷。<code>docker compose up -d</code> 一键起全套。</p><p><code>depends_on</code> 只管启动顺序不管就绪；要等数据库真正能连，得配 <b>healthcheck</b> + <code>condition: service_healthy</code>。本章案例换 Laravel 四容器（nginx+php-fpm+MySQL+Redis，接单标准包形态）。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "compose-up",
@@ -602,6 +652,16 @@
       "action": "probe",
       "node": "healthcheck",
       "tier": "动手改"
+     },
+     {
+      "id": "t5-p2-compose-health",
+      "label": "项目级：depends_on健康条件+重启策略+profile",
+      "action": "p2",
+      "p2": "compose-health",
+      "node": "healthcheck",
+      "tier": "动手改",
+      "answer": "healthcheck + depends_on condition: service_healthy；restart: unless-stopped；debug 服务 profiles:[dev]",
+      "explanation": "depends_on 只管顺序不管就绪；应用连不上库崩溃循环是经典线上坑。"
      }
     ],
     "minutes": 55,
@@ -633,7 +693,7 @@
     "goal": "容器化数据层并验证数据不丢",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>数据层容器化三件事：数据卷持久化、健康检查就绪、端口不外露。缓存 Redis 同理，但缓存丢了可重建，卷不是必需。</p><p>验证方法：连进数据库执行查询、连进 Redis 执行 PING——能查才算接入成功，不是看容器绿了就算。</p>",
+    "lesson": "<p>数据层容器化三件事：数据卷持久化、健康检查就绪、端口不外露。缓存 Redis 同理，但缓存丢了可重建，卷不是必需。</p><p>验证方法：连进数据库执行查询、连进 Redis 执行 PING——能查才算接入成功，不是看容器绿了就算。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "db-container",
@@ -694,6 +754,16 @@
       "action": "exec-redis",
       "node": "cache-container",
       "tier": "看懂"
+     },
+     {
+      "id": "t6-p2-db-cache-persist",
+      "label": "项目级：建表查询+Redis重启不丢",
+      "action": "p2",
+      "p2": "db-cache-persist",
+      "node": "data-survive",
+      "tier": "动手改",
+      "answer": "MySQL 建 orders 表查询；Redis SET 后 restart 容器再 GET（AOF+命名卷）",
+      "explanation": "缓存没持久化重启全丢；info persistence 看 aof_enabled。"
      }
     ],
     "minutes": 55,
@@ -725,7 +795,7 @@
     "goal": "搭建服务发现与统一入口",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>服务多了以后，调用方不能写死每个服务地址。<b>注册中心</b>管服务发现（谁在哪、活没活），<b>网关</b>管统一入口（一个域名进、内部转发、鉴权限流）。</p><p>本章用 nginx 做最小网关：外部只访问网关 8080，网关按路径转发到 api 服务名。原理与 Spring Cloud Gateway/Nacos 一致，先懂形态再上重型组件。</p>",
+    "lesson": "<p>服务多了以后，调用方不能写死每个服务地址。<b>注册中心</b>管服务发现（谁在哪、活没活），<b>网关</b>管统一入口（一个域名进、内部转发、鉴权限流）。</p><p>本章用 nginx 做最小网关：外部只访问网关 8080，网关按路径转发到 api 服务名。原理与 Spring Cloud Gateway/Nacos 一致，先懂形态再上重型组件。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "gateway",
@@ -779,6 +849,16 @@
       "action": "gateway",
       "node": "gateway",
       "tier": "动手改"
+     },
+     {
+      "id": "t7-p2-gateway-route",
+      "label": "项目级：路径路由+超时+自定义错误页",
+      "action": "p2",
+      "p2": "gateway-route",
+      "node": "reverse-proxy",
+      "tier": "动手改",
+      "answer": "location /api/ 反代后端、/web/ 直达、error_page 404 自定义；proxy 超时必设",
+      "explanation": "location 尾斜杠写错路径拼接错；curl 分路径验证。"
      }
     ],
     "minutes": 40,
@@ -809,7 +889,7 @@
     "goal": "配置超时、重试、熔断并验证",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>服务间调用默认会失败：对方慢、挂、重启中。容错三件套：<b>超时</b>（等多久放弃）、<b>重试</b>（失败再试几次，注意幂等）、<b>熔断</b>（对方持续失败就快速失败，别拖垮自己）。</p><p>本章实测故障形态：停掉 api，经网关访问得到 502；恢复 api 后自动通——先亲眼见故障，再谈配置。</p>",
+    "lesson": "<p>服务间调用默认会失败：对方慢、挂、重启中。容错三件套：<b>超时</b>（等多久放弃）、<b>重试</b>（失败再试几次，注意幂等）、<b>熔断</b>（对方持续失败就快速失败，别拖垮自己）。</p><p>本章实测故障形态：停掉 api，经网关访问得到 502；恢复 api 后自动通——先亲眼见故障，再谈配置。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "timeout-retry",
@@ -873,6 +953,16 @@
        "answer": 1,
        "explain": "网关活着但后端没了，代理失败返回 502 一类错误；恢复 api 后应回到 200。任务日志会真实验证。"
       }
+     },
+     {
+      "id": "t8-p2-resilience",
+      "label": "项目级：超时重试降级恢复",
+      "action": "p2",
+      "p2": "resilience",
+      "node": "timeout-retry",
+      "tier": "排错",
+      "answer": "proxy_connect/read_timeout + proxy_next_upstream；停后端看非200、恢复看200",
+      "explanation": "没超时请求挂死拖垮线程池；网关日志看 upstream timed out。"
      }
     ],
     "minutes": 40,
@@ -904,7 +994,7 @@
     "goal": "定位启动失败、限制 CPU/内存",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>排错固定流程：看状态（ps）→ 看日志（logs）→ 查端口 → 进容器看文件/环境 → 测网络连通 → 查数据卷。不要瞎猜重启。</p><p><b>资源限制</b>给容器设内存/CPU 上限，一个服务失控不拖垮整机——客户服务器上多项目共存时这是底线。</p>",
+    "lesson": "<p>排错固定流程：看状态（ps）→ 看日志（logs）→ 查端口 → 进容器看文件/环境 → 测网络连通 → 查数据卷。不要瞎猜重启。</p><p><b>资源限制</b>给容器设内存/CPU 上限，一个服务失控不拖垮整机——客户服务器上多项目共存时这是底线。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "troubleshoot-flow",
@@ -975,6 +1065,16 @@
       "action": "logs",
       "node": "troubleshoot-flow",
       "tier": "看懂"
+     },
+     {
+      "id": "t9-p2-fault-inject",
+      "label": "项目级：故障注入定位修复+CPU内存限额",
+      "action": "p2",
+      "p2": "fault-inject",
+      "node": "troubleshoot-flow",
+      "tier": "排错",
+      "answer": "错配置注入→ps/logs 定位→改对恢复探活→docker update 限额 inspect 校验",
+      "explanation": "定位路径：状态→日志→配置→修复→探活。"
      }
     ],
     "minutes": 55,
@@ -1006,7 +1106,7 @@
     "goal": "打标签、推送、拉取部署",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>镜像发布流程：build → <b>tag 版本号</b>（不用 latest 当版本）→ push 到仓库 → 目标机器 pull → 用新标签启动。回滚就是换回旧标签。</p><p>本章起一个本地 registry 容器完整走一遍 push/pull，原理与推 Docker Hub/阿里云镜像仓库一致。</p>",
+    "lesson": "<p>镜像发布流程：build → <b>tag 版本号</b>（不用 latest 当版本）→ push 到仓库 → 目标机器 pull → 用新标签启动。回滚就是换回旧标签。</p><p>本章起一个本地 registry 容器完整走一遍 push/pull，原理与推 Docker Hub/阿里云镜像仓库一致。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "image-tag",
@@ -1060,6 +1160,16 @@
       "action": "registry-cycle",
       "node": "registry-push-pull",
       "tier": "动手改"
+     },
+     {
+      "id": "t10-p2-registry-tag",
+      "label": "项目级：版本标签推拉回滚依据",
+      "action": "p2",
+      "p2": "registry-tag",
+      "node": "image-tag",
+      "tier": "动手改",
+      "answer": "tag lab-v2→push 本地仓库→删本地标签→pull 回来",
+      "explanation": "只用 latest 出问题不知道线上哪版、回滚无路。"
      }
     ],
     "minutes": 40,
@@ -1091,7 +1201,7 @@
     "goal": "kind/k3d 模拟多主机，衔接 K8s",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>单机 compose 解决不了机器宕机和弹性扩缩，这才轮到集群：多台机器组池、服务多副本、挂了自动调度到别的机器。Kubernetes 是事实标准，kind/k3d 能在单机模拟多节点学习。</p><p>接单场景单机 compose 足够，本章选修：先理解概念与形态（副本、调度、自愈），真需要时再深入。</p>",
+    "lesson": "<p>单机 compose 解决不了机器宕机和弹性扩缩，这才轮到集群：多台机器组池、服务多副本、挂了自动调度到别的机器。Kubernetes 是事实标准，kind/k3d 能在单机模拟多节点学习。</p><p>接单场景单机 compose 足够，本章选修：先理解概念与形态（副本、调度、自愈），真需要时再深入。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "replicas",
@@ -1145,6 +1255,16 @@
       "action": "inspect-topology",
       "node": "replicas",
       "tier": "看懂"
+     },
+     {
+      "id": "t11-p2-topology",
+      "label": "项目级：拓扑清单+单机边界",
+      "action": "p2",
+      "p2": "topology",
+      "node": "k8s-when",
+      "tier": "动手改",
+      "answer": "network/container/volume 清单；单机 Compose 与集群适用边界",
+      "explanation": "小项目别上重型编排；多机高可用才需要 K8s。"
      }
     ],
     "minutes": 40,
@@ -1175,7 +1295,7 @@
     "goal": "镜像+compose 一键部署、更新与回滚",
     "case": "thinkphp",
     "status": "active",
-    "lesson": "<p>交付形态：镜像 + compose + .env 模板 + 一键部署说明，客户服务器只装 Docker。更新流程：本地构建打新标签 → 推仓库/导镜像包 → 客户机拉取 → 更新前备份数据卷 → 切新版本 → 健康检查 → 失败切回旧标签。</p><p>安全底线：数据库端口不外露、非 root、密钥只在客户机 .env、入口走反向代理 HTTPS。本章用 ThinkPHP 案例（接单常见形态）走交付验收。</p><p><b>更新与回滚演练（本章任务真跑）</b>：①部署 v1——构建镜像并打版本标签 <code>lab-delivery:lab-v1</code>，启动后探活版本接口；②更新 v2——<b>先备份</b>当前版本与数据标记，再改一处内容构建 <code>lab-v2</code>、切换容器、健康检查确认新版本响应；③健康检查——独立探活当前线上版本，状态码与版本号都对才算发布成功；④回滚——新版出问题时不修现场，直接切回 <code>lab-v1</code> 旧标签容器并探活，分钟级恢复，事后再排查 v2。顺序口诀：<b>备份数据 → 切新版 → 健康检查 → 失败回滚旧标签</b>。旧标签镜像不删，是回滚的保险；ThinkPHP 案例是同样的交付形态（镜像+compose+.env），本章演练用轻量服务把链路跑通。</p>",
+    "lesson": "<p>交付形态：镜像 + compose + .env 模板 + 一键部署说明，客户服务器只装 Docker。更新流程：本地构建打新标签 → 推仓库/导镜像包 → 客户机拉取 → 更新前备份数据卷 → 切新版本 → 健康检查 → 失败切回旧标签。</p><p>安全底线：数据库端口不外露、非 root、密钥只在客户机 .env、入口走反向代理 HTTPS。本章用 ThinkPHP 案例（接单常见形态）走交付验收。</p><p><b>更新与回滚演练（本章任务真跑）</b>：①部署 v1——构建镜像并打版本标签 <code>lab-delivery:lab-v1</code>，启动后探活版本接口；②更新 v2——<b>先备份</b>当前版本与数据标记，再改一处内容构建 <code>lab-v2</code>、切换容器、健康检查确认新版本响应；③健康检查——独立探活当前线上版本，状态码与版本号都对才算发布成功；④回滚——新版出问题时不修现场，直接切回 <code>lab-v1</code> 旧标签容器并探活，分钟级恢复，事后再排查 v2。顺序口诀：<b>备份数据 → 切新版 → 健康检查 → 失败回滚旧标签</b>。旧标签镜像不删，是回滚的保险；ThinkPHP 案例是同样的交付形态（镜像+compose+.env），本章演练用轻量服务把链路跑通。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "delivery-package",
@@ -1265,6 +1385,16 @@
        "answer": 1,
        "explain": "回滚就是用旧标签重建容器，版本探活应回到 lab-v1。"
       }
+     },
+     {
+      "id": "t12-p2-delivery-backup",
+      "label": "项目级：交付数据备份打包校验",
+      "action": "p2",
+      "p2": "delivery-backup",
+      "node": "backup-before-update",
+      "tier": "动手改",
+      "answer": "tar 打包版本与页面文件→清单校验→探活",
+      "explanation": "更新前备份、回滚有据；备份文件大小与清单都要验。"
      }
     ],
     "minutes": 55,
@@ -1289,6 +1419,88 @@
       ],
       "answer": 1,
       "explain": "顺序：备份→切新版→健康检查→失败回滚。没备份的更新是赌博。"
+     }
+    ]
+   },
+   {
+    "id": 13,
+    "title": "结业综合实战",
+    "goal": "单人完成容器化→编排→发布v1→发v2→回滚→备份恢复全清单并逐项机检",
+    "level": "实战",
+    "minutes": 120,
+    "case": "fastapi",
+    "lesson": "<p>结业清单八项：1 源码容器化（非 root+健康探活）2 Compose 编排服务+数据库+缓存、启动顺序与持久化 3 配置密钥外置不进镜像 4 发布 v1 探活 5 改造发 v2 健康检查 6 注入故障回滚 v1 7 备份恢复业务数据 8 部署更新说明。程序逐项判定，缺项不记掌握。为什么这样考：客户交付不是跑通一个命令，而是更新出事能回滚、数据能恢复、版本说得清。</p>",
+    "example": "像交房验收清单逐项打勾：水电、门窗、钥匙、保修单，缺一项不算交付。",
+    "cheat": [
+     "交付口诀：备份→切版→健康检查→失败回滚旧标签",
+     "密钥只在部署机 .env，不进镜像",
+     "数据库/缓存不外露端口，数据命名卷",
+     "每版打标签，latest 不能当版本"
+    ],
+    "nodes": [
+     {
+      "id": "capstone-delivery",
+      "label": "结业交付全清单"
+     },
+     {
+      "id": "capstone-rollback",
+      "label": "故障回滚与备份恢复"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "t13-capstone",
+      "label": "结业综合实战：八项清单逐项机检",
+      "action": "p2",
+      "p2": "capstone",
+      "node": "capstone-delivery",
+      "tier": "排错",
+      "answer": "依次完成非root/密钥外置/网络不外露/健康等待/持久化/发布v1/发v2/回滚v1，程序逐项断言",
+      "explanation": "缺项不记掌握；失败看每项 detail 定位环节，修好重跑。"
+     }
+    ],
+    "quiz": [
+     {
+      "q": "更新上线正确顺序是？",
+      "options": [
+       "直接覆盖 latest",
+       "备份→切新版→健康检查→失败回滚旧标签",
+       "先删旧版再部署"
+      ],
+      "answer": 1,
+      "explain": "先备份、健康检查不过就回滚旧标签。"
+     },
+     {
+      "q": "密钥应该放哪？",
+      "options": [
+       "Dockerfile ENV",
+       "部署机 .env/secret 注入",
+       "代码仓库"
+      ],
+      "answer": 1,
+      "explain": "进镜像/仓库等于公开。"
+     },
+     {
+      "q": "数据库端口应该？",
+      "options": [
+       "映射公网方便连",
+       "不外露，只同网容器访问",
+       "映射但改个端口就行"
+      ],
+      "answer": 1,
+      "explain": "改端口挡不住扫描，不外露才是边界。"
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "跑通等于交付",
+      "q": "容器能启动就算交付完成吗？",
+      "options": [
+       "算",
+       "不算，还要更新/回滚/备份恢复都验过"
+      ],
+      "answer": 1,
+      "explain": "交付标准是出事能回滚、数据能恢复。"
      }
     ]
    }
@@ -1367,6 +1579,78 @@
     "cause": "容器默认 UTC",
     "fix": "设 TZ=Asia/Shanghai 环境变量",
     "source": "国内论坛常见"
+   },
+   {
+    "symptom": "D1 容器以 root 运行被漏洞利用",
+    "cause": "应用默认 root，镜像漏洞被利用后权限过大",
+    "fix": "Dockerfile 加 USER 非 root，验收 exec id 非 uid=0",
+    "source": "Docker 官方安全最佳实践/社区事故复盘"
+   },
+   {
+    "symptom": "D2 改一行代码镜像全层重建、构建十分钟",
+    "cause": "COPY . . 在依赖安装之前，缓存全失效",
+    "fix": "依赖文件先 COPY 先装，代码后 COPY；多阶段瘦身",
+    "source": "Docker 官方构建缓存文档/GitHub issues"
+   },
+   {
+    "symptom": "D3 密钥写进镜像被拉取者看到",
+    "cause": "ENV 密码进 Dockerfile，历史层保留",
+    "fix": "密钥走 .env/secret 注入，history 检查无密钥",
+    "source": "OWASP/Docker 安全论坛真实案例"
+   },
+   {
+    "symptom": "D4 数据库端口暴露公网被扫",
+    "cause": "compose 给 db 映射了 3306 到宿主机",
+    "fix": "数据库不映射端口，只同网访问；防火墙只开入口",
+    "source": "国内开发者论坛被勒索删库案例"
+   },
+   {
+    "symptom": "D5 应用连不上库崩溃循环",
+    "cause": "depends_on 只等启动不等就绪",
+    "fix": "healthcheck + service_healthy 条件",
+    "source": "Docker Compose 官方文档/StackOverflow 高票"
+   },
+   {
+    "symptom": "D6 Redis 重启缓存全丢",
+    "cause": "未开 AOF 且没挂数据卷",
+    "fix": "appendonly yes + 命名卷，重启验证读回",
+    "source": "Redis 官方持久化文档/论坛案例"
+   },
+   {
+    "symptom": "D7 网关 502 但后端正常",
+    "cause": "location 尾斜杠/上游地址写错",
+    "fix": "nginx -t + curl 分路径验证，查 error log",
+    "source": "Nginx 官方文档/StackOverflow 高票"
+   },
+   {
+    "symptom": "D8 后端慢拖死网关请求堆积",
+    "cause": "proxy 没设超时",
+    "fix": "connect/read 超时+重试+降级响应",
+    "source": "Nginx 官方 proxy 文档/线上故障复盘"
+   },
+   {
+    "symptom": "D9 容器日志写满磁盘",
+    "cause": "日志无轮转，json-file 无限增长",
+    "fix": "配 log rotation max-size/max-file，监控磁盘",
+    "source": "Docker 官方日志文档/论坛事故"
+   },
+   {
+    "symptom": "D10 线上版本不明无法回滚",
+    "cause": "只用 latest 标签覆盖推送",
+    "fix": "每版打版本标签，旧标签保留可回滚",
+    "source": "Docker 官方标签实践/交付复盘"
+   },
+   {
+    "symptom": "D11 小项目上 K8s 运维过重",
+    "cause": "单机需求用了集群编排",
+    "fix": "单机 Compose 先行，多机高可用再上集群",
+    "source": "社区选型讨论"
+   },
+   {
+    "symptom": "D12 更新失败无备份数据丢失",
+    "cause": "切新版前没备份数据库",
+    "fix": "备份→切版→健康检查→失败回滚旧标签",
+    "source": "客户交付事故复盘"
    }
   ]
  },
