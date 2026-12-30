@@ -130,10 +130,10 @@
   {
    "category": "国产主力",
    "vendor": "字节豆包",
-   "model": "豆包 Seed 2.1 Pro / 2.2 Preview",
-   "strength": "消费级部署、Agent与多模态",
-   "context": "待核实",
-   "price": "输入¥6/输出¥30 每百万(2.1Pro)",
+   "model": "Doubao-Seed-2.2-turbo",
+   "strength": "通用Agent、办公交付、长文档，文本/图/视频/音频输入",
+   "context": "1024K",
+   "price": "非音频 ¥3 / ¥15 每百万",
    "url": "https://www.doubao.com"
   },
   {
@@ -142,7 +142,7 @@
    "model": "Kimi K3.1 Pro",
    "strength": "长上下文、Agent式编程、原生视觉",
    "context": "1M",
-   "price": "输入¥13/输出¥68 每百万",
+   "price": "$2 / $10",
    "url": "https://www.kimi.com"
   },
   {
@@ -151,7 +151,7 @@
    "model": "GLM-5.4 / GLM-5.3",
    "strength": "编程、工具调用、企业部署；5.4泛Coding",
    "context": "1M",
-   "price": "5.3输入¥8/输出¥28 每百万",
+   "price": "¥8 / ¥28 每百万",
    "url": "https://open.bigmodel.cn"
   },
   {
@@ -166,10 +166,10 @@
   {
    "category": "国产主力",
    "vendor": "MiniMax",
-   "model": "MiniMax M4 / M3.1-Flash",
+   "model": "MiniMax-M4",
    "strength": "长上下文Agent、编码知识工作",
-   "context": "待核实",
-   "price": "待核实",
+   "context": "1M",
+   "price": "$0.80 / $3.10",
    "url": "https://www.minimaxi.com"
   },
   {
@@ -250,7 +250,7 @@
    "model": "Kling 4.0 / 4.5 Preview",
    "strength": "图生视频、动作控制、长片段",
    "context": "-",
-   "price": "待核实",
+   "price": "API 480p $0.066/秒、1080p $0.246/秒",
    "url": "https://klingai.com"
   },
   {
@@ -301,10 +301,10 @@
   {
    "category": "音乐",
    "vendor": "Suno",
-   "model": "Suno 最新版",
-   "strength": "歌曲生成",
+   "model": "Suno v6.1",
+   "strength": "带人声完整歌曲，最长约8分钟、分轨",
    "context": "-",
-   "price": "订阅制，待核实",
+   "price": "Pro $10/月起",
    "url": "https://suno.com"
   },
   {
@@ -369,6 +369,69 @@
    "context": "-",
    "price": "免费",
    "url": "https://ollama.com"
+  },
+  {
+   "category": "国产主力",
+   "vendor": "阶跃星辰",
+   "model": "Step 5",
+   "strength": "Agentic Work旗舰：软件工程、专业办公、3D场景",
+   "context": "1M",
+   "price": "¥7 / ¥20 每百万",
+   "url": "https://platform.stepfun.com"
+  },
+  {
+   "category": "国产主力",
+   "vendor": "阿里通义",
+   "model": "Qwen3.8-Flash",
+   "strength": "高并发低成本多模态，长文档/代码仓库",
+   "context": "1M",
+   "price": "¥0.8 / ¥2.7 每百万",
+   "url": "https://tongyi.aliyun.com"
+  },
+  {
+   "category": "语音",
+   "vendor": "ElevenLabs",
+   "model": "Eleven v4 (TTS) / Scribe v3 (ASR)",
+   "strength": "表现力语音合成90+语言；转写精度第一梯队",
+   "context": "-",
+   "price": "TTS $0.08/千字符；ASR $0.20/小时",
+   "url": "https://elevenlabs.io"
+  },
+  {
+   "category": "向量Embedding",
+   "vendor": "Voyage AI",
+   "model": "voyage-4-large",
+   "strength": "文本/多语言检索质量第一梯队，RAG首选",
+   "context": "32K",
+   "price": "$0.12/百万token",
+   "url": "https://docs.voyageai.com/docs/pricing"
+  },
+  {
+   "category": "向量Embedding",
+   "vendor": "Cohere",
+   "model": "Embed 5 Pro",
+   "strength": "图文PDF多模态文档检索",
+   "context": "128K",
+   "price": "文本 $0.12/百万token",
+   "url": "https://cohere.com/blog/embed-5"
+  },
+  {
+   "category": "开源本地",
+   "vendor": "阿里通义",
+   "model": "Qwen4-35B-A3B (Apache-2.0)",
+   "strength": "开放权重本地Agent，量化后16G内存可尝试",
+   "context": "1M",
+   "price": "权重免费",
+   "url": "https://github.com/QwenLM/Qwen4"
+  },
+  {
+   "category": "开源本地",
+   "vendor": "Meta",
+   "model": "Llama 4 Scout / Maverick",
+   "strength": "原生多模态MoE开放权重",
+   "context": "Scout 10M",
+   "price": "权重免费(社区许可)",
+   "url": "https://ai.meta.com"
   }
  ]
 }
