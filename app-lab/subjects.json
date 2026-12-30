@@ -1022,7 +1022,81 @@
    }
   ],
   "icon": "🐳",
-  "color": "#2496ed"
+  "color": "#2496ed",
+  "troubleshooting": [
+   {
+    "symptom": "容器启动立刻退出，exit code 0",
+    "cause": "主进程跑完就结束，容器没有前台进程",
+    "fix": "CMD 用前台命令，如 nginx -g 'daemon off;'；先 docker logs 看输出",
+    "source": "Docker 论坛常见帖"
+   },
+   {
+    "symptom": "端口已被占用 address already in use",
+    "cause": "宿主机该端口被别的程序/旧容器占了",
+    "fix": "docker ps 查占用，换宿主机端口 -p 8081:80 或停旧容器",
+    "source": "StackOverflow 高票"
+   },
+   {
+    "symptom": "拉镜像 EOF / short read / timeout",
+    "cause": "网络到 Docker Hub 不通或不稳定",
+    "fix": "配国内镜像加速源；重试；离线导入 docker load",
+    "source": "国内开发者论坛"
+   },
+   {
+    "symptom": "容器里连不上 localhost 的数据库",
+    "cause": "容器 localhost 是自己",
+    "fix": "用服务名 db:5432，或 host.docker.internal 连宿主机",
+    "source": "StackOverflow 高票"
+   },
+   {
+    "symptom": "改了代码容器里没生效",
+    "cause": "镜像是构建时拷贝的，改源码要重建",
+    "fix": "docker compose up -d --build；开发期挂载卷同步代码",
+    "source": "Docker 论坛"
+   },
+   {
+    "symptom": "depends_on 了数据库还是连不上",
+    "cause": "只保证启动顺序不保证就绪",
+    "fix": "加 healthcheck + condition: service_healthy，应用层重试连接",
+    "source": "GitHub compose issues"
+   },
+   {
+    "symptom": "数据重启后没了",
+    "cause": "数据写在容器可写层，删容器就没",
+    "fix": "数据库目录挂命名卷 volumes",
+    "source": "Docker 论坛"
+   },
+   {
+    "symptom": "镜像体积几个 G",
+    "cause": "基础镜像大+构建垃圾进运行镜像",
+    "fix": "多阶段构建、alpine 基础、.dockerignore 排除 node_modules",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "permission denied 写文件",
+    "cause": "容器用户与宿主机文件权限不一致",
+    "fix": "调整用户 uid 或目录权限，别无脑 chmod 777",
+    "source": "GitHub issues"
+   },
+   {
+    "symptom": "docker.sock 挂载后权限报错",
+    "cause": "宿主机 docker 组权限",
+    "fix": "确认 Docker Desktop 运行；Linux 把用户加 docker 组",
+    "source": "Docker 论坛"
+   },
+   {
+    "symptom": "Compose 改了配置不生效",
+    "cause": "旧容器还在跑旧配置",
+    "fix": "docker compose up -d 会重建变更服务；必要 down 后再 up",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "容器时间与宿主机差 8 小时",
+    "cause": "容器默认 UTC",
+    "fix": "设 TZ=Asia/Shanghai 环境变量",
+    "source": "国内论坛常见"
+   }
+  ]
  },
  {
   "id": "python",
@@ -1462,7 +1536,57 @@
    }
   ],
   "icon": "🐍",
-  "color": "#ffd43b"
+  "color": "#ffd43b",
+  "troubleshooting": [
+   {
+    "symptom": "ModuleNotFoundError",
+    "cause": "包没装或装错环境",
+    "fix": "pip install 包名；Docker 里写进 requirements.txt 重建",
+    "source": "StackOverflow 高票"
+   },
+   {
+    "symptom": "IndentationError",
+    "cause": "缩进混用空格和 Tab",
+    "fix": "统一 4 空格，编辑器显示空白字符",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "pip install 特别慢/超时",
+    "cause": "官方源网络问题",
+    "fix": "换国内镜像源 -i https://pypi.tuna.tsinghua.edu.cn/simple",
+    "source": "国内论坛"
+   },
+   {
+    "symptom": "中文乱码 UnicodeDecodeError",
+    "cause": "文件编码不是 utf-8",
+    "fix": "open(..., encoding='utf-8')",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "FastAPI 422 参数校验失败",
+    "cause": "请求参数与模型定义不一致",
+    "fix": "看 /docs 对照字段类型，响应体 detail 指明哪错",
+    "source": "FastAPI GitHub issues"
+   },
+   {
+    "symptom": "循环里改列表出怪结果",
+    "cause": "遍历时修改同一列表",
+    "fix": "遍历副本 list(xs) 或生成新列表",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "默认参数是列表越用越长",
+    "cause": "可变默认参数只创建一次",
+    "fix": "默认 None，函数内再建空列表",
+    "source": "Python 经典坑"
+   },
+   {
+    "symptom": "虚拟环境装了包运行找不到",
+    "cause": "解释器和 pip 不是同一个",
+    "fix": "python -m pip install 保证同环境",
+    "source": "StackOverflow"
+   }
+  ]
  },
  {
   "id": "php",
@@ -1814,7 +1938,57 @@
    }
   ],
   "icon": "🐘",
-  "color": "#8892bf"
+  "color": "#8892bf",
+  "troubleshooting": [
+   {
+    "symptom": "白屏没任何报错",
+    "cause": "错误显示关了",
+    "fix": "开发期开 display_errors，查 php-fpm/nginx 日志",
+    "source": "PHP 论坛常见"
+   },
+   {
+    "symptom": "Call to undefined function",
+    "cause": "扩展没装，如 pdo_mysql/gd",
+    "fix": "Dockerfile 里 docker-php-ext-install 装扩展重建",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "Composer install 内存不足",
+    "cause": "依赖解析吃内存",
+    "fix": "加 COMPOSER_MEMORY_LIMIT=-1 或加大内存",
+    "source": "Composer GitHub issues"
+   },
+   {
+    "symptom": "502 Bad Gateway（nginx+php-fpm）",
+    "cause": "php-fpm 没跑或 socket 路径错",
+    "fix": "查 fpm 容器状态与日志，fastcgi_pass 地址对不对",
+    "source": "StackOverflow 高票"
+   },
+   {
+    "symptom": "session 丢失/登录不上",
+    "cause": "session 目录权限或多容器不共享",
+    "fix": "查 save_path 权限；多实例用 Redis 存 session",
+    "source": "PHP 论坛"
+   },
+   {
+    "symptom": "中文乱码",
+    "cause": "编码不一致",
+    "fix": "全链路 utf8mb4：库、表、连接、页面",
+    "source": "国内论坛"
+   },
+   {
+    "symptom": "文件上传失败",
+    "cause": "upload_max_filesize 太小",
+    "fix": "php.ini 调 upload_max_filesize/post_max_size，nginx client_max_body_size",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "ThinkPHP 404 路由找不到",
+    "cause": "伪静态没配，PATH_INFO 没传",
+    "fix": "nginx 配 try_files 转 index.php",
+    "source": "ThinkPHP 社区"
+   }
+  ]
  },
  {
   "id": "go",
@@ -2091,7 +2265,45 @@
    }
   ],
   "icon": "🐹",
-  "color": "#00add8"
+  "color": "#00add8",
+  "troubleshooting": [
+   {
+    "symptom": "go.mod 找不到依赖/下载慢",
+    "cause": "模块代理网络问题",
+    "fix": "设 GOPROXY=https://goproxy.cn,direct",
+    "source": "国内 Go 社区"
+   },
+   {
+    "symptom": "undefined: xxx",
+    "cause": "包没导入或大小写未导出",
+    "fix": "检查 import 与首字母大写导出规则",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "goroutine 泄漏内存涨",
+    "cause": "channel 阻塞没人收",
+    "fix": "用 context 取消，发送方 select 超时",
+    "source": "Go 论坛"
+   },
+   {
+    "symptom": "map 并发读写 panic",
+    "cause": "map 不是并发安全",
+    "fix": "加 sync.Mutex 或用 sync.Map",
+    "source": "StackOverflow 高票"
+   },
+   {
+    "symptom": "HTTP 服务端口占用",
+    "cause": "旧进程没退",
+    "fix": "查占用进程，优雅关闭 Shutdown",
+    "source": "Go 论坛"
+   },
+   {
+    "symptom": "交叉编译后客户机跑不了",
+    "cause": "架构不对 arm64/amd64",
+    "fix": "GOOS/GOARCH 对准目标机再 build",
+    "source": "StackOverflow"
+   }
+  ]
  },
  {
   "id": "nginx",
@@ -2368,6 +2580,56 @@
      "502=后端没响应，先 curl 后端端口",
      "tail -f /var/log/nginx/error.log"
     ]
+   }
+  ],
+  "troubleshooting": [
+   {
+    "symptom": "502 Bad Gateway",
+    "cause": "后端没活/端口错/超时",
+    "fix": "curl 后端端口验活，查 error.log，调 proxy_connect_timeout",
+    "source": "StackOverflow 高票"
+   },
+   {
+    "symptom": "413 Request Entity Too Large",
+    "cause": "上传大小超限",
+    "fix": "client_max_body_size 100m;",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "改配置不生效",
+    "cause": "没 reload 或改错文件",
+    "fix": "nginx -t 后 nginx -s reload，确认 include 路径",
+    "source": "Nginx 论坛"
+   },
+   {
+    "symptom": "静态文件 404",
+    "cause": "root 路径或 try_files 不对",
+    "fix": "核对 root 实际目录与文件权限",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "HTTPS 证书过期",
+    "cause": "certbot 没自动续",
+    "fix": "certbot renew 加定时任务，监控到期",
+    "source": "Let's Encrypt 社区"
+   },
+   {
+    "symptom": "反向代理后拿到的是 nginx IP",
+    "cause": "没传真实 IP 头",
+    "fix": "proxy_set_header X-Real-IP $remote_addr",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "域名访问跳到别的站",
+    "cause": "server_name 冲突/默认站",
+    "fix": "每站写明 server_name，default_server 指定兜底",
+    "source": "Nginx 论坛"
+   },
+   {
+    "symptom": "长连接/大文件下载中断",
+    "cause": "proxy_read_timeout 太短",
+    "fix": "按场景调大超时，关 proxy_buffering",
+    "source": "GitHub issues"
    }
   ]
  },
@@ -2714,6 +2976,56 @@
      "root 不给应用用"
     ]
    }
+  ],
+  "troubleshooting": [
+   {
+    "symptom": "Can't connect to MySQL server",
+    "cause": "服务没起/端口/账号 host 限制",
+    "fix": "查容器状态日志，账号 host 是否 %，防火墙",
+    "source": "StackOverflow 高票"
+   },
+   {
+    "symptom": "Access denied for user",
+    "cause": "密码错或授权 host 不匹配",
+    "fix": "核对账号@host 授权，重置密码",
+    "source": "MySQL 论坛"
+   },
+   {
+    "symptom": "中文存进去变问号",
+    "cause": "字符集不是 utf8mb4",
+    "fix": "库表连接全改 utf8mb4",
+    "source": "国内论坛"
+   },
+   {
+    "symptom": "查询越来越慢",
+    "cause": "没索引或全表扫描",
+    "fix": "EXPLAIN 看 type/key，给条件列加索引",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "Too many connections",
+    "cause": "连接没释放/上限太小",
+    "fix": "查连接池配置，调 max_connections 治标",
+    "source": "MySQL 论坛"
+   },
+   {
+    "symptom": "主从延迟",
+    "cause": "大事务/单线程回放",
+    "fix": "拆小事务，并行复制",
+    "source": "DBA 社区"
+   },
+   {
+    "symptom": "磁盘满了 MySQL 起不来",
+    "cause": "binlog/日志吃满",
+    "fix": "清理过期 binlog，设过期天数",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "mysqldump 恢复报错",
+    "cause": "版本/权限/字符集",
+    "fix": "同版本导出，恢复前建库设字符集",
+    "source": "MySQL 论坛"
+   }
   ]
  },
  {
@@ -2991,6 +3303,50 @@
      "appendonly yes 开 AOF",
      "数据卷挂 /data 防丢"
     ]
+   }
+  ],
+  "troubleshooting": [
+   {
+    "symptom": "连接被拒绝",
+    "cause": "服务没起/保护模式/密码",
+    "fix": "查状态，protected-mode 与 requirepass 配置",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "内存打满被驱逐",
+    "cause": "没设 maxmemory 策略",
+    "fix": "设 maxmemory + allkeys-lru，查大 key",
+    "source": "Redis 论坛"
+   },
+   {
+    "symptom": "缓存穿透打穿数据库",
+    "cause": "查不存在数据不缓存",
+    "fix": "空值缓存+布隆过滤",
+    "source": "面试/社区高频"
+   },
+   {
+    "symptom": "热 key 过期瞬间雪崩式请求",
+    "cause": "击穿",
+    "fix": "逻辑过期/互斥锁重建",
+    "source": "社区高频"
+   },
+   {
+    "symptom": "分布式锁误删别人的锁",
+    "cause": "释放时没校验标识",
+    "fix": "Lua 脚本校验 value 再删",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "重启数据全丢",
+    "cause": "没开持久化/没挂卷",
+    "fix": "开 AOF，/data 挂命名卷",
+    "source": "Redis 论坛"
+   },
+   {
+    "symptom": "大 key 删除阻塞",
+    "cause": "单个 key 太大同步删",
+    "fix": "UNLINK 异步删除，拆分大 key",
+    "source": "Redis 社区"
    }
   ]
  },
@@ -3292,6 +3648,50 @@
      "脚本里每步检查成败",
      "备份→更新→健康检查→失败回滚"
     ]
+   }
+  ],
+  "troubleshooting": [
+   {
+    "symptom": "脚本在 Windows 编辑后报错 \\r",
+    "cause": "换行符 CRLF",
+    "fix": "转 LF：dos2unix 或编辑器改换行",
+    "source": "StackOverflow 高票"
+   },
+   {
+    "symptom": "变量赋值不生效",
+    "cause": "等号两边有空格",
+    "fix": "name=value 紧贴写",
+    "source": "Shell 经典坑"
+   },
+   {
+    "symptom": "Permission denied 执行脚本",
+    "cause": "没执行权限",
+    "fix": "chmod +x script.sh 或 sh script.sh",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "命令找不到 command not found",
+    "cause": "PATH 没包含或没装",
+    "fix": "which 查路径，装包或写全路径",
+    "source": "Linux 论坛"
+   },
+   {
+    "symptom": "脚本出错还继续跑",
+    "cause": "没 set -e",
+    "fix": "开头加 set -e，关键步查 $?",
+    "source": "Shell 社区"
+   },
+   {
+    "symptom": "变量里有空格被拆开",
+    "cause": "没加引号",
+    "fix": "\"$var\" 始终加双引号",
+    "source": "StackOverflow"
+   },
+   {
+    "symptom": "crontab 定时任务不执行",
+    "cause": "环境变量与手动不同",
+    "fix": "写全路径，日志重定向排查",
+    "source": "Linux 论坛"
    }
   ]
  }

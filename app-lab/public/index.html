@@ -56,7 +56,7 @@ async function refresh(keep){
 }
 function openCh(id){CUR=chapters().findIndex(c=>c.id===id);refresh()}
 function render(){
- const c=chapters()[CUR];api('/api/position','POST',{subject:SUB,chapter:c.id});
+ const c=chapters()[CUR];api('/api/position','POST',{subject:SUB,chapter:c.id});setTimeout(filterTS,0);
  $('content').innerHTML=`
  <div class="card"><h2>第 ${c.id} 章 · ${c.title}</h2><p><b>学完能做什么：</b>${c.goal} <span class='badge'>${c.level}</span> <span class='badge'>约${c.minutes}分钟</span></p>${c.lesson}${c.example?`<div style='background:#14202e;border-left:4px solid var(--warn);border-radius:8px;padding:12px 14px;margin:14px 0'><b>💡 举个例子</b><br>${c.example}</div>`:''}<h3>本章速查</h3><ul>${c.cheat.map(x=>`<li>${x}</li>`).join('')}</ul><p><button class='ghost' onclick='skipChapter()'>⏭ 跳过本章，学下一章</button>${(DATA.state.skipped||{})[SUB+'-'+c.id]?`<button class='ghost' onclick='unskipChapter()'>取消跳过标记</button>`:''}</p><p>${CUR>0?`<button class='ghost' onclick='CUR--;refresh()'>← 上一章</button>`:''}${CUR<chapters().length-1?`<button class='ghost' onclick='CUR++;refresh()'>下一章 →</button>`:''}</p></div>
  ${SUB==='docker'?`<div class="card"><h2>案例控制（${c.case}）</h2>
@@ -68,6 +68,9 @@ function render(){
  <div class="card"><h2>改动任务（程序自动验收）</h2>
  ${c.tasks.map(t=>`<div class="task"><span>${DATA.state.tasks[t.id]?'✅':'⬜'} ${t.label}</span><button class="ghost" onclick="runTask('${t.id}',this)">执行并验收</button></div>`).join('')}
  <pre id="task-log" style="display:none"></pre></div>
+ <div class="card"><h2>🔧 ${subj().title} 排错案例库（真人踩过的坑）</h2>
+ <input id="tsq" placeholder="搜症状，如 502 / 权限 / 乱码…" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="filterTS()">
+ <div id="ts-list"></div></div>
  <div class="card"><h2>小测试（预测题）</h2>
  ${c.quiz.map((q,i)=>`<p><b>${i+1}.</b> ${q.q}</p>`+q.options.map((o,j)=>`<label><input type="radio" name="q${i}" value="${j}"> ${o}</label>`).join('')).join('')}
  <button onclick="quiz()">提交答案</button><p id="quiz-out" class="muted"></p></div>`;
@@ -107,6 +110,8 @@ function enter(id,chId){SUB=id;CUR=chId!=null?Math.max(0,chapters().findIndex(c=
 async function boot(){await refresh(true);renderHome();}
 async function skipChapter(){await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id});if(CUR<chapters().length-1)CUR++;refresh();}
 async function unskipChapter(){await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id,undo:true});refresh();}
+function filterTS(){const kw=($('tsq')?.value||'').trim();const list=(subj().troubleshooting||[]).filter(t=>!kw||(t.symptom+t.cause+t.fix).includes(kw));
+ $('ts-list').innerHTML=list.length?list.map(t=>`<div style="border-bottom:1px dashed var(--line);padding:10px 0"><b>❌ ${t.symptom}</b> <span class="badge">${t.source}</span><br><span class="muted">原因：</span>${t.cause}<br><span class="ok">解法：</span>${t.fix}</div>`).join(''):'<p class="muted">没搜到，换个关键词试试。</p>';}
 async function exportState(){const s=await api('/api/export');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='lab-progress.json';a.click()}
 async function resetState(){if(confirm('确定清空全部学习进度？')){await api('/api/reset','POST',{});refresh();}}
 boot();
