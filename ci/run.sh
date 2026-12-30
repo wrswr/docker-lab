@@ -53,6 +53,24 @@ case "$case_name" in
       set -- $t
       curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"
     done
+    # P0 抽验：短 expect 清零 / 删练习库容器+卷后后续章自动起库 / D12 更新回滚链路
+    python3 - <<'PYEOF' || fail p0-short-expect
+import json,sys
+subs=json.load(open('app-lab/subjects.json'))
+short=[(s['id'],t['id'],t['expect']) for s in subs for ch in s['chapters'] for t in ch['tasks']
+       if t.get('expect') is not None and len(str(t['expect']))<=4]
+hard=[t['id'] for s in subs if s['id'] in ('mysql','redis') for ch in s['chapters'] for t in ch['tasks']
+      if 'labpass' in (t.get('code') or '') or 'docker run' in (t.get('code') or '')]
+print('short-expect',short,'hardcoded-db',hard)
+sys.exit(1 if short or hard else 0)
+PYEOF
+    docker rm -f lab-mysql lab-redis >/dev/null 2>&1 || true
+    docker volume rm lab-mysql-data lab-redis-data >/dev/null 2>&1 || true
+    curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"mysql","chapter":3,"task":"my3-t1"}' | grep -q '"ok":true' || fail p0-mysql-auto-start
+    curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"redis","chapter":3,"task":"rd3-t1"}' | grep -q '"ok":true' || fail p0-redis-auto-start
+    for t in t12-deploy t12-release t12-health t12-rollback; do
+      curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":12,\"task\":\"$t\"}" | grep -q '"ok":true' || fail "p0-$t"
+    done
     curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     (cd app-lab && docker compose down -v) || true
     ;;

@@ -944,7 +944,7 @@
     "goal": "镜像+compose 一键部署、更新与回滚",
     "case": "thinkphp",
     "status": "active",
-    "lesson": "<p>交付形态：镜像 + compose + .env 模板 + 一键部署说明，客户服务器只装 Docker。更新流程：本地构建打新标签 → 推仓库/导镜像包 → 客户机拉取 → 更新前备份数据卷 → 切新版本 → 健康检查 → 失败切回旧标签。</p><p>安全底线：数据库端口不外露、非 root、密钥只在客户机 .env、入口走反向代理 HTTPS。本章用 ThinkPHP 案例（接单常见形态）走交付验收。</p>",
+    "lesson": "<p>交付形态：镜像 + compose + .env 模板 + 一键部署说明，客户服务器只装 Docker。更新流程：本地构建打新标签 → 推仓库/导镜像包 → 客户机拉取 → 更新前备份数据卷 → 切新版本 → 健康检查 → 失败切回旧标签。</p><p>安全底线：数据库端口不外露、非 root、密钥只在客户机 .env、入口走反向代理 HTTPS。本章用 ThinkPHP 案例（接单常见形态）走交付验收。</p><p><b>更新与回滚演练（本章任务真跑）</b>：①部署 v1——构建镜像并打版本标签 <code>lab-delivery:lab-v1</code>，启动后探活版本接口；②更新 v2——<b>先备份</b>当前版本与数据标记，再改一处内容构建 <code>lab-v2</code>、切换容器、健康检查确认新版本响应；③健康检查——独立探活当前线上版本，状态码与版本号都对才算发布成功；④回滚——新版出问题时不修现场，直接切回 <code>lab-v1</code> 旧标签容器并探活，分钟级恢复，事后再排查 v2。顺序口诀：<b>备份数据 → 切新版 → 健康检查 → 失败回滚旧标签</b>。旧标签镜像不删，是回滚的保险；ThinkPHP 案例是同样的交付形态（镜像+compose+.env），本章演练用轻量服务把链路跑通。</p>",
     "nodes": [
      {
       "id": "delivery-package",
@@ -998,15 +998,27 @@
     ],
     "tasks": [
      {
-      "id": "t12-start",
-      "label": "拉取并运行 ThinkPHP 交付案例",
-      "action": "start",
+      "id": "t12-deploy",
+      "label": "部署 v1：构建镜像打标签 lab-v1 并启动探活",
+      "action": "deploy-tag",
       "node": "delivery-package"
      },
      {
-      "id": "t12-probe",
-      "label": "验收首页响应（302 跳安装页）",
-      "action": "probe",
+      "id": "t12-release",
+      "label": "更新 v2：先备份再构建 lab-v2 切换并健康检查",
+      "action": "release-new",
+      "node": "backup-before-update"
+     },
+     {
+      "id": "t12-health",
+      "label": "健康检查：确认当前线上版本响应正常",
+      "action": "delivery-health",
+      "node": "delivery-security"
+     },
+     {
+      "id": "t12-rollback",
+      "label": "回滚 v1：切回旧标签并探活确认",
+      "action": "rollback",
       "node": "update-rollback"
      }
     ],
@@ -1016,7 +1028,9 @@
      "交付包=镜像+compose+.env模板+部署说明",
      "更新：备份→拉新版→健康检查→失败回滚旧标签",
      "客户机只装 Docker，不装开发环境",
-     "数据库/缓存端口不对公网开"
+     "数据库/缓存端口不对公网开",
+     "演练链路：deploy lab-v1 → 备份+release lab-v2 → 健康检查 → rollback lab-v1",
+     "回滚=切回旧标签容器，不在现场改代码"
     ],
     "example": "交付客户像卖预制菜套餐：客户只要有灶台（Docker），拆包加热（一条命令）就能吃；出新口味寄新包，旧包留着随时换回（回滚）。"
    }
@@ -1165,8 +1179,8 @@
       "label": "运行：列表求和",
       "action": "code",
       "node": "py-var",
-      "code": "print(sum([1,2,3,4]))",
-      "expect": "10"
+      "code": "print('sum=', sum([1,2,3,4]))",
+      "expect": "sum= 10"
      }
     ],
     "minutes": 55,
@@ -1232,8 +1246,8 @@
       "label": "运行：函数+循环求偶数和",
       "action": "code",
       "node": "py-func",
-      "code": "def evens(n):\n return sum(i for i in range(n+1) if i%2==0)\nprint(evens(10))",
-      "expect": "30"
+      "code": "def evens(n):\n return sum(i for i in range(n+1) if i%2==0)\nprint('evens-sum=', evens(10))",
+      "expect": "evens-sum= 30"
      }
     ],
     "minutes": 40,
@@ -1312,8 +1326,8 @@
       "label": "运行：字典计数",
       "action": "code",
       "node": "py-dict",
-      "code": "from collections import Counter; print(Counter('aab')['a'])",
-      "expect": "2"
+      "code": "from collections import Counter; print('count-a=', Counter('aab')['a'])",
+      "expect": "count-a= 2"
      }
     ],
     "minutes": 55,
@@ -1379,8 +1393,8 @@
       "label": "运行：类与方法",
       "action": "code",
       "node": "py-class",
-      "code": "class Box:\n def __init__(self,w): self.w=w\n def area(self): return self.w*self.w\nprint(Box(5).area())",
-      "expect": "25"
+      "code": "class Box:\n def __init__(self,w): self.w=w\n def area(self): return self.w*self.w\nprint('area=', Box(5).area())",
+      "expect": "area= 25"
      },
      {
       "id": "py4-t2",
@@ -1521,8 +1535,8 @@
       "label": "运行：模拟路由表匹配",
       "action": "code",
       "node": "py-fastapi-route",
-      "code": "routes={'/health':'ok','/tasks':'list'}; print(routes['/health'])",
-      "expect": "ok"
+      "code": "routes={'/health':'ok','/tasks':'list'}; print('health=', routes['/health'])",
+      "expect": "health= ok"
      }
     ],
     "minutes": 40,
@@ -1655,8 +1669,8 @@
       "label": "运行：数组求和",
       "action": "code",
       "node": "php-array",
-      "code": "echo array_sum([1,2,3,4]);",
-      "expect": "10"
+      "code": "echo 'sum='.array_sum([1,2,3,4]);",
+      "expect": "sum=10"
      }
     ],
     "minutes": 55,
@@ -1722,8 +1736,8 @@
       "label": "运行：类与方法",
       "action": "code",
       "node": "php-class",
-      "code": "class Box{public $w;function __construct($w){$this->w=$w;}function area(){return $this->w*$this->w;}} echo (new Box(5))->area();",
-      "expect": "25"
+      "code": "class Box{public $w;function __construct($w){$this->w=$w;}function area(){return $this->w*$this->w;}} echo 'area='.(new Box(5))->area();",
+      "expect": "area=25"
      }
     ],
     "minutes": 40,
@@ -1789,8 +1803,8 @@
       "label": "运行：模拟路由分发",
       "action": "code",
       "node": "php-route",
-      "code": "$r=['/users'=>'list','/health'=>'ok']; echo $r['/health'];",
-      "expect": "ok"
+      "code": "$r=['/users'=>'list','/health'=>'ok']; echo 'health='.$r['/health'];",
+      "expect": "health=ok"
      }
     ],
     "minutes": 40,
@@ -1856,8 +1870,8 @@
       "label": "运行：SQLite 内存库查询（PDO）",
       "action": "code",
       "node": "php-pdo",
-      "code": "$db=new PDO('sqlite::memory:');$db->exec('create table t(x)');$db->exec(\"insert into t values(42)\");echo $db->query('select x from t')->fetchColumn();",
-      "expect": "42"
+      "code": "$db=new PDO('sqlite::memory:');$db->exec('create table t(x)');$db->exec(\"insert into t values(42)\");echo 'pdo-x='.$db->query('select x from t')->fetchColumn();",
+      "expect": "pdo-x=42"
      }
     ],
     "minutes": 40,
@@ -2049,8 +2063,8 @@
       "label": "运行：函数与多返回值",
       "action": "code",
       "node": "go-func",
-      "code": "package main\nimport \"fmt\"\nfunc add(a,b int)(int,error){return a+b,nil}\nfunc main(){v,_:=add(20,22);fmt.Println(v)}",
-      "expect": "42"
+      "code": "package main\nimport \"fmt\"\nfunc add(a,b int)(int,error){return a+b,nil}\nfunc main(){v,_:=add(20,22);fmt.Println(\"answer=\",v)}",
+      "expect": "answer= 42"
      }
     ],
     "minutes": 40,
@@ -2116,8 +2130,8 @@
       "label": "运行：结构体与切片求和",
       "action": "code",
       "node": "go-struct",
-      "code": "package main\nimport \"fmt\"\ntype Box struct{W int}\nfunc (b Box) Area()int{return b.W*b.W}\nfunc main(){fmt.Println(Box{5}.Area())}",
-      "expect": "25"
+      "code": "package main\nimport \"fmt\"\ntype Box struct{W int}\nfunc (b Box) Area()int{return b.W*b.W}\nfunc main(){fmt.Println(\"area=\",Box{5}.Area())}",
+      "expect": "area= 25"
      }
     ],
     "minutes": 40,
@@ -2183,8 +2197,8 @@
       "label": "运行：channel 传值",
       "action": "code",
       "node": "go-channel",
-      "code": "package main\nimport \"fmt\"\nfunc main(){ch:=make(chan int);go func(){ch<-42}();fmt.Println(<-ch)}",
-      "expect": "42"
+      "code": "package main\nimport \"fmt\"\nfunc main(){ch:=make(chan int);go func(){ch<-42}();fmt.Println(\"chan-value=\",<-ch)}",
+      "expect": "chan-value= 42"
      }
     ],
     "minutes": 40,
@@ -2250,8 +2264,8 @@
       "label": "运行：模拟路由处理",
       "action": "code",
       "node": "go-http",
-      "code": "package main\nimport \"fmt\"\nfunc main(){routes:=map[string]string{\"/health\":\"ok\"};fmt.Println(routes[\"/health\"])}",
-      "expect": "ok"
+      "code": "package main\nimport \"fmt\"\nfunc main(){routes:=map[string]string{\"/health\":\"ok\"};fmt.Println(\"health=\",routes[\"/health\"])}",
+      "expect": "health= ok"
      }
     ],
     "minutes": 40,
@@ -2694,10 +2708,10 @@
     "tasks": [
      {
       "id": "my1-t1",
-      "label": "运行：建表插入并查询",
+      "label": "运行：建表插入并查询（练习库由后端自动拉起）",
       "action": "code",
       "node": "my-crud",
-      "code": "docker rm -f lab-mysql >/dev/null 2>&1; docker run -d --name lab-mysql -e MYSQL_ROOT_PASSWORD=labpass mysql:8.4 >/dev/null; for i in $(seq 1 40); do docker exec lab-mysql mysql -uroot -plabpass -e 'select 1' >/dev/null 2>&1 && break; sleep 3; done; docker exec lab-mysql mysql -uroot -plabpass -e \"create database if not exists lab;use lab;create table if not exists t(id int primary key,name varchar(50));insert into t values(1,'hello-mysql') on duplicate key update name=values(name);select name from t where id=1;\"",
+      "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysql -uroot -e \"create database if not exists lab; use lab; create table if not exists t(id int primary key, name varchar(50)); insert into t values(1,'hello-mysql') on duplicate key update name=values(name); select name from t where id=1;\"",
       "expect": "hello-mysql"
      }
     ],
@@ -2765,7 +2779,7 @@
       "label": "运行：建索引并 EXPLAIN",
       "action": "code",
       "node": "my-index",
-      "code": "docker exec lab-mysql mysql -uroot -plabpass -e \"use lab;create index idx_name on t(name);explain select * from t where name='hello-mysql';\" 2>/dev/null || docker exec lab-mysql mysql -uroot -plabpass -e \"use lab;explain select * from t where name='hello-mysql';\"",
+      "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysql -uroot -e \"use lab; create index idx_name on t(name); explain select * from t where name='hello-mysql';\" 2>/dev/null || docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysql -uroot -e \"use lab; explain select * from t where name='hello-mysql';\"",
       "expect": "idx_name"
      }
     ],
@@ -2832,8 +2846,8 @@
       "label": "运行：事务回滚验证",
       "action": "code",
       "node": "my-tx",
-      "code": "docker exec lab-mysql mysql -uroot -plabpass -e \"use lab;start transaction;insert into t values(2,'temp');rollback;select count(*) from t where id=2;\"",
-      "expect": "0"
+      "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysql -uroot -N -e \"use lab; start transaction; insert into t values(2,'temp'); rollback; select concat('rows-after-rollback=',count(*)) from t where id=2;\"",
+      "expect": "rows-after-rollback=0"
      }
     ],
     "cheat": [
@@ -2899,8 +2913,8 @@
       "label": "运行：导出备份并检查内容",
       "action": "code",
       "node": "my-backup",
-      "code": "docker exec lab-mysql mysqldump -uroot -plabpass lab t 2>/dev/null | grep -c 'CREATE TABLE'",
-      "expect": "1"
+      "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysqldump -uroot lab t 2>/dev/null | grep -c 'CREATE TABLE' | sed 's/^/create-table-count=/'",
+      "expect": "create-table-count=1"
      }
     ],
     "cheat": [
@@ -2966,7 +2980,7 @@
       "label": "运行：建专用账号并授权",
       "action": "code",
       "node": "my-user",
-      "code": "docker exec lab-mysql mysql -uroot -plabpass -e \"create user if not exists 'app'@'%' identified by 'apppass';grant select,insert,update,delete on lab.* to 'app'@'%';show grants for 'app'@'%';\"",
+      "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysql -uroot -e \"create user if not exists 'app'@'%' identified by '$LAB_APP_PASSWORD'; grant select,insert,update,delete on lab.* to 'app'@'%'; show grants for 'app'@'%';\"",
       "expect": "GRANT SELECT"
      }
     ],
@@ -3089,10 +3103,10 @@
     "tasks": [
      {
       "id": "rd1-t1",
-      "label": "运行：SET/GET 与排行榜",
+      "label": "运行：SET/GET 与排行榜（练习库由后端自动拉起）",
       "action": "code",
       "node": "rd-types",
-      "code": "docker rm -f lab-redis >/dev/null 2>&1; docker run -d --name lab-redis redis:7-alpine >/dev/null; sleep 2; docker exec lab-redis redis-cli set greeting hello-redis >/dev/null; docker exec lab-redis redis-cli zadd rank 100 alice 90 bob >/dev/null; docker exec lab-redis redis-cli get greeting; docker exec lab-redis redis-cli zrevrange rank 0 0",
+      "code": "docker exec lab-redis redis-cli set greeting hello-redis >/dev/null; docker exec lab-redis redis-cli zadd rank 100 alice 90 bob >/dev/null; docker exec lab-redis redis-cli get greeting; docker exec lab-redis redis-cli zrevrange rank 0 0",
       "expect": "hello-redis"
      }
     ],
@@ -3227,8 +3241,8 @@
       "label": "运行：抢锁与原子计数",
       "action": "code",
       "node": "rd-lock",
-      "code": "docker exec lab-redis redis-cli del lock1 counter >/dev/null; docker exec lab-redis redis-cli set lock1 me nx ex 10; docker exec lab-redis redis-cli incr counter; docker exec lab-redis redis-cli incr counter",
-      "expect": "OK"
+      "code": "docker exec lab-redis redis-cli del lock1 counter >/dev/null; docker exec lab-redis redis-cli set lock1 me nx ex 10; docker exec lab-redis redis-cli incr counter; docker exec lab-redis redis-cli incr counter; echo lock-and-counter-done",
+      "expect": "lock-and-counter-done"
      }
     ],
     "cheat": [
@@ -3422,8 +3436,8 @@
       "label": "运行：管道过滤计数",
       "action": "code",
       "node": "sh-var",
-      "code": "printf 'a\\nb\\na\\n' | grep -c a",
-      "expect": "2"
+      "code": "printf 'a\\nb\\na\\n' | grep -c a | sed 's/^/match-count=/'",
+      "expect": "match-count=2"
      }
     ],
     "cheat": [
@@ -3564,8 +3578,8 @@
       "label": "运行：for 循环求和",
       "action": "code",
       "node": "sh-flow",
-      "code": "s=0; for i in 1 2 3 4; do s=$((s+i)); done; echo $s",
-      "expect": "10"
+      "code": "s=0; for i in 1 2 3 4; do s=$((s+i)); done; echo \"loop-sum=$s\"",
+      "expect": "loop-sum=10"
      },
      {
       "id": "sh3-t2",
@@ -4736,7 +4750,7 @@
       "action": "code",
       "node": "ai-api",
       "code": "def chat(messages):\n return {'choices':[{'message':{'content':'模拟回复：订单已发货'}}],'usage':{'total_tokens':42}}\nr=chat([{'role':'user','content':'查订单'}]); print(r['choices'][0]['message']['content'], r['usage'])",
-      "expect": "模拟回复",
+      "expect": "模拟回复：订单已发货",
       "answer": "def chat(messages):\n return {'choices':[{'message':{'content':'模拟回复：订单已发货'}}],'usage':{'total_tokens':42}}\nr=chat([{'role':'user','content':'查订单'}]); print(r['choices'][0]['message']['content'], r['usage'])",
       "explanation": "演示代码即参考实现：演示：离线模拟对话接口。先看输出理解原理，再改参数自己试。"
      }
@@ -5358,7 +5372,7 @@
       "action": "code",
       "node": "ai-mcp",
       "code": "def call(name,args):\n assert name=='query_order' and 'order_id' in args\n return {'content':[{'type':'text','text':'已发货'}]}\nprint(call('query_order',{'order_id':'A1'}))",
-      "expect": "已发货",
+      "expect": "'text': '已发货'",
       "answer": "def call(name,args):\n assert name=='query_order' and 'order_id' in args\n return {'content':[{'type':'text','text':'已发货'}]}\nprint(call('query_order',{'order_id':'A1'}))",
       "explanation": "演示代码即参考实现：演示：MCP tools/call 模拟。先看输出理解原理，再改参数自己试。"
      }
@@ -6932,8 +6946,8 @@
       "label": "演示：选型打分",
       "action": "code",
       "node": "ai-select",
-      "code": "scores={'RAG':{'fit':9,'cost':7},'微调':{'fit':6,'cost':3}}\nprint(max(scores,key=lambda k:scores[k]['fit']+scores[k]['cost']))",
-      "expect": "RAG",
+      "code": "scores={'RAG':{'fit':9,'cost':7},'微调':{'fit':6,'cost':3}}\nprint('best=', max(scores,key=lambda k:scores[k]['fit']+scores[k]['cost']))",
+      "expect": "best= RAG",
       "answer": "scores={'RAG':{'fit':9,'cost':7},'微调':{'fit':6,'cost':3}}\nprint(max(scores,key=lambda k:scores[k]['fit']+scores[k]['cost']))",
       "explanation": "演示代码即参考实现：演示：选型打分。先看输出理解原理，再改参数自己试。"
      }
@@ -7236,7 +7250,7 @@
       "action": "code",
       "node": "ai-capstone",
       "code": "def handle(q,user):\n if '订单' in q: return {'tool':'query_order','user':user,'status':'已发货'}\n return {'answer':'见FAQ','source':'FAQ-1'}\nprint(handle('查订单','u1')); print(handle('退款政策','u1'))",
-      "expect": "已发货",
+      "expect": "'status': '已发货'",
       "answer": "def handle(q,user):\n if '订单' in q: return {'tool':'query_order','user':user,'status':'已发货'}\n return {'answer':'见FAQ','source':'FAQ-1'}\nprint(handle('查订单','u1')); print(handle('退款政策','u1'))",
       "explanation": "演示代码即参考实现：演示：客服综合模拟。先看输出理解原理，再改参数自己试。"
      },

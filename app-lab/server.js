@@ -69,8 +69,101 @@ async function waitProbe(name, tries = 30) {
   let p; for (let i = 0; i < tries; i++) { p = await probeCase(name); if (p.ok) return p; await sleep(2000); } return p;
 }
 
+// ===== P0-1 练习库（MySQL/Redis）后端统一拉起 =====
+// 固定容器名、端口不外露、命名卷持久化；密码只在后端注入，不写进 subjects.json 任务脚本。
+const LAB_MYSQL_PASSWORD = process.env.LAB_MYSQL_PASSWORD || 'labpass';
+const LAB_APP_PASSWORD = process.env.LAB_APP_PASSWORD || 'apppass';
+const LAB_DB = {
+  mysql: { name: 'lab-mysql', image: 'mysql:8.4', volume: 'lab-mysql-data:/var/lib/mysql',
+    env: ['-e', 'MYSQL_ROOT_PASSWORD=' + LAB_MYSQL_PASSWORD, '-e', 'MYSQL_DATABASE=lab'] },
+  redis: { name: 'lab-redis', image: 'redis:7-alpine', volume: 'lab-redis-data:/data',
+    cmd: ['redis-server', '--appendonly', 'yes'] },
+};
+async function labDbReady(kind) {
+  if (kind === 'mysql') {
+    const r = await run('docker', ['exec', '-e', 'MYSQL_PWD=' + LAB_MYSQL_PASSWORD, 'lab-mysql',
+      'mysqladmin', 'ping', '-uroot', '--silent'], { timeout: 15000 });
+    return r.ok;
+  }
+  const r = await run('docker', ['exec', 'lab-redis', 'redis-cli', 'ping'], { timeout: 15000 });
+  return r.ok && r.out.includes('PONG');
+}
+// 确保练习库在跑并就绪；返回 {ok, log}，log 区分「起库/拉镜像」与后续「命令报错」
+async function ensureLabDb(kind) {
+  const db = LAB_DB[kind]; const notes = [];
+  const insp = await run('docker', ['inspect', '-f', '{{.State.Running}}', db.name], { timeout: 15000 });
+  if (!insp.ok) { // 容器不存在：后端拉起（首次含拉镜像，可能较慢）
+    notes.push(`练习库 ${db.name} 不存在，后端拉起中（首次需拉镜像 ${db.image}，慢属正常，不是命令报错）…`);
+    const r = await run('docker', ['run', '-d', '--name', db.name, '-v', db.volume, ...(db.env || []), db.image, ...(db.cmd || [])], { timeout: 600000 });
+    if (!r.ok) return { ok: false, log: notes.join('\n') + `\n起库失败（拉镜像/启动问题，非学习命令报错）:\n${r.out.slice(-1500)}` };
+  } else if (insp.out.trim() !== 'true') {
+    notes.push(`练习库 ${db.name} 已停止，后端重新启动…`);
+    const r = await run('docker', ['start', db.name], { timeout: 120000 });
+    if (!r.ok) return { ok: false, log: notes.join('\n') + `\n起库失败:\n${r.out.slice(-1500)}` };
+  }
+  for (let i = 0; i < 60; i++) { if (await labDbReady(kind)) break; await sleep(2000); if (i === 59)
+    return { ok: false, log: notes.join('\n') + `\n练习库 ${db.name} 120 秒未就绪（多为镜像拉取慢/初始化中），稍后重试本任务即可` }; }
+  if (kind === 'mysql') { // 种子数据：任一章独立可跑，不依赖先做第1章
+    const seed = await run('docker', ['exec', '-e', 'MYSQL_PWD=' + LAB_MYSQL_PASSWORD, 'lab-mysql', 'mysql', '-uroot', '-e',
+      "create database if not exists lab; use lab; create table if not exists t(id int primary key, name varchar(50)); insert into t values(1,'hello-mysql') on duplicate key update name=values(name);"], { timeout: 60000 });
+    if (!seed.ok) return { ok: false, log: notes.join('\n') + `\n练习库种子数据初始化失败:\n${seed.out.slice(-1000)}` };
+  }
+  notes.push(`练习库 ${db.name} 就绪（端口不外露，数据在命名卷 ${db.volume.split(':')[0]}）`);
+  return { ok: true, log: notes.join('\n') };
+}
+
+// ===== P0-2 客户交付演练：部署 v1 → 备份+更新 v2 → 健康检查 → 回滚 v1 =====
+const DELIVERY = { app: 'lab-delivery-app', port: 18080, dir: path.join(DATA, 'deploy-lab') };
+async function deliveryProbe() { return probeUrl(`http://${HOST}:${DELIVERY.port}/version.txt`); }
+async function deliveryBuild(tag, version) {
+  fs.mkdirSync(DELIVERY.dir, { recursive: true });
+  fs.writeFileSync(path.join(DELIVERY.dir, 'Dockerfile'),
+    'FROM nginx:alpine\nCOPY version.txt /usr/share/nginx/html/version.txt\nCOPY index.html /usr/share/nginx/html/index.html\n');
+  fs.writeFileSync(path.join(DELIVERY.dir, 'version.txt'), version + '\n');
+  fs.writeFileSync(path.join(DELIVERY.dir, 'index.html'), `<h1>客户交付演练 ${version}</h1>\n`);
+  return run('docker', ['build', '-t', `lab-delivery:${tag}`, DELIVERY.dir], { timeout: 300000 });
+}
+async function deliverySwitch(tag) {
+  await run('docker', ['rm', '-f', DELIVERY.app], { timeout: 30000 });
+  const r = await run('docker', ['run', '-d', '--name', DELIVERY.app, '-p', `${DELIVERY.port}:80`, `lab-delivery:${tag}`], { timeout: 120000 });
+  if (!r.ok) return { ok: false, log: `切换到 ${tag} 失败:\n${r.out.slice(-1200)}` };
+  let p; for (let i = 0; i < 15; i++) { p = await deliveryProbe(); if (p.status === 200) break; await sleep(1000); }
+  return { ok: p.status === 200, status: p.status, version: (p.body || '').trim() };
+}
+
 // 任务动作：返回 {ok, log}，ok 必须由程序判定（HTTP 断言/命令退出码/输出匹配）
 const ACTIONS = {
+  'start-mysql': async () => ensureLabDb('mysql'),
+  'start-redis': async () => ensureLabDb('redis'),
+  'deploy-tag': async () => {
+    const b = await deliveryBuild('lab-v1', 'lab-v1');
+    if (!b.ok) return { ok: false, log: '构建 lab-v1 失败:\n' + b.out.slice(-1500) };
+    const s = await deliverySwitch('lab-v1');
+    return { ok: s.ok && s.version === 'lab-v1',
+      log: `部署 v1 完成：镜像 lab-delivery:lab-v1 已打标签并启动，探活 /version.txt -> ${s.status}，线上版本=${s.version}（预期 lab-v1）` };
+  },
+  'release-new': async () => {
+    const before = await deliveryProbe();
+    const backupFile = path.join(DATA, 'deploy-lab-backup.txt');
+    fs.writeFileSync(backupFile, `backup-at=${new Date().toISOString()} version-before=${(before.body || 'none').trim()}\n`);
+    const b = await deliveryBuild('lab-v2', 'lab-v2');
+    if (!b.ok) return { ok: false, log: '构建 lab-v2 失败（线上仍是旧版，未切换）:\n' + b.out.slice(-1500) };
+    const s = await deliverySwitch('lab-v2');
+    return { ok: s.ok && s.version === 'lab-v2',
+      log: `更新 v2 完成：已先备份（${backupFile}，更新前版本=${(before.body || 'none').trim()}）→ 构建 lab-delivery:lab-v2 → 切换容器 → 健康检查 /version.txt -> ${s.status}，线上版本=${s.version}（预期 lab-v2）。旧标签 lab-v1 保留可回滚` };
+  },
+  'delivery-health': async () => {
+    const p = await deliveryProbe(); const v = (p.body || '').trim();
+    return { ok: p.status === 200 && /^lab-v[12]$/.test(v),
+      log: `健康检查 GET :${DELIVERY.port}/version.txt -> ${p.status}，线上版本=${v || '(无响应，先做部署任务)'}` };
+  },
+  'rollback': async () => {
+    const img = await run('docker', ['image', 'inspect', 'lab-delivery:lab-v1'], { timeout: 30000 });
+    if (!img.ok) return { ok: false, log: '旧标签 lab-delivery:lab-v1 不存在，先做部署 v1 任务' };
+    const s = await deliverySwitch('lab-v1');
+    return { ok: s.ok && s.version === 'lab-v1',
+      log: `回滚完成：已切回旧标签 lab-delivery:lab-v1，探活 /version.txt -> ${s.status}，线上版本=${s.version}（预期 lab-v1）` };
+  },
   'start': async (ch) => { const e = await ensureCase(ch.case); if (!e.ok) return { ok: false, log: e.out.slice(-2000) };
     const r = await compose(ch.case, ['up', '-d', '--build']); if (!r.ok) return { ok: false, log: r.out.slice(-3000) };
     if (ch.case === 'laravel') await compose(ch.case, ['exec', '-T', 'app', 'php', 'artisan', 'migrate', '--force'], 180000);
@@ -155,9 +248,16 @@ const ACTIONS = {
       shell: ['run', '--rm', 'alpine:3.20', 'sh', '-c', task.code],
       ai: ['run', '--rm', 'python:3.11-slim', 'python', '-c', task.code],
     };
-    const r = (lang === 'mysql' || lang === 'redis')
-      ? await run('sh', ['-c', task.code], { timeout: 300000 })
-      : await run('docker', cmds[lang], { timeout: 300000 });
+    if (lang === 'mysql' || lang === 'redis') { // P0-1：先确保练习库就绪，密码后端注入
+      const e = await ensureLabDb(lang);
+      if (!e.ok) return { ok: false, log: e.log };
+      const r = await run('sh', ['-c', task.code],
+        { timeout: 300000, env: { LAB_MYSQL_PASSWORD, LAB_APP_PASSWORD } });
+      const ok = r.ok && r.out.includes(task.expect);
+      return { ok, log: e.log + '\n' + (ok ? r.out.slice(-1200)
+        : `学习命令执行未达预期（库已就绪，这是命令/数据问题，不是起库问题）:\n${r.out.slice(-1200)}`) };
+    }
+    const r = await run('docker', cmds[lang], { timeout: 300000 });
     return { ok: r.ok && r.out.includes(task.expect), log: r.out.slice(-1500) };
   },
 };
