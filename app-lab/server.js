@@ -80,10 +80,10 @@ const LAB_DB = {
     cmd: ['redis-server', '--appendonly', 'yes'] },
 };
 async function labDbReady(kind) {
-  if (kind === 'mysql') {
+  if (kind === 'mysql') { // 真查询判定就绪：初始化期临时服务 ping 会假就绪
     const r = await run('docker', ['exec', '-e', 'MYSQL_PWD=' + LAB_MYSQL_PASSWORD, 'lab-mysql',
-      'mysqladmin', 'ping', '-uroot', '--silent'], { timeout: 15000 });
-    return r.ok;
+      'mysql', '-uroot', '-N', '-e', 'select 1'], { timeout: 15000 });
+    return r.ok && r.out.trim() === '1';
   }
   const r = await run('docker', ['exec', 'lab-redis', 'redis-cli', 'ping'], { timeout: 15000 });
   return r.ok && r.out.includes('PONG');
@@ -103,9 +103,13 @@ async function ensureLabDb(kind) {
   }
   for (let i = 0; i < 60; i++) { if (await labDbReady(kind)) break; await sleep(2000); if (i === 59)
     return { ok: false, log: notes.join('\n') + `\n练习库 ${db.name} 120 秒未就绪（多为镜像拉取慢/初始化中），稍后重试本任务即可` }; }
-  if (kind === 'mysql') { // 种子数据：任一章独立可跑，不依赖先做第1章
-    const seed = await run('docker', ['exec', '-e', 'MYSQL_PWD=' + LAB_MYSQL_PASSWORD, 'lab-mysql', 'mysql', '-uroot', '-e',
-      "create database if not exists lab; use lab; create table if not exists t(id int primary key, name varchar(50)); insert into t values(1,'hello-mysql') on duplicate key update name=values(name);"], { timeout: 60000 });
+  if (kind === 'mysql') { // 种子数据：任一章独立可跑，不依赖先做第1章（重试防初始化抢跑）
+    let seed;
+    for (let i = 0; i < 30; i++) {
+      seed = await run('docker', ['exec', '-e', 'MYSQL_PWD=' + LAB_MYSQL_PASSWORD, 'lab-mysql', 'mysql', '-uroot', '-e',
+        "create database if not exists lab; use lab; create table if not exists t(id int primary key, name varchar(50)); insert into t values(1,'hello-mysql') on duplicate key update name=values(name);"], { timeout: 60000 });
+      if (seed.ok) break; await sleep(2000);
+    }
     if (!seed.ok) return { ok: false, log: notes.join('\n') + `\n练习库种子数据初始化失败:\n${seed.out.slice(-1000)}` };
   }
   notes.push(`练习库 ${db.name} 就绪（端口不外露，数据在命名卷 ${db.volume.split(':')[0]}）`);
