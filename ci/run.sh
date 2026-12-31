@@ -103,6 +103,28 @@ PYEOF
     echo "$resp" | grep -q '"admitted":true' || fail "p2b3-import-admitted $(echo "$resp" | head -c 800)"
     echo "$resp" | grep -q 'FastAPI' || fail p2b3-import-framework
     echo "$resp" | grep -q '.lab' || fail p2b3-import-draft
+    # 排查能力抽验：案例计数下限 + 排查教练评分 + 故障注入真跑恢复
+    curl -fs http://localhost:7071/api/state > /tmp/state.json || fail ts-state
+    python3 - <<'PY' || fail ts-counts
+import json
+d=json.load(open('/tmp/state.json'))
+for s in d['subjects']:
+    n=len(s.get('troubleshooting',[]))
+    assert n>=(20 if s['id']=='ai' else 15), (s['id'],n)
+    assert all(t.get('severity') and t.get('commands') and t.get('verify') for t in s['troubleshooting']), s['id']
+    f=sum(1 for c in s['chapters'] for t in c['tasks'] if t.get('action')=='fault')
+    assert f>=(3 if s['id']=='docker' else 1), (s['id'],f)
+assert sum(len(s['troubleshooting']) for s in d['subjects'])>=140
+print('ts-counts-ok')
+PY
+    curl -fs http://localhost:7071/api/coach | grep -q 'coach-site-down' || fail coach-list
+    curl -fs -X POST http://localhost:7071/api/coach/score -H 'Content-Type: application/json' -d '{"id":"coach-502","order":[0,1,2,3,4]}' | grep -q '"score":100' || fail coach-score
+    for spec in "docker 9 fault-docker-exit" "docker 9 fault-docker-502" "docker 9 fault-docker-volume" "python 5 fault-python-env" "php 1 fault-php-white" "go 4 fault-go-build" "nginx 4 fault-nginx-conf" "mysql 5 fault-mysql-pass" "redis 4 fault-redis-down" "shell 3 fault-shell-crlf" "ai 9 fault-ai-inject"; do
+      set -- $spec
+      resp=$(curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\",\"predictAnswer\":1}"); echo "$resp" | head -c 800; echo
+      echo "$resp" | grep -q '"ok":true' || fail "fault-$3 $(echo "$resp" | head -c 800)"
+    done
+    curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":9,"task":"fault-docker-exit","predictAnswer":0}' | grep -q '"ok":false' || fail fault-wrong-choice
     curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     (cd app-lab && docker compose down -v) || true
     ;;

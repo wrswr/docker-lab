@@ -73,7 +73,8 @@ function render(){
  ${c.tasks.map(t=>t.answer?`<details style="margin:6px 0"><summary style="cursor:pointer" onclick="seenAns('${t.id}')">看参考实现与讲解（${t.label}）</summary><pre>${esc(t.answer)}</pre><p class="muted">${t.explanation||''}</p></details>`:'').join('')}</div>
  ${SUB==='ai'?aiCards(c):''}
  <div class="card"><h2>🔧 ${subj().title} 排错案例库（真人踩过的坑）</h2>
- <input id="tsq" placeholder="搜症状，如 502 / 权限 / 乱码…" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="filterTS()">
+ <input id="tsq" placeholder="搜症状，如 502 / 权限 / 乱码…" style="width:65%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="filterTS()">
+ <select id="tssev" onchange="filterTS()" style="padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"><option value="">全部严重度</option><option>高</option><option>中</option><option>低</option></select>
  <div id="ts-list"></div></div>
  <div class="card"><h2>小测试（预测题）</h2>
  ${c.quiz.map((q,i)=>`<p><b>${i+1}.</b> ${q.q}</p>`+q.options.map((o,j)=>`<label><input type="radio" name="q${i}" value="${j}"> ${o}</label>`).join('')).join('')}
@@ -108,15 +109,42 @@ function renderHome(){
       <h2>${s.icon} ${s.title}</h2><p class="muted">${s.desc}</p>
       <div class="bar"><i style="width:${pct}%;background:${s.color}"></i></div>
       <p>${s.chapters.length} 章 · 任务 ${done}/${tasks.length}（${pct}%）· 已掌握节点 ${mastered}/${nodes.length}</p></div>`}).join('')+
-   `<p><button onclick="renderModels()">🧠 模型介绍大全（最新模型/擅长/价格）</button><button class="ghost" onclick="renderDiff()">🔀 原版/教学版 diff</button><button class="ghost" onclick="renderImport()">📥 扔项目学（双模式）</button><button class="ghost" onclick="renderGlossary()">📖 术语表</button><button class="ghost" onclick="renderMistakes()">📕 错因本（${(DATA.mistakesSummary||{}).total||0}）</button>${(DATA.reviewDue||[]).length?`<span class="warn">🔁 有 ${DATA.reviewDue.length} 项复测到期，进对应章节完成</span>`:''}</p>`+
+   `<p><button onclick="renderModels()">🧠 模型介绍大全（最新模型/擅长/价格）</button><button class="ghost" onclick="renderDiff()">🔀 原版/教学版 diff</button><button class="ghost" onclick="renderImport()">📥 扔项目学（双模式）</button><button class="ghost" onclick="renderTSLib()">🔧 排错案例库</button><button class="ghost" onclick="renderCoach()">🧭 排查教练</button><button class="ghost" onclick="renderGlossary()">📖 术语表</button><button class="ghost" onclick="renderMistakes()">📕 错因本（${(DATA.mistakesSummary||{}).total||0}）</button>${(DATA.reviewDue||[]).length?`<span class="warn">🔁 有 ${DATA.reviewDue.length} 项复测到期，进对应章节完成</span>`:''}</p>`+
    (DATA.state.last?`<p><button onclick="enter('${DATA.state.last.subject}',${DATA.state.last.chapter})">▶ 继续上次学习</button></p>`:'');
 }
 function enter(id,chId){SUB=id;CUR=chId!=null?Math.max(0,chapters().findIndex(c=>c.id===chId)):(SUB==='docker'?1:0);$('home').style.display='none';$('main').style.display='grid';refresh();}
 async function boot(){await refresh(true);renderHome();}
 async function skipChapter(){await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id});if(CUR<chapters().length-1)CUR++;refresh();}
 async function unskipChapter(){await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id,undo:true});refresh();}
-function filterTS(){const kw=($('tsq')?.value||'').trim();const list=(subj().troubleshooting||[]).filter(t=>!kw||(t.symptom+t.cause+t.fix).includes(kw));
- $('ts-list').innerHTML=list.length?list.map(t=>`<div style="border-bottom:1px dashed var(--line);padding:10px 0"><b>❌ ${t.symptom}</b> <span class="badge">${t.source}</span><br><span class="muted">原因：</span>${t.cause}<br><span class="ok">解法：</span>${t.fix}</div>`).join(''):'<p class="muted">没搜到，换个关键词试试。</p>';}
+function tsItem(t,sub){return `<div style="border-bottom:1px dashed var(--line);padding:10px 0"><b>❌ ${t.symptom}</b> ${sub?`<span class="badge">${sub}</span>`:''} <span class="badge ${t.severity==='高'?'seen':''}">严重度 ${t.severity||'中'}</span> <span class="badge">${t.source}</span><br><span class="muted">原因：</span>${t.cause}<br><span class="ok">解法：</span>${t.fix}<br><span class="muted">定位命令：</span><code>${esc(t.commands||'')}</code> <button class="ghost" style="padding:2px 10px" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.previousElementSibling.textContent);this.textContent='已复制'">复制</button><br><span class="muted">验证：</span>${t.verify||''}</div>`}
+function filterTS(){const kw=($('tsq')?.value||'').trim();const sev=$('tssev')?.value||'';
+ const list=(subj().troubleshooting||[]).filter(t=>(!sev||t.severity===sev)&&(!kw||(t.symptom+t.cause+t.fix+(t.commands||'')).includes(kw)));
+ $('ts-list').innerHTML=list.length?list.map(t=>tsItem(t)).join(''):'<p class="muted">没搜到，换个关键词试试。</p>';}
+function renderTSLib(){$('home').style.display='block';$('main').style.display='none';
+ $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p><h2 style="font-size:22px">🔧 排错案例库（全科 ${DATA.subjects.reduce((a,s)=>a+(s.troubleshooting||[]).length,0)} 条）</h2>
+ <input id="tslq" placeholder="搜症状关键词，如 502 / 权限 / 乱码 / 429…" style="width:45%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)" oninput="filterTSLib()">
+ <select id="tslsub" onchange="filterTSLib()" style="padding:9px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"><option value="">全部科目</option>${DATA.subjects.map(s=>`<option value="${s.id}">${s.title}</option>`).join('')}</select>
+ <select id="tslsev" onchange="filterTSLib()" style="padding:9px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"><option value="">全部严重度</option><option>高</option><option>中</option><option>低</option></select>
+ <div id="tsl-list" style="margin-top:10px"></div>`;filterTSLib();}
+function filterTSLib(){const kw=($('tslq')?.value||'').trim();const sub=$('tslsub')?.value||'';const sev=$('tslsev')?.value||'';
+ const list=DATA.subjects.filter(s=>!sub||s.id===sub).flatMap(s=>(s.troubleshooting||[]).map(t=>({...t,_sub:s.title})))
+  .filter(t=>(!sev||t.severity===sev)&&(!kw||(t.symptom+t.cause+t.fix+(t.commands||'')).includes(kw)));
+ $('tsl-list').innerHTML=`<p class="muted">命中 ${list.length} 条</p>`+(list.length?list.map(t=>tsItem(t,t._sub)).join(''):'<p class="muted">没搜到。</p>');}
+let COACH=null,COACH_ORDER={};
+async function renderCoach(){$('home').style.display='block';$('main').style.display='none';
+ if(!COACH)COACH=(await api('/api/coach')).scenarios;COACH_ORDER={};
+ $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p><h2 style="font-size:22px">🧭 排查教练（${COACH.length} 个场景）</h2>
+ <p class="muted">给症状，按你认为的排查顺序依次点步骤，提交后程序按顺序正确性评分并讲解为什么这个顺序。口诀：状态→日志→端口→配置→网络→依赖，由近到远、先证死活。</p>`+
+ COACH.map(c=>`<div class="card"><h2>❌ ${c.symptom}</h2><div id="coach-steps-${c.id}">${c.steps.map(s=>`<button class="ghost" id="coach-btn-${c.id}-${s.i}" onclick="coachPick('${c.id}',${s.i},this)">${s.t}</button>`).join('')}</div>
+ <p>你的顺序：<span id="coach-order-${c.id}" class="muted">（依次点击上方步骤）</span></p>
+ <p><button onclick="coachSubmit('${c.id}')">提交评分</button><button class="ghost" onclick="renderCoach()">重排</button></p>
+ <pre id="coach-out-${c.id}" style="display:none"></pre></div>`).join('');}
+function coachPick(id,i,btn){COACH_ORDER[id]=COACH_ORDER[id]||[];if(COACH_ORDER[id].includes(i))return;
+ COACH_ORDER[id].push(i);btn.disabled=true;btn.textContent=(COACH_ORDER[id].length)+'. '+btn.textContent;
+ const c=COACH.find(x=>x.id===id);$('coach-order-'+id).textContent=COACH_ORDER[id].map(v=>c.steps.find(s=>s.i===v).t).join(' → ');}
+async function coachSubmit(id){const r=await api('/api/coach/score','POST',{id,order:COACH_ORDER[id]||[]});
+ if(!r.ok){show('coach-out-'+id,'❌ '+(r.error||''));return}
+ show('coach-out-'+id,`得分 ${r.score}/100\n正确顺序：${r.correctOrder.map((s,i)=>(i+1)+'. '+s).join(' → ')}\n讲解：${r.explain}`);}
 async function exportState(){const s=await api('/api/export');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='lab-progress.json';a.click()}
 async function resetState(){if(confirm('确定清空全部学习进度？')){await api('/api/reset','POST',{});refresh();}}
 
