@@ -288,6 +288,114 @@
    "en": "Least Privilege",
    "desc": "只给完成任务必需的权限。",
    "subject": "ai"
+  },
+  {
+   "zh": "域名",
+   "en": "Domain",
+   "desc": "网站的名字，如example.com，靠DNS翻译成IP",
+   "subject": "server"
+  },
+  {
+   "zh": "DNS解析",
+   "en": "DNS Resolution",
+   "desc": "把域名翻译成IP的电话簿系统",
+   "subject": "server"
+  },
+  {
+   "zh": "A记录",
+   "en": "A Record",
+   "desc": "域名指向IPv4地址的记录",
+   "subject": "server"
+  },
+  {
+   "zh": "CNAME记录",
+   "en": "CNAME Record",
+   "desc": "域名别名指向另一个域名",
+   "subject": "server"
+  },
+  {
+   "zh": "MX记录",
+   "en": "MX Record",
+   "desc": "指定收邮件的服务器",
+   "subject": "server"
+  },
+  {
+   "zh": "TXT记录",
+   "en": "TXT Record",
+   "desc": "文本记录，用于域名验证与SPF",
+   "subject": "server"
+  },
+  {
+   "zh": "TTL",
+   "en": "Time To Live",
+   "desc": "DNS缓存时间秒数，越小生效越快",
+   "subject": "server"
+  },
+  {
+   "zh": "公网IP",
+   "en": "Public IP",
+   "desc": "全球唯一、别人能访问的地址",
+   "subject": "server"
+  },
+  {
+   "zh": "内网IP",
+   "en": "Private IP",
+   "desc": "只在局域网内用的地址如192.168.x.x",
+   "subject": "server"
+  },
+  {
+   "zh": "NAT",
+   "en": "Network Address Translation",
+   "desc": "多设备共用一个公网IP的转换",
+   "subject": "server"
+  },
+  {
+   "zh": "端口",
+   "en": "Port",
+   "desc": "IP后的房间号，区分不同服务",
+   "subject": "server"
+  },
+  {
+   "zh": "安全组",
+   "en": "Security Group",
+   "desc": "云厂商机房门口的防火墙",
+   "subject": "server"
+  },
+  {
+   "zh": "带宽",
+   "en": "Bandwidth",
+   "desc": "水管粗细Mbps，下载速度除以8",
+   "subject": "server"
+  },
+  {
+   "zh": "备案",
+   "en": "ICP Filing",
+   "desc": "国内服务器开网站的域名登记",
+   "subject": "server"
+  },
+  {
+   "zh": "HTTPS证书",
+   "en": "TLS Certificate",
+   "desc": "证明域名归属并加密传输",
+   "subject": "server"
+  },
+  {
+   "zh": "子网掩码",
+   "en": "Subnet Mask",
+   "desc": "划分网段范围，/24是256个地址",
+   "subject": "server"
+  },
+  {
+   "zh": "网关",
+   "en": "Gateway",
+   "desc": "出局域网的门，通常是.1",
+   "subject": "server"
+  },
+  {
+   "zh": "快照",
+   "en": "Snapshot",
+   "desc": "服务器磁盘某一时刻的备份镜像",
+   "subject": "server"
   }
  ]
 }

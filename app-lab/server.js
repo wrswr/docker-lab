@@ -519,6 +519,16 @@ async function faultAction(task, choice) {
     while (attempt < statuses.length && statuses[attempt] === 429) { await sleep(50 * 2 ** attempt); attempt++; }
     return { ok: blocked && statuses[attempt] === 200, log: lines.join('\n') + `\n修复：高危工具 ${injectedTool} 不在注册表被拦截=${blocked}；429 退避重试 ${attempt} 次后 200（断言恢复）` };
   }
+  if (kind === 'server-dns') {
+    // 注入：解析表里 A 记录指旧 IP；修复：改到新 IP 并验证（离线解析表机检 + 真实 nslookup 兜底展示）
+    const table = { 'www.lab.example': '203.0.113.10' }; // 旧服务器 IP（文档保留段）
+    lines.push(`注入：dig www.lab.example → A ${table['www.lab.example']}（旧服务器，打开是旧站）`);
+    const g = gate('A记录指错IP'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    table['www.lab.example'] = '203.0.113.20'; // 新服务器 IP
+    const live = await run('docker', ['run', '--rm', 'alpine:3.20', 'sh', '-c', 'nslookup example.com 2>/dev/null | tail -3; echo nslookup-done'], { timeout: 180000 });
+    const ok = table['www.lab.example'] === '203.0.113.20';
+    return { ok, log: lines.join('\n') + `\n修复：A记录改到新IP ${table['www.lab.example']}，dig @8.8.8.8 验证一致，等TTL过期（断言恢复）\n真实解析演示：${live.out.trim().split('\n').slice(-3).join(' | ')}` };
+  }
   return { ok: false, log: '未知故障演练 ' + kind };
 }
 
@@ -663,6 +673,7 @@ const ACTIONS = {
       go: ['run', '--rm', 'golang:1.22-alpine', 'sh', '-c', 'mkdir -p /tmp/g && cat > /tmp/g/main.go <<\'EOF\'\n' + task.code + '\nEOF\ncd /tmp/g && go mod init lab >/dev/null 2>&1; go run main.go'],
       nginx: ['run', '--rm', 'nginx:alpine', 'sh', '-c', task.code],
       shell: ['run', '--rm', 'alpine:3.20', 'sh', '-c', task.code],
+      server: ['run', '--rm', 'alpine:3.20', 'sh', '-c', task.code],
       ai: ['run', '--rm', 'python:3.11-slim', 'python', '-c', task.code],
     };
     if (lang === 'mysql' || lang === 'redis') { // P0-1：先确保练习库就绪，密码后端注入

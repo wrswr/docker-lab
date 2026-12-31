@@ -125,6 +125,21 @@ PY
       echo "$resp" | grep -q '"ok":true' || fail "fault-$3 $(echo "$resp" | head -c 800)"
     done
     curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":9,"task":"fault-docker-exit","predictAnswer":0}' | grep -q '"ok":false' || fail fault-wrong-choice
+    # 服务器与电脑配置科抽验：10章任务全跑 + DNS故障演练 + 计数
+    for t in "server 1 sv1-t1" "server 1 sv1-t2" "server 2 sv2-t1" "server 2 sv2-t2" "server 3 sv3-t1" "server 3 sv3-t2" "server 4 sv4-t1" "server 4 sv4-t2" "server 5 sv5-t1" "server 5 sv5-t2" "server 6 sv6-t1" "server 6 sv6-t2" "server 6 sv6-t3" "server 7 sv7-t1" "server 7 sv7-t2" "server 8 sv8-t1" "server 8 sv8-t2" "server 9 sv9-t1" "server 9 sv9-t2" "server 10 sv10-t1"; do
+      set -- $t
+      resp=$(curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}"); echo "$resp" | head -c 600; echo; echo "$resp" | grep -q '"ok":true' || fail "server-task-$3 $(echo "$resp" | head -c 600)"
+    done
+    resp=$(curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"server","chapter":10,"task":"fault-server-dns","predictAnswer":1}'); echo "$resp" | head -c 800; echo; echo "$resp" | grep -q '"ok":true' || fail "server-fault-dns $(echo "$resp" | head -c 800)"
+    curl -fs http://localhost:7071/api/glossary | grep -q 'DNS Resolution' || fail server-glossary
+    python3 - <<'PYEOF' || fail server-counts
+import json
+subs=json.load(open('app-lab/subjects.json'))
+s=[x for x in subs if x['id']=='server'][0]
+assert len(s['chapters'])==10 and len(s['troubleshooting'])>=15
+assert all(len(c['quiz'])==3 and all(q.get('explain') for q in c['quiz']) and c['pitfalls'] and c['cheat'] for c in s['chapters'])
+print('server-counts-ok')
+PYEOF
     curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     (cd app-lab && docker compose down -v) || true
     ;;

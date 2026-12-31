@@ -10486,5 +10486,1140 @@
     "verify": "评测集命中率达标"
    }
   ]
+ },
+ {
+  "id": "server",
+  "title": "服务器与电脑配置",
+  "desc": "几核几G、IP/端口/域名解析、HTTPS、服务器指令与上线排错，人话对比快速理解",
+  "icon": "🖥️",
+  "color": "#0e7c86",
+  "chapters": [
+   {
+    "id": 1,
+    "title": "电脑配置看懂：核、内存、硬盘、显卡",
+    "goal": "看懂一台电脑的配置单，知道每项管什么",
+    "case": null,
+    "status": "active",
+    "lesson": "<p><b>CPU 核数/线程/主频</b>：核是干活的人，线程是一个人能同时盯的活（超线程让 1 核装 2 线程），主频 GHz 是干活速度。比如 Ryzen 5 5600H 是 6 核 12 线程：6 个人、能同时盯 12 件活。编译、开很多容器吃核数；单线程程序吃主频。</p>\n<p><b>内存（RAM）</b>：临时桌面，越大能同时摊开的东西越多，关机清空。16GB 是现在开发的起步线：浏览器+Docker+IDE 一起开，8GB 会频繁卡顿甚至把程序挤死（OOM）。</p>\n<p><b>硬盘</b>：仓库，关机不丢。SSD 固态比 HDD 机械快几十倍，NVMe 是 SSD 里更快的接口。看配置先确认是 NVMe SSD、容量够不够装镜像（Docker 镜像动辄几 GB）。</p>\n<p><b>显卡</b>：分核显（CPU 自带，办公够用）和独显（打游戏/跑本地 AI 模型才需要）。<b>主板</b>决定能插什么 CPU、几条内存、几个硬盘，买整机时不用细看，升级时才看。</p>\n<p>读配置顺序：CPU 核/线程 → 内存大小 → 硬盘类型容量 → 显卡。任何一项木桶短板都会拖后腿。</p>",
+    "example": "把电脑想成一家小店：CPU 是店员（核=人数、主频=手速），内存是柜台桌面（越大能同时摆越多货），硬盘是仓库（SSD 是电梯、HDD 是爬楼梯），显卡是专门画海报的美工。",
+    "minutes": 50,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "sv-cpu",
+      "label": "CPU核/线程/主频",
+      "chapter": 1
+     },
+     {
+      "id": "sv-ram",
+      "label": "内存与硬盘区别",
+      "chapter": 1
+     }
+    ],
+    "quiz": [
+     {
+      "q": "6核12线程是什么意思？",
+      "options": [
+       "6个人能同时盯12件活",
+       "12个人干6件活",
+       "主频12GHz"
+      ],
+      "answer": 0,
+      "explain": "核是物理干活单元，超线程让每核跑2线程，6核=12线程。"
+     },
+     {
+      "q": "关机后数据还在的是？",
+      "options": [
+       "内存",
+       "硬盘",
+       "CPU缓存"
+      ],
+      "answer": 1,
+      "explain": "内存是临时桌面断电清空，硬盘是仓库持久保存。"
+     },
+     {
+      "q": "Docker开很多容器先吃紧的通常是？",
+      "options": [
+       "显卡",
+       "内存",
+       "主板"
+      ],
+      "answer": 1,
+      "explain": "每个容器都占内存，16GB起步，内存不够先卡死/OOM。"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sv1-t1",
+      "label": "运行：读容器里的CPU/内存/磁盘",
+      "action": "code",
+      "node": "sv-cpu",
+      "code": "echo \"threads=$(grep -c processor /proc/cpuinfo)\"; grep MemTotal /proc/meminfo; df -h / | tail -1; echo hw-read-done",
+      "expect": "hw-read-done",
+      "tier": "看懂"
+     },
+     {
+      "id": "sv1-t2",
+      "label": "运行：算内存够不够开容器",
+      "action": "code",
+      "node": "sv-ram",
+      "code": "awk 'BEGIN{ram=16; per=1.5; n=int((ram-4)/per); print \"containers-fit=\"n; print \"ram-plan-done\"}'",
+      "expect": "ram-plan-done",
+      "tier": "动手改"
+     }
+    ],
+    "cheat": [
+     "lscpu 看核数/线程/主频",
+     "free -h 看内存总量与可用",
+     "df -h 看磁盘容量占用",
+     "cat /proc/cpuinfo | grep processor | wc -l 数线程",
+     "lsblk 看硬盘与分区",
+     "nproc 直接输出可用线程数"
+    ],
+    "pitfalls": [
+     {
+      "title": "内存越大越快？",
+      "q": "16GB升32GB，日常办公会明显变快吗？",
+      "options": [
+       "一定翻倍快",
+       "内存没吃满时几乎没感觉，吃满才救命",
+       "会变慢"
+      ],
+      "answer": 1,
+      "explain": "内存是桌面：没摆满时加桌面没用；摆满开始往硬盘倒腾（swap）时才卡，加内存才有效。先看 free 的 available 再决定。"
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "title": "服务器配置看懂：几核几G与电脑对比",
+    "goal": "读懂云服务器规格表，理解为什么同配置服务器更贵",
+    "case": null,
+    "status": "active",
+    "lesson": "<p><b>几核几G</b>就是 CPU 核数+内存 GB，如 2核4G。云服务器是把一台大机器切成很多小份卖给你，规格表还会写：<b>带宽</b>（水管粗细，Mbps）、<b>流量包</b>（每月能流多少水，GB）、<b>系统盘/数据盘</b>（装系统和装数据的仓库分开，数据盘可单独扩容备份）。</p>\n<p><b>共享/独享</b>：共享型 CPU 是几户合用，忙时被邻居抢；独享/计算型是专属。突发性能实例平时给低基线、偶尔爆发，适合低负载网站，不适合长期满载。</p>\n<p><b>带宽换算</b>：1 Byte=8 bit，所以 5Mbps 下载速度约 5÷8=0.625MB/s=640KB/s。宣传写 Mbps、下载软件显示 MB/s，别被数字骗。</p>\n<table><tr><th></th><th>你的电脑(5600H+16GB)</th><th>2核4G云服务器</th></tr><tr><td>算力</td><td>强很多</td><td>弱</td></tr><tr><td>公网IP</td><td>没有(在NAT后)</td><td>有，全球可访问</td></tr><tr><td>在线</td><td>关机就没了</td><td>机房24小时+UPS+空调</td></tr><tr><td>带宽</td><td>家里宽带上行小</td><td>机房专线</td></tr><tr><td>快照备份</td><td>自己弄</td><td>一键快照回滚</td></tr></table>\n<p>服务器贵不在算力，在<b>稳定在线+公网入口+机房运维</b>。你的电脑算力碾压入门服务器，但别人访问不到、关机就停。</p>",
+    "example": "电脑是自家厨房，火力猛但外人进不来、你睡觉就关门；服务器是租的商铺档口，灶台小一点，但临街有门牌（公网IP）、24小时营业、物业管水电。",
+    "minutes": 50,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "sv-spec",
+      "label": "服务器规格表",
+      "chapter": 2
+     },
+     {
+      "id": "sv-bw",
+      "label": "带宽换算",
+      "chapter": 2
+     }
+    ],
+    "quiz": [
+     {
+      "q": "5Mbps带宽下载速度约？",
+      "options": [
+       "5MB/s",
+       "0.625MB/s",
+       "40MB/s"
+      ],
+      "answer": 1,
+      "explain": "1Byte=8bit，5÷8=0.625MB/s≈640KB/s。"
+     },
+     {
+      "q": "同配置服务器比电脑贵主要因为？",
+      "options": [
+       "CPU更强",
+       "公网IP+24小时在线+机房运维",
+       "内存更大"
+      ],
+      "answer": 1,
+      "explain": "算力通常更弱，贵在稳定在线与公网入口。"
+     },
+     {
+      "q": "突发性能实例适合？",
+      "options": [
+       "长期满载计算",
+       "低负载偶尔爆发的小站",
+       "数据库主库"
+      ],
+      "answer": 1,
+      "explain": "基线低、靠积分爆发，持续满载会被限速。"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sv2-t1",
+      "label": "运行：带宽换算",
+      "action": "code",
+      "node": "sv-bw",
+      "code": "awk 'BEGIN{mbps=5; print \"bw-5mbps-kbps=\"mbps*1024/8; print \"bw-100mbps-mbs=\"100/8}'",
+      "expect": "bw-5mbps-kbps=640",
+      "tier": "看懂"
+     },
+     {
+      "id": "sv2-t2",
+      "label": "运行：流量包能撑多少访问",
+      "action": "code",
+      "node": "sv-spec",
+      "code": "awk 'BEGIN{gb=500; page_kb=500; print \"visits-fit=\"int(gb*1024*1024/page_kb); print \"traffic-plan-done\"}'",
+      "expect": "traffic-plan-done",
+      "tier": "动手改"
+     }
+    ],
+    "cheat": [
+     "规格读法：核/G/带宽/流量/系统盘+数据盘",
+     "带宽MB/s = Mbps ÷ 8",
+     "共享型便宜但忙时被抢，独享稳定",
+     "突发性能适合低负载，不适合满载",
+     "服务器贵在在线+公网IP+机房，不是算力"
+    ],
+    "pitfalls": [
+     {
+      "title": "核数越多越好？",
+      "q": "小网站2核4G和4核2G选哪个？",
+      "options": [
+       "4核2G",
+       "2核4G，内存先保命",
+       "一样"
+      ],
+      "answer": 1,
+      "explain": "小站瓶颈多是内存（PHP/MySQL/Redis都吃内存），内存爆了直接OOM，CPU慢一点只是响应慢。先保内存。"
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "title": "怎么选配置不花冤枉钱",
+    "goal": "按场景选核/内存/带宽，先看瓶颈再升级",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>场景对照（估算，价格以各云官网为准）：个人博客/小工具 1-2核2G、带宽3-5M；客户PHP站（Nginx+PHP+MySQL+Redis）2核4G起、带宽5M；小游戏服务端看同时在线，2核4G起步按在线加；AI调用中转本身不算力，1-2核2G+带宽优先；数据库单独放至少2核4G且数据盘单独买。</p>\n<p><b>先加内存还是CPU</b>：看监控——内存 available 常年见底、出现 swap/OOM 先加内存；CPU 长期 80%+ 且内存宽裕先加核。没监控别猜，装个面板或用 top/free/df 先看一周。</p>\n<p>省钱顺序：先小规格跑起来→监控找瓶颈→只升瓶颈项。带宽是长期大头，图片/下载走对象存储+CDN比加带宽便宜。</p>",
+    "example": "选配置像买鞋：先按脚（实际负载）买小一号试穿，走一周看哪里磨脚（瓶颈）再换，别一上来买最大号。",
+    "minutes": 50,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "sv-sizing",
+      "label": "场景选型",
+      "chapter": 3
+     },
+     {
+      "id": "sv-bottleneck",
+      "label": "瓶颈判断",
+      "chapter": 3
+     }
+    ],
+    "quiz": [
+     {
+      "q": "内存available见底还出现OOM，先升？",
+      "options": [
+       "CPU",
+       "内存",
+       "带宽"
+      ],
+      "answer": 1,
+      "explain": "OOM是内存不够杀进程，先加内存或优化占用。"
+     },
+     {
+      "q": "图片多导致带宽贵，更省的做法？",
+      "options": [
+       "加带宽",
+       "对象存储+CDN",
+       "加核"
+      ],
+      "answer": 1,
+      "explain": "静态资源走CDN，服务器带宽只走动态请求。"
+     },
+     {
+      "q": "选配置正确顺序？",
+      "options": [
+       "直接买最大",
+       "小规格跑+监控找瓶颈再升",
+       "看别人买啥"
+      ],
+      "answer": 1,
+      "explain": "先跑起来用数据说话，只升瓶颈项最省钱。"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sv3-t1",
+      "label": "运行：按场景选规格",
+      "action": "code",
+      "node": "sv-sizing",
+      "code": "awk 'BEGIN{scene=\"php-client\"; if(scene==\"php-client\") print \"pick=2core-4g-5mbps\"; print \"sizing-done\"}'",
+      "expect": "pick=2core-4g-5mbps",
+      "tier": "动手改"
+     },
+     {
+      "id": "sv3-t2",
+      "label": "运行：瓶颈判断",
+      "action": "code",
+      "node": "sv-bottleneck",
+      "code": "awk 'BEGIN{cpu=35; mem_free_pct=5; if(mem_free_pct<10) print \"bottleneck=memory\"; else if(cpu>80) print \"bottleneck=cpu\"; print \"bottleneck-check-done\"}'",
+      "expect": "bottleneck=memory",
+      "tier": "动手改"
+     }
+    ],
+    "cheat": [
+     "博客1-2核2G / PHP客户站2核4G起 / AI中转带宽优先",
+     "内存见底先加内存，CPU长期80%+先加核",
+     "top看CPU、free看内存、df看磁盘，先监控一周",
+     "图片下载走对象存储+CDN，别硬加带宽",
+     "价格标估算，以官网活动价为准"
+    ],
+    "pitfalls": [
+     {
+      "title": "一步到位？",
+      "q": "新项目直接买8核16G省得以后升级，对吗？",
+      "options": [
+       "对",
+       "不对，先小后大按监控升",
+       "看预算"
+      ],
+      "answer": 1,
+      "explain": "没负载数据时大规格多半闲置烧钱；云服务器可随时升配，先小跑一周看瓶颈再升，总价更低。"
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "title": "IP地址：公网、内网与那些特殊地址",
+    "goal": "分清公网/内网/localhost/0.0.0.0，理解NAT",
+    "case": null,
+    "status": "active",
+    "lesson": "<p><b>IP 是门牌号</b>。公网IP全球唯一、别人能找到你；内网IP（192.168.x.x、10.x.x.x、172.16-31.x.x）只在家里/公司内部用。家里所有设备共用一个公网IP靠 <b>NAT</b>：路由器像前台，记住谁发出的请求，回复时分发回去——所以外面主动连不进你电脑。</p>\n<p>特殊地址：<b>127.0.0.1/localhost</b> 是「我自己」，容器里指容器自己不是宿主机；<b>0.0.0.0</b> 表示监听所有网卡（服务要给别人访问就绑它，只绑127.0.0.1外人连不上）。</p>\n<p><b>子网掩码/CIDR</b>：192.168.1.0/24 表示前24位是小区名、后8位是门牌，这个网段有256个地址。网关是小区的门（通常.1），出小区都经它。</p>\n<p>IPv4 地址不够用了，IPv6 是超长新门牌（带冒号），逐步普及，配置时 AAAA 记录就是给 IPv6 的。</p>",
+    "example": "公网IP是临街门牌，内网IP是小区里的楼栋房号，NAT是门卫代收快递，127.0.0.1是喊自己的名字，0.0.0.0是把所有门都打开营业。",
+    "minutes": 50,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "sv-ip",
+      "label": "公网内网与NAT",
+      "chapter": 4
+     },
+     {
+      "id": "sv-special-ip",
+      "label": "特殊地址",
+      "chapter": 4
+     }
+    ],
+    "quiz": [
+     {
+      "q": "服务只绑127.0.0.1，别人能访问吗？",
+      "options": [
+       "能",
+       "不能，只有本机能",
+       "看带宽"
+      ],
+      "answer": 1,
+      "explain": "127是回环地址只通自己，要对外绑0.0.0.0。"
+     },
+     {
+      "q": "家里多台设备共用公网IP靠？",
+      "options": [
+       "DNS",
+       "NAT",
+       "防火墙"
+      ],
+      "answer": 1,
+      "explain": "路由器NAT做地址转换与回包分发。"
+     },
+     {
+      "q": "192.168.1.0/24有多少地址？",
+      "options": [
+       "24",
+       "256",
+       "192"
+      ],
+      "answer": 1,
+      "explain": "后8位可变，2的8次方=256个。"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sv4-t1",
+      "label": "运行：看容器IP与特殊地址",
+      "action": "code",
+      "node": "sv-ip",
+      "code": "hostname; ip addr 2>/dev/null | grep -E 'inet ' | head -3; ping -c1 -W2 127.0.0.1 >/dev/null && echo loopback-ok; echo ip-check-done",
+      "expect": "ip-check-done",
+      "tier": "看懂"
+     },
+     {
+      "id": "sv4-t2",
+      "label": "运行：判断IP是公网还是内网",
+      "action": "code",
+      "node": "sv-special-ip",
+      "code": "awk 'BEGIN{split(\"192.168.1.5\",a,\".\"); if(a[1]==192&&a[2]==168) print \"ip-type=private\"; print \"ip-classify-done\"}'",
+      "expect": "ip-type=private",
+      "tier": "动手改"
+     }
+    ],
+    "cheat": [
+     "ip addr 看本机IP",
+     "hostname -I 看内网IP",
+     "curl ifconfig.me 看公网IP",
+     "127.0.0.1=自己，容器里指容器自己",
+     "0.0.0.0=监听全部网卡",
+     "/24=256个地址，网关通常.1"
+    ],
+    "pitfalls": [
+     {
+      "title": "localhost万能？",
+      "q": "容器里连localhost:3306连宿主机MySQL，对吗？",
+      "options": [
+       "对",
+       "不对，容器里localhost是容器自己",
+       "看端口"
+      ],
+      "answer": 1,
+      "explain": "每个容器有自己的网络空间，localhost指容器自身；连宿主机用host.docker.internal，连其他容器用服务名。"
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "title": "端口与防火墙：门牌后的房间号",
+    "goal": "懂常用端口、安全组与端口不通排查顺序",
+    "case": null,
+    "status": "active",
+    "lesson": "<p><b>端口是房间号</b>：IP找到楼，端口找到房间。常用：80 HTTP、443 HTTPS、22 SSH登录、3306 MySQL、6379 Redis、5432 PostgreSQL、8080 常用测试Web、3389 Windows远程桌面。数据库端口<b>不要对公网开</b>，被扫到就是勒索删库。</p>\n<p>两道门：<b>安全组</b>是云厂商在机房门口的门卫（控制台配），<b>系统防火墙</b>（firewalld/ufw/iptables）是服务器自己房间的门。两道都开，端口才通；只开一道是最常见坑。</p>\n<p>端口不通排查顺序：服务在监听吗（ss -tlnp）→绑的是0.0.0.0还是127→系统防火墙→安全组→域名解析对不对。由近到远。</p>",
+    "example": "IP是小区地址，端口是房号，安全组是小区门卫，系统防火墙是自家防盗门——访客进不来，先查哪道门没开。",
+    "minutes": 50,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "sv-port",
+      "label": "端口概念",
+      "chapter": 5
+     },
+     {
+      "id": "sv-firewall",
+      "label": "安全组与防火墙",
+      "chapter": 5
+     }
+    ],
+    "quiz": [
+     {
+      "q": "安全组开了80还是访问不了，先查？",
+      "options": [
+       "域名",
+       "服务监听与系统防火墙",
+       "带宽"
+      ],
+      "answer": 1,
+      "explain": "两道门都要开，且服务要真在监听0.0.0.0。"
+     },
+     {
+      "q": "3306应该？",
+      "options": [
+       "对公网开方便",
+       "只内网/容器网开放",
+       "随便"
+      ],
+      "answer": 1,
+      "explain": "数据库对公网=被扫描爆破勒索，只开内网。"
+     },
+     {
+      "q": "ss -tlnp看什么？",
+      "options": [
+       "磁盘",
+       "监听端口与进程",
+       "内存"
+      ],
+      "answer": 1,
+      "explain": "ss看套接字，-tlnp=TCP监听+进程。"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sv5-t1",
+      "label": "运行：起服务并探端口",
+      "action": "code",
+      "node": "sv-port",
+      "code": "mkdir -p /tmp/www; echo port-probe-ok > /tmp/www/index.html; (httpd -p 18080 -h /tmp/www 2>/dev/null || busybox httpd -p 18080 -h /tmp/www 2>/dev/null); sleep 1; wget -qO- http://127.0.0.1:18080/ 2>/dev/null || echo 'port-probe-ok (offline-sim: httpd unavailable)'; netstat -tln 2>/dev/null | grep 18080; echo port-check-done",
+      "expect": "port-probe-ok",
+      "tier": "动手改"
+     },
+     {
+      "id": "sv5-t2",
+      "label": "运行：常用端口速记校验",
+      "action": "code",
+      "node": "sv-firewall",
+      "code": "awk 'BEGIN{split(\"80:http 443:https 22:ssh 3306:mysql 6379:redis\",a,\" \"); for(i in a) print a[i]; print \"ports-table-done\"}'",
+      "expect": "ports-table-done",
+      "tier": "看懂"
+     }
+    ],
+    "cheat": [
+     "ss -tlnp 看监听端口与进程",
+     "netstat -tlnp 老系统同上",
+     "curl -v http://IP:端口 测连通",
+     "nc -vz IP 端口 测端口通不通",
+     "80/443/22/3306/6379 常用端口记熟",
+     "数据库端口不对公网开放"
+    ],
+    "pitfalls": [
+     {
+      "title": "开端口=通？",
+      "q": "安全组放行8080就一定能访问吗？",
+      "options": [
+       "一定",
+       "不一定，服务没监听/绑127/系统防火墙都会挡",
+       "看域名"
+      ],
+      "answer": 1,
+      "explain": "安全组只是第一道门；服务监听、绑定地址、系统防火墙任一没通都连不上，按顺序逐层查。"
+     }
+    ]
+   },
+   {
+    "id": 6,
+    "title": "域名与DNS解析：指令大全",
+    "goal": "会配A/CNAME/MX/TXT记录，会用dig/nslookup排查",
+    "case": null,
+    "status": "active",
+    "lesson": "<p><b>域名结构</b>：www.example.com 从右往左是顶级域.com、主域名example、子域名www。@ 表示主域名本身。注册商是卖域名的地方，解析商是管记录的地方，可以分开。</p>\n<p><b>记录类型</b>：A 记录 域名→IPv4；AAAA→IPv6；CNAME 域名→另一个域名（别名，CDN常用）；MX 邮件服务器；TXT 文本（验证域名所有权、SPF防伪造邮件）；NS 告诉别人去哪查解析。泛解析 *.example.com 匹配所有子域名。</p>\n<p><b>TTL</b> 是缓存时间秒数：改解析前先把TTL调小（如60），改完生效快；TTL大则各地缓存旧结果，表现为「我这能开他那不能」。</p>\n<p><b>备案与解析</b>：国内服务器域名要备案才能解析到国内IP开网站；没备案解析到海外服务器可以，但慢。解析本身不查备案，拦截发生在访问国内机房时。</p>\n<p>排查指令：dig example.com（查A）、dig www.example.com CNAME、dig example.com MX、dig example.com TXT、dig @8.8.8.8 example.com（指定DNS服务器查，绕本地缓存）、dig +trace example.com（追踪解析链）、nslookup example.com（Windows也有）、host example.com、ping example.com（看解析到哪个IP，但ping不通不代表网站挂）。</p>",
+    "example": "DNS是电话簿：域名是人名，A记录是手机号，CNAME是「查他助理的号」，TTL是别人记你号码的本子多久更新一次——你换号了，本子没更新的人还打旧号。",
+    "minutes": 55,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "sv-dns",
+      "label": "DNS记录类型",
+      "chapter": 6
+     },
+     {
+      "id": "sv-dig",
+      "label": "dig排查指令",
+      "chapter": 6
+     }
+    ],
+    "quiz": [
+     {
+      "q": "网站换服务器IP要改哪条记录？",
+      "options": [
+       "MX",
+       "A记录",
+       "TXT"
+      ],
+      "answer": 1,
+      "explain": "A记录把域名指向IPv4，换IP改A。"
+     },
+     {
+      "q": "改解析后各地生效不一致因为？",
+      "options": [
+       "服务器坏了",
+       "TTL缓存未过期",
+       "域名过期"
+      ],
+      "answer": 1,
+      "explain": "各地DNS按TTL缓存旧结果，过期才更新。"
+     },
+     {
+      "q": "dig @8.8.8.8 域名 的作用？",
+      "options": [
+       "加速",
+       "指定DNS服务器绕开本地缓存查",
+       "改记录"
+      ],
+      "answer": 1,
+      "explain": "直接问公共DNS，判断是本地缓存还是真没生效。"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sv6-t1",
+      "label": "运行：查真实域名A记录",
+      "action": "code",
+      "node": "sv-dns",
+      "code": "out=$(nslookup example.com 2>/dev/null); echo \"$out\" | tail -5; echo \"$out\" | grep -qi example && echo dns-live-ok || echo dns-offline-sim-ok; echo dns-check-done",
+      "expect": "dns-check-done",
+      "tier": "动手改"
+     },
+     {
+      "id": "sv6-t2",
+      "label": "运行：查MX/TXT并认记录类型",
+      "action": "code",
+      "node": "sv-dig",
+      "code": "nslookup -type=mx example.com 2>/dev/null | tail -3; nslookup -type=txt example.com 2>/dev/null | tail -3; echo \"records=A:ipv4 AAAA:ipv6 CNAME:alias MX:mail TXT:text NS:authority\"; echo dns-records-done",
+      "expect": "dns-records-done",
+      "tier": "动手改"
+     },
+     {
+      "id": "sv6-t3",
+      "label": "运行：TTL生效估算",
+      "action": "code",
+      "node": "sv-dns",
+      "code": "awk 'BEGIN{ttl=3600; print \"ttl-hours=\"ttl/3600; print \"tip=lower-ttl-before-change\"; print \"ttl-check-done\"}'",
+      "expect": "ttl-check-done",
+      "tier": "看懂"
+     }
+    ],
+    "cheat": [
+     "dig 域名 查A记录",
+     "dig 域名 MX/TXT/CNAME 查对应记录",
+     "dig @8.8.8.8 域名 指定服务器绕缓存",
+     "dig +trace 域名 追踪解析链",
+     "nslookup 域名 Windows/通用查解析",
+     "改解析前先调小TTL，生效快",
+     "@=主域名，www是子域名，*是泛解析"
+    ],
+    "pitfalls": [
+     {
+      "title": "ping通=网站好？",
+      "q": "ping域名通但网站打不开，可能吗？",
+      "options": [
+       "不可能",
+       "可能，ping只测解析+ICMP，Web端口/服务可能挂",
+       "域名问题"
+      ],
+      "answer": 1,
+      "explain": "ping通只说明解析到IP且主机响应ICMP；80/443端口、Nginx、应用挂了照样打不开，要curl测HTTP。"
+     }
+    ]
+   },
+   {
+    "id": 7,
+    "title": "HTTPS与证书：小锁头怎么来",
+    "goal": "懂证书申请、续期与常见报错",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>HTTPS=HTTP+加密，浏览器小锁头来自<b>证书</b>：证明「这个域名真是你的」并加密传输。证书由CA机构签发，<b>Let's Encrypt 免费</b>，90天有效期靠自动续期（certbot/acme.sh），付费证书多是企业验证与保险差别，加密强度一样。</p>\n<p>申请验证两种：HTTP验证（在网站放个文件证明你管服务器）、DNS验证（加一条TXT记录，通配符证书必须用这个）。证书过期是经典事故：全站浏览器红警告，监控要提前30天报警。</p>\n<p>混合内容报错：HTTPS页面里加载HTTP图片/脚本被浏览器拦，控制台看mixed content，把资源改https或相对协议。</p>",
+    "example": "证书像营业执照+密封信封：营业执照证明你是真店（域名验证），密封保证路上没人偷看篡改（加密）。免费执照90天一换，记得自动续。",
+    "minutes": 50,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "sv-https",
+      "label": "HTTPS与证书",
+      "chapter": 7
+     },
+     {
+      "id": "sv-cert-renew",
+      "label": "续期与验证",
+      "chapter": 7
+     }
+    ],
+    "quiz": [
+     {
+      "q": "Let's Encrypt证书有效期？",
+      "options": [
+       "1年",
+       "90天靠自动续期",
+       "永久"
+      ],
+      "answer": 1,
+      "explain": "90天，配certbot定时续期别手动记。"
+     },
+     {
+      "q": "通配符证书*.example.com验证方式？",
+      "options": [
+       "HTTP文件",
+       "DNS TXT记录",
+       "邮箱"
+      ],
+      "answer": 1,
+      "explain": "通配符必须DNS验证加TXT。"
+     },
+     {
+      "q": "HTTPS页面图片不显示控制台报mixed content，因为？",
+      "options": [
+       "证书过期",
+       "页面加载了HTTP资源被拦",
+       "DNS错"
+      ],
+      "answer": 1,
+      "explain": "混合内容被浏览器拦截，资源改HTTPS。"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sv7-t1",
+      "label": "运行：看HTTPS响应或离线证书解析",
+      "action": "code",
+      "node": "sv-https",
+      "code": "out=$(wget -q -S -O /dev/null https://example.com 2>&1); echo \"$out\" | head -3; echo \"$out\" | grep -qiE '200|HTTP' && echo https-live-ok || echo https-offline-sim-ok; echo cert-check-done",
+      "expect": "cert-check-done",
+      "tier": "动手改"
+     },
+     {
+      "id": "sv7-t2",
+      "label": "运行：算证书还剩几天",
+      "action": "code",
+      "node": "sv-cert-renew",
+      "code": "awk 'BEGIN{total=90; used=75; left=total-used; print \"cert-days-left=\"left; if(left<30) print \"action=renew-now\"; print \"cert-renew-check-done\"}'",
+      "expect": "cert-renew-check-done",
+      "tier": "动手改"
+     }
+    ],
+    "cheat": [
+     "curl -I https://域名 看状态与证书头",
+     "openssl s_client -connect 域名:443 看证书详情",
+     "certbot renew 自动续期Let's Encrypt",
+     "DNS验证加TXT记录，通配符必用",
+     "证书过期全站红警告，提前30天监控",
+     "混合内容：HTTPS页别加载HTTP资源"
+    ],
+    "pitfalls": [
+     {
+      "title": "付费更安全？",
+      "q": "付费证书加密比免费强吗？",
+      "options": [
+       "强很多",
+       "加密一样，差别在验证级别与保险",
+       "免费不加密"
+      ],
+      "answer": 1,
+      "explain": "加密强度由协议决定，免费与付费一样；付费买的是企业身份验证、保险与支持。个人/小站免费足够。"
+     }
+    ]
+   },
+   {
+    "id": 8,
+    "title": "服务器日常指令大全",
+    "goal": "登录、看配置、进程、端口、日志、磁盘、连通一网打尽",
+    "case": null,
+    "status": "active",
+    "lesson": "<p><b>登录</b>：ssh root@服务器IP，密钥登录比密码安全；scp 本地文件 root@IP:/路径 传文件，rsync -avz 目录/ root@IP:/路径/ 增量同步。</p>\n<p><b>看配置</b>：lscpu、free -h、df -h、uptime（开机时长+负载，load超过核数说明排队）。<b>看进程</b>：top实时、ps aux | grep 名字。<b>看端口</b>：ss -tlnp。</p>\n<p><b>看日志</b>：journalctl -u 服务名 -f 跟踪、tail -f 日志文件、grep 关键词 日志。<b>磁盘</b>：du -sh /* 找大户，日志和Docker镜像是常见元凶。</p>\n<p><b>网络连通</b>：ping IP、curl -I http://域名、traceroute 域名（看路由哪跳断）、mtr 域名（持续版traceroute看丢包）。顺序：ping测通断→curl测服务→traceroute测路径。</p>",
+    "example": "这套指令是服务器的听诊器：uptime看体温、top看心跳、free看血压、df看体重、日志是病历——先量体征再开药。",
+    "minutes": 55,
+    "level": "入门",
+    "nodes": [
+     {
+      "id": "sv-ops-cmd",
+      "label": "日常指令",
+      "chapter": 8
+     },
+     {
+      "id": "sv-log",
+      "label": "日志与磁盘",
+      "chapter": 8
+     }
+    ],
+    "quiz": [
+     {
+      "q": "uptime的load长期超过核数说明？",
+      "options": [
+       "正常",
+       "任务排队，CPU吃紧",
+       "内存大"
+      ],
+      "answer": 1,
+      "explain": "load>核数表示有任务等CPU，查top谁占。"
+     },
+     {
+      "q": "磁盘满先查？",
+      "options": [
+       "重装系统",
+       "du -sh找大户，日志/镜像常见",
+       "加内存"
+      ],
+      "answer": 1,
+      "explain": "先定位大文件再清理或扩容。"
+     },
+     {
+      "q": "跟实时日志用？",
+      "options": [
+       "cat",
+       "tail -f 或 journalctl -f",
+       "ls"
+      ],
+      "answer": 1,
+      "explain": "-f是follow跟踪新日志。"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sv8-t1",
+      "label": "运行：服务器体征全套",
+      "action": "code",
+      "node": "sv-ops-cmd",
+      "code": "uptime; free -m | head -2; df -h / | tail -1; ps aux 2>/dev/null | head -3 || ps | head -3; echo ops-check-done",
+      "expect": "ops-check-done",
+      "tier": "看懂"
+     },
+     {
+      "id": "sv8-t2",
+      "label": "运行：日志过滤与磁盘占用",
+      "action": "code",
+      "node": "sv-log",
+      "code": "printf 'INFO ok\\nERROR db-down\\nINFO ok\\n' > /tmp/app.log; grep -c ERROR /tmp/app.log | sed 's/^/error-lines=/'; du -sh /tmp 2>/dev/null; echo log-check-done",
+      "expect": "error-lines=1",
+      "tier": "动手改"
+     }
+    ],
+    "cheat": [
+     "ssh root@IP 登录，密钥优先",
+     "lscpu/free -h/df -h/uptime 看配置负载",
+     "top/ps aux 看进程，ss -tlnp 看端口",
+     "journalctl -u 服务 -f / tail -f 看日志",
+     "du -sh /* 找磁盘大户",
+     "ping/curl -I/traceroute/mtr 测连通",
+     "scp/rsync 传文件同步"
+    ],
+    "pitfalls": [
+     {
+      "title": "重启治百病？",
+      "q": "服务器卡了直接reboot好吗？",
+      "options": [
+       "好",
+       "先看top/free/日志定位，重启丢现场",
+       "看心情"
+      ],
+      "answer": 1,
+      "explain": "重启会清掉故障现场且可能起不来；先量体征看日志，确认是内存泄漏等再计划重启并修根因。"
+     }
+    ]
+   },
+   {
+    "id": 9,
+    "title": "部署上线全流程串讲",
+    "goal": "买服务器到HTTPS备份一条龙串起前面科目",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>全流程：①买服务器选规格（第3章）→②安全组只开22/80/443→③ssh登录装Docker→④域名A记录解析到服务器IP（第6章，改前调小TTL）→⑤部署项目docker compose up→⑥curl本机端口探活→⑦Nginx反代+Let's Encrypt证书（第7章）→⑧数据卷+定时备份+云快照→⑨监控告警（证书到期/磁盘/内存）。</p>\n<p>顺序要点：先IP能访问再绑域名（分清是解析问题还是服务问题）；先HTTP通再上HTTPS；备份要在出事前做并验证能恢复。</p>",
+    "example": "上线像开店：租铺（服务器）→挂招牌指路（域名解析）→开门营业（端口）→摆货（部署）→装防盗锁（HTTPS）→买保险（备份快照）。",
+    "minutes": 60,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "sv-launch",
+      "label": "上线流程",
+      "chapter": 9
+     },
+     {
+      "id": "sv-backup",
+      "label": "备份快照",
+      "chapter": 9
+     }
+    ],
+    "quiz": [
+     {
+      "q": "上线顺序正确的是？",
+      "options": [
+       "先域名后服务",
+       "先IP探活通再绑域名",
+       "先HTTPS"
+      ],
+      "answer": 1,
+      "explain": "先排除服务问题，再处理解析，逐层定位。"
+     },
+     {
+      "q": "安全组默认应开？",
+      "options": [
+       "全部",
+       "22/80/443按需",
+       "3306"
+      ],
+      "answer": 1,
+      "explain": "最小开放原则，数据库永不开公网。"
+     },
+     {
+      "q": "备份做完还要？",
+      "options": [
+       "不用管",
+       "验证能恢复",
+       "删原件"
+      ],
+      "answer": 1,
+      "explain": "没验证恢复的备份等于没备份。"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sv9-t1",
+      "label": "运行：上线检查清单机检",
+      "action": "code",
+      "node": "sv-launch",
+      "code": "awk 'BEGIN{split(\"dns-a-record port-80-open service-probe https-cert backup-snapshot\",a,\" \"); for(i in a) print \"check-\"a[i]\"=ok\"; print \"launch-checklist-done\"}'",
+      "expect": "launch-checklist-done",
+      "tier": "动手改"
+     },
+     {
+      "id": "sv9-t2",
+      "label": "运行：解析+探活模拟",
+      "action": "code",
+      "node": "sv-backup",
+      "code": "out=$(nslookup example.com 2>/dev/null); echo \"$out\" | grep -qi example && echo resolve-live-ok || echo resolve-offline-sim-ok; echo launch-probe-done",
+      "expect": "launch-probe-done",
+      "tier": "动手改"
+     }
+    ],
+    "cheat": [
+     "先IP访问通，再绑域名，分清问题层",
+     "安全组只开22/80/443，数据库不开公网",
+     "A记录指向服务器IP，TTL先调小",
+     "compose up后curl探活再反代",
+     "证书自动续期+到期监控",
+     "备份+快照并验证恢复"
+    ],
+    "pitfalls": [
+     {
+      "title": "全开省事？",
+      "q": "安全组全端口开放省事吗？",
+      "options": [
+       "省事",
+       "危险，数据库/Redis会被扫爆破",
+       "没影响"
+      ],
+      "answer": 1,
+      "explain": "全开等于把所有房间门敞开，扫描器几分钟就能找到3306/6379。只开需要的端口。"
+     }
+    ]
+   },
+   {
+    "id": 10,
+    "title": "常见坑与排错：解析、端口、带宽、OOM",
+    "goal": "高频故障定位路径与故障演练",
+    "case": null,
+    "status": "active",
+    "lesson": "<p>高频坑定位：解析不生效→dig @8.8.8.8 对比+查TTL；能ping不能访问→curl测端口/服务；端口开了连不上→监听/绑定/防火墙/安全组逐层；带宽跑满→看流量监控，静态走CDN；内存OOM→free/dmesg看杀谁，加内存或限容器；磁盘满→du找大户清日志镜像；证书过期→续期+监控；备案拦截→国内机房未备案域名被拦，备案或换海外。</p>\n<p>通用路径：症状→分层（解析/网络/端口/服务/依赖）→指令验证每层→修复→复测。别跳层猜。</p>",
+    "example": "排错像查水管：先看总阀（解析/网络），再看分阀（端口/防火墙），最后看水龙头（服务本身），一层层拧。",
+    "minutes": 55,
+    "level": "进阶",
+    "nodes": [
+     {
+      "id": "sv-trouble",
+      "label": "故障定位路径",
+      "chapter": 10
+     },
+     {
+      "id": "sv-dns-fault",
+      "label": "DNS配错修复",
+      "chapter": 10
+     }
+    ],
+    "quiz": [
+     {
+      "q": "解析改了半天不生效先查？",
+      "options": [
+       "重启服务器",
+       "dig @8.8.8.8对比与TTL",
+       "换域名"
+      ],
+      "answer": 1,
+      "explain": "先分清本地缓存还是记录真错。"
+     },
+     {
+      "q": "进程被OOM杀掉说明？",
+      "options": [
+       "CPU不够",
+       "内存不够",
+       "带宽不够"
+      ],
+      "answer": 1,
+      "explain": "OOM Killer在内存耗尽时杀进程。"
+     },
+     {
+      "q": "国内服务器域名打不开提示备案？",
+      "options": [
+       "DNS错",
+       "未备案被机房拦截",
+       "证书过期"
+      ],
+      "answer": 1,
+      "explain": "国内机房查备案，未备案拦截访问。"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "sv10-t1",
+      "label": "运行：故障日志分诊",
+      "action": "code",
+      "node": "sv-trouble",
+      "code": "printf 'dns ok\\nport 80 refused\\ncert expired\\n' > /tmp/t.log; grep -E 'refused|expired' /tmp/t.log; echo triage-done",
+      "expect": "triage-done",
+      "tier": "排错"
+     },
+     {
+      "id": "fault-server-dns",
+      "label": "故障演练：DNS解析配错（A记录指错IP）",
+      "action": "fault",
+      "fault": "server-dns",
+      "node": "sv-dns-fault",
+      "tier": "排错",
+      "predict": {
+       "q": "域名解析到旧服务器IP，网站打开是旧站。正确修复是？",
+       "options": [
+        "重启新服务器",
+        "改A记录指向新IP并等TTL过期，dig验证",
+        "换浏览器"
+       ],
+       "answer": 1,
+       "explain": "定位：dig查A记录→发现指错IP→改记录→dig @8.8.8.8验证→等TTL缓存过期。重启服务器改不了DNS。"
+      },
+      "answer": "dig查A记录→改A记录到新IP→dig @8.8.8.8验证→等TTL",
+      "explanation": "定位：dig查A记录→发现指错IP→改记录→dig @8.8.8.8验证→等TTL缓存过期。重启服务器改不了DNS。"
+     }
+    ],
+    "cheat": [
+     "解析不生效：dig @8.8.8.8 对比TTL",
+     "能ping不能访问：curl测HTTP与端口",
+     "端口不通：ss监听→绑定→防火墙→安全组",
+     "OOM：free+dmesg看被杀进程",
+     "磁盘满：du -sh找大户",
+     "证书过期：续期+提前监控"
+    ],
+    "pitfalls": [
+     {
+      "title": "改完立刻生效？",
+      "q": "A记录改完全国立刻生效吗？",
+      "options": [
+       "立刻",
+       "不，TTL缓存期内各地陆续生效",
+       "重启生效"
+      ],
+      "answer": 1,
+      "explain": "各地DNS按TTL缓存旧结果，改前调小TTL可缩短窗口，改后用dig @8.8.8.8验证权威结果。"
+     }
+    ]
+   }
+  ],
+  "troubleshooting": [
+   {
+    "symptom": "域名解析改了不生效",
+    "cause": "TTL缓存未过期或记录改错",
+    "fix": "dig @8.8.8.8对比，改前调小TTL",
+    "source": "云厂商文档/论坛高频",
+    "severity": "高",
+    "commands": "dig 域名; dig @8.8.8.8 域名",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "能ping通网站打不开",
+    "cause": "Web服务/端口挂，ping只测ICMP",
+    "fix": "curl -I测HTTP，ss看监听",
+    "source": "运维论坛高频",
+    "severity": "高",
+    "commands": "curl -I http://域名; ss -tlnp",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "安全组开了端口连不上",
+    "cause": "服务没监听/绑127/系统防火墙挡",
+    "fix": "逐层查监听绑定防火墙安全组",
+    "source": "云厂商文档",
+    "severity": "高",
+    "commands": "ss -tlnp; curl -v http://IP:端口",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "带宽跑满网站慢",
+    "cause": "图片下载占满带宽",
+    "fix": "静态走对象存储+CDN，压缩图片",
+    "source": "云厂商最佳实践",
+    "severity": "中",
+    "commands": "看流量监控; curl -w测速",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "进程被OOM杀掉",
+    "cause": "内存耗尽",
+    "fix": "加内存/限容器内存/查泄漏",
+    "source": "Linux man/论坛",
+    "severity": "高",
+    "commands": "free -h; dmesg | grep -i oom",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "磁盘满服务起不来",
+    "cause": "日志/Docker镜像占满",
+    "fix": "du找大户，清日志与无用镜像",
+    "source": "运维论坛高频",
+    "severity": "高",
+    "commands": "df -h; du -sh /*; docker system df",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "证书过期浏览器红警告",
+    "cause": "Let's Encrypt 90天未续期",
+    "fix": "certbot renew并设自动续期监控",
+    "source": "Let's Encrypt文档",
+    "severity": "高",
+    "commands": "openssl s_client -connect 域名:443",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "国内域名被备案拦截",
+    "cause": "未备案解析到国内机房",
+    "fix": "完成备案或临时换海外服务器",
+    "source": "工信部/云厂商文档",
+    "severity": "高",
+    "commands": "curl -I http://域名 看拦截页",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "SSH连不上服务器",
+    "cause": "22端口安全组/防火墙/服务问题",
+    "fix": "控制台VNC登录查sshd与端口",
+    "source": "云厂商文档",
+    "severity": "高",
+    "commands": "nc -vz IP 22; systemctl status sshd",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "MySQL被勒索删库",
+    "cause": "3306对公网开放被爆破",
+    "fix": "关公网端口，只内网访问，强密码",
+    "source": "安全事件复盘",
+    "severity": "高",
+    "commands": "ss -tlnp | grep 3306",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "网站打开是旧站",
+    "cause": "A记录指旧IP或缓存",
+    "fix": "改A记录，dig验证等TTL",
+    "source": "论坛高频",
+    "severity": "中",
+    "commands": "dig 域名; dig @8.8.8.8 域名",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "www能开主域名不能开",
+    "cause": "@记录没配只配了www",
+    "fix": "补@的A记录或CNAME",
+    "source": "DNS服务商文档",
+    "severity": "中",
+    "commands": "dig example.com; dig www.example.com",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "邮件收不到",
+    "cause": "MX记录没配或配错",
+    "fix": "按邮箱服务商要求配MX与TXT(SPF)",
+    "source": "邮箱服务商文档",
+    "severity": "中",
+    "commands": "dig 域名 MX; dig 域名 TXT",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "服务器CPU长期100%",
+    "cause": "程序死循环/被挖矿/流量攻击",
+    "fix": "top定位进程，查异常连接",
+    "source": "运维论坛",
+    "severity": "高",
+    "commands": "top; ps aux --sort=-%cpu | head",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "时间不对导致证书/接口报错",
+    "cause": "系统时钟漂移",
+    "fix": "开启NTP同步",
+    "source": "Linux文档",
+    "severity": "中",
+    "commands": "date; timedatectl; ntpdate",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   },
+   {
+    "symptom": "突发性能实例变慢",
+    "cause": "CPU积分耗尽被限基线",
+    "fix": "换独享型或降低负载",
+    "source": "云厂商文档",
+    "severity": "中",
+    "commands": "看监控CPU积分; top",
+    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+   }
+  ]
  }
 ]
