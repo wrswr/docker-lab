@@ -39,7 +39,6 @@ const $=id=>document.getElementById(id);
 let DATA=null, CUR=1, SUB='docker';
 const subj=()=>DATA.subjects.find(s=>s.id===SUB);
 const chapters=()=>subj().chapters;
-async function aiReal(kind){show('ai-real-out','执行中…');const r=await api('/api/ai/real','POST',{kind});show('ai-real-out',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));}
 async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return r.json()}
 async function refresh(keep){
  DATA=await api('/api/state');
@@ -109,7 +108,7 @@ function renderHome(){
       <h2>${s.icon} ${s.title}</h2><p class="muted">${s.desc}</p>
       <div class="bar"><i style="width:${pct}%;background:${s.color}"></i></div>
       <p>${s.chapters.length} 章 · 任务 ${done}/${tasks.length}（${pct}%）· 已掌握节点 ${mastered}/${nodes.length}</p></div>`}).join('')+
-   `<p><button onclick="renderModels()">🧠 模型介绍大全（最新模型/擅长/价格）</button><button class="ghost" onclick="renderGlossary()">📖 术语表</button><button class="ghost" onclick="renderMistakes()">📕 错因本（${(DATA.mistakesSummary||{}).total||0}）</button>${(DATA.reviewDue||[]).length?`<span class="warn">🔁 有 ${DATA.reviewDue.length} 项复测到期，进对应章节完成</span>`:''}</p>`+
+   `<p><button onclick="renderModels()">🧠 模型介绍大全（最新模型/擅长/价格）</button><button class="ghost" onclick="renderDiff()">🔀 原版/教学版 diff</button><button class="ghost" onclick="renderImport()">📥 扔项目学（双模式）</button><button class="ghost" onclick="renderGlossary()">📖 术语表</button><button class="ghost" onclick="renderMistakes()">📕 错因本（${(DATA.mistakesSummary||{}).total||0}）</button>${(DATA.reviewDue||[]).length?`<span class="warn">🔁 有 ${DATA.reviewDue.length} 项复测到期，进对应章节完成</span>`:''}</p>`+
    (DATA.state.last?`<p><button onclick="enter('${DATA.state.last.subject}',${DATA.state.last.chapter})">▶ 继续上次学习</button></p>`:'');
 }
 function enter(id,chId){SUB=id;CUR=chId!=null?Math.max(0,chapters().findIndex(c=>c.id===chId)):(SUB==='docker'?1:0);$('home').style.display='none';$('main').style.display='grid';refresh();}
@@ -130,6 +129,7 @@ async function saveAiCfg(){const provider=$('ai-provider').value;const preset=AI
 function aiProviderChange(){const preset=AICFG.providers[$('ai-provider').value];$('ai-base').value=preset.baseUrl;$('ai-model').value=preset.model;}
 async function aiChatTest(){show('ai-chat-out','调用中…');const r=await api('/api/ai/chat','POST',{prompt:'用一句话介绍你自己'});
  show('ai-chat-out',(r.ok?r.content:'❌ '+r.error)+`\n[用量 ${JSON.stringify(r.usage||{})} 费用约 ¥${(r.costYuan||0).toFixed(4)}${r.offline?' 离线模拟':''}]`);}
+async function aiReal(kind){show('ai-real-out','执行中…');const r=await api('/api/ai/real','POST',{kind});show('ai-real-out',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));}
 async function seenAns(id){await api('/api/ai/seen','POST',{exercise:id});}
 async function scoreEx(id){const text=$('ex-'+id).value;const r=await api('/api/ai/score','POST',{exercise:id,text});
  if(!r.ok){show('ex-out-'+id,'❌ '+(r.error||''));return}
@@ -214,5 +214,32 @@ async function renderMistakes(){$('home').style.display='block';$('main').style.
  <p><button class="ghost" onclick="exportState()">导出进度（含错因本）</button></p>
  ${m.list.length?m.list.map(x=>`<div class="card"><b>${x.label}</b> <span class="badge">${x.subject} 第${x.chapter}章</span> <span class="badge">${x.kind}</span><p class="muted">${new Date(x.at).toLocaleString()}</p></div>`).join(''):'<p class="muted">还没有错题，继续保持。</p>'}`;}
 
+let IMPORTED=null;
+async function renderDiff(caseName){$('home').style.display='block';$('main').style.display='none';
+ const d=await api('/api/diff?case='+(caseName||'fastapi'));
+ const files=[...new Set([...Object.keys(d.original),...Object.keys(d.teaching)])];
+ $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button>
+ ${['fastapi','laravel','thinkphp'].map(c=>`<button class="ghost" onclick="renderDiff('${c}')">${c}</button>`).join('')}</p>
+ <h2 style="font-size:22px">🔀 原版 / 教学版 diff（${d.case}）</h2>
+ <div class="card"><h2>改动点与原因（锚定官方文档）</h2><ul>${d.notes.map(n=>`<li>${n.point} <a href="${n.doc}" target="_blank">官方文档</a></li>`).join('')}</ul></div>
+ ${files.map(f=>`<div class="card"><h2>${f}</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+ <div><b>原版</b><pre>${esc(d.original[f]||'（原版无此文件）')}</pre></div>
+ <div><b>教学版</b><pre>${esc(d.teaching[f]||'（教学版无此文件）')}</pre></div></div></div>`).join('')}`;}
+function renderImport(){$('home').style.display='block';$('main').style.display='none';
+ $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p>
+ <h2 style="font-size:22px">📥 扔项目学（双模式·自由模式）</h2>
+ <p class="muted">输入 GitHub 地址（只收 RESTful 有路由项目，含 ThinkPHP 约定式控制器）。先确定性扫描路由/框架/版本/端口，生成技术栈卡+官方文档+章节拆解+教学版编排草案（.lab 独立目录不覆盖原项目），你确认后才执行真跑。填 DeepSeek key 后附语义拆解，无 key 走模板。</p>
+ <input id="imp-src" placeholder="https://github.com/owner/repo" style="width:70%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)">
+ <button onclick="doImport()">扫描拆解</button>
+ <pre id="imp-out" style="display:none"></pre>
+ <p><button id="imp-run" class="ghost" style="display:none" onclick="doImportRun()">确认执行生成的编排（真跑验证）</button></p>`;}
+async function doImport(){show('imp-out','克隆并扫描中…');const r=await api('/api/import','POST',{source:$('imp-src').value});
+ if(!r.ok){show('imp-out','❌ '+(r.log||r.error));return} IMPORTED=r;
+ show('imp-out',r.log+'\n技术栈卡: '+r.scan.framework+' 官方文档 '+(r.scan.doc||'待核实')+'\n准入: '+r.scan.admissionNote+'\n路由样本: '+r.scan.routes.slice(0,10).map(x=>x.route).join(', ')+'\n章节拆解:\n'+r.chapters.join('\n')+'\n'+r.semantic+'\n草案: '+r.draft);
+ $('imp-run').style.display='inline-block';}
+async function doImportRun(){if(!confirm('确认执行 .lab 生成的编排？将构建并启动容器。'))return;
+ show('imp-out','构建启动中，首次拉镜像可能几分钟…');
+ const r=await api('/api/import/run','POST',{name:IMPORTED.name,confirm:true});
+ show('imp-out',(r.ok?'✅ ':'❌ ')+r.log);}
 boot();
 </script></body></html>

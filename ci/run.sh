@@ -94,6 +94,15 @@ PYEOF
     for k in chat rag tools attack; do
       curl -fs -X POST http://localhost:7071/api/ai/real -H 'Content-Type: application/json' -d "{\"kind\":\"$k\"}" | grep -q '"ok":true' || fail "p2b2-ai-real-$k"
     done
+    # P2批次3抽验：原版/教学版diff + 双模式扔项目学扫描
+    curl -fs 'http://localhost:7071/api/diff?case=fastapi' > /tmp/diff.json || fail p2b3-diff
+    grep -q 'alembic' /tmp/diff.json || fail p2b3-diff-notes
+    grep -q 'docs.docker.com' /tmp/diff.json || fail p2b3-diff-doc
+    curl -fs 'http://localhost:7071/api/diff?case=thinkphp' | grep -q '教学版' || fail p2b3-diff-thinkphp
+    resp=$(curl -fs -X POST http://localhost:7071/api/import -H 'Content-Type: application/json' -d '{"source":"https://github.com/Godde3s/taskflow-api"}'); echo "$resp" | head -c 800; echo
+    echo "$resp" | grep -q '"admitted":true' || fail "p2b3-import-admitted $(echo "$resp" | head -c 800)"
+    echo "$resp" | grep -q 'FastAPI' || fail p2b3-import-framework
+    echo "$resp" | grep -q '.lab' || fail p2b3-import-draft
     curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     (cd app-lab && docker compose down -v) || true
     ;;

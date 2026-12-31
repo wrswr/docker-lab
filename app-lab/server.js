@@ -691,12 +691,136 @@ async function aiReal(kind, body = {}) {
   return { ok: false, log: '未知AI真实链路类型 ' + kind };
 }
 
+
+// ===== P2 原版/教学版 diff + 双模式扔项目学 =====
+const DIFF_NOTES = {
+  fastapi: [
+    { point: '删除 COPY alembic（原仓库无此目录，原版构建必失败）', doc: 'https://docs.docker.com/reference/dockerfile/#copy' },
+    { point: '补 asyncpg 驱动（原 compose 指向 PostgreSQL 但依赖缺失，运行必失败）', doc: 'https://docs.sqlalchemy.org/en/20/dialects/postgresql.html' },
+    { point: '密钥改环境变量注入，数据库/缓存端口不外露', doc: 'https://docs.docker.com/compose/how-tos/environment-variables/' },
+  ],
+  laravel: [
+    { point: '原版只有 MySQL/Redis/phpMyAdmin 编排，补 app+nginx 教学版全栈', doc: 'https://laravel.com/docs/deployment' },
+    { point: '去掉 phpMyAdmin 与 latest 标签，数据库端口不外露，密码环境变量注入', doc: 'https://docs.docker.com/compose/' },
+  ],
+  thinkphp: [
+    { point: '原版无 Docker 文件，教学版从零生成 php-fpm+nginx+MySQL', doc: 'https://www.thinkphp.cn/doc' },
+    { point: '数据库配置走环境变量，不写死 127.0.0.1', doc: 'https://docs.docker.com/compose/how-tos/environment-variables/' },
+  ],
+};
+function readCaseFiles(root) {
+  const out = {};
+  const walk = (dir, rel) => { if (!fs.existsSync(dir)) return;
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name), r = rel ? rel + '/' + e.name : e.name;
+      if (e.isDirectory()) walk(p, r); else out[r] = fs.readFileSync(p, 'utf8').slice(0, 8000);
+    } };
+  walk(root, ''); return out;
+}
+const FRAMEWORK_DOCS = [
+  { match: /laravel\/framework/, name: 'Laravel', doc: 'https://laravel.com/docs', stack: 'php' },
+  { match: /topthink\/think/, name: 'ThinkPHP', doc: 'https://www.thinkphp.cn/doc', stack: 'php' },
+  { match: /fastapi/i, name: 'FastAPI', doc: 'https://fastapi.tiangolo.com/', stack: 'python' },
+  { match: /flask/i, name: 'Flask', doc: 'https://flask.palletsprojects.com/', stack: 'python' },
+  { match: /django/i, name: 'Django', doc: 'https://docs.djangoproject.com/', stack: 'python' },
+  { match: /express/, name: 'Express', doc: 'https://expressjs.com/', stack: 'node' },
+  { match: /@nestjs\/core/, name: 'NestJS', doc: 'https://docs.nestjs.com/', stack: 'node' },
+  { match: /gin-gonic\/gin/, name: 'Gin', doc: 'https://gin-gonic.com/docs/', stack: 'go' },
+  { match: /spring-boot/, name: 'Spring Boot', doc: 'https://docs.spring.io/spring-boot/', stack: 'java' },
+];
+function scanProject(dir) {
+  const files = [];
+  const walk = (d, rel, depth) => { if (depth > 6 || files.length > 4000) return;
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (['.git', 'node_modules', 'vendor', '__pycache__'].includes(e.name)) continue;
+      const p = path.join(d, e.name), r = rel ? rel + '/' + e.name : e.name;
+      if (e.isDirectory()) walk(p, r, depth + 1); else files.push(r);
+    } };
+  walk(dir, '', 0);
+  const read = (f) => { try { return fs.readFileSync(path.join(dir, f), 'utf8'); } catch { return ''; } };
+  const manifests = ['composer.json', 'package.json', 'requirements.txt', 'pyproject.toml', 'go.mod', 'pom.xml'].filter(f => files.includes(f));
+  const manifestText = manifests.map(read).join('\n');
+  const fw = FRAMEWORK_DOCS.find(f => f.match.test(manifestText)) || null;
+  const routes = [];
+  const routeRe = /@(app|router)\.(get|post|put|delete|patch)\(\s*['"]([^'"]+)['"]|Route::(get|post|put|delete|patch|apiResource)\(\s*['"]([^'"]+)['"]|\.(GET|POST|PUT|DELETE|PATCH)\(\s*['"]([^'"]+)['"]/g;
+  for (const f of files.filter(f => /\.(py|php|js|ts|go)$/.test(f)).slice(0, 800)) {
+    const text = read(f); let m;
+    while ((m = routeRe.exec(text)) && routes.length < 60) routes.push({ file: f, route: m[3] || m[5] || m[7] });
+  }
+  // ThinkPHP 约定式路由：application/api/controller 下公开方法即接口
+  const convention = files.filter(f => /application\/api\/controller\/\w+\.php$/.test(f));
+  const ports = [...new Set((manifestText + files.slice(0, 50).map(read).join('\n')).match(/(?:port|PORT|listen)[:= ]+(\d{4,5})/gi) || [])].slice(0, 5);
+  const hasDocker = files.some(f => /(^|\/)Dockerfile/.test(f));
+  const hasCompose = files.some(f => /docker-compose\.ya?ml$/.test(f));
+  const envKeys = [...new Set((read('.env.example') + read('.env.sample')).match(/^[A-Z][A-Z0-9_]+/gm) || [])].slice(0, 20);
+  const admitted = routes.length >= 3 || convention.length >= 1;
+  return { files: files.length, manifests, framework: fw ? fw.name : '未识别', doc: fw ? fw.doc : null, stack: fw ? fw.stack : 'unknown',
+    routes: routes.slice(0, 30), routeCount: routes.length, conventionControllers: convention,
+    ports, hasDocker, hasCompose, envKeys, admitted,
+    admissionNote: admitted ? '符合 RESTful 准入（有明确 HTTP 路由/约定式 API 控制器）'
+      : '不符合准入：未扫到足够路由（无路由项目暂不管，先换 RESTful 项目）' };
+}
+async function importProject(source) {
+  const name = String(source || '').replace(/\.git$/, '').split('/').filter(Boolean).pop()?.replace(/[^\w.-]/g, '') || 'imported';
+  const dir = path.join(DATA, 'imports', name);
+  fs.mkdirSync(path.join(DATA, 'imports'), { recursive: true });
+  if (/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+/.test(source)) {
+    if (!fs.existsSync(path.join(dir, '.git'))) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      const r = await run('git', ['clone', '-q', '--depth', '1', source, dir], { timeout: 300000 });
+      if (!r.ok) return { ok: false, log: '克隆失败（网络/地址问题）:\n' + r.out.slice(-1200) };
+    }
+  } else if (fs.existsSync(path.join(DATA, 'imports', name))) {
+    // 本地路径名：只认数据卷 imports 目录下已放入的项目，不读宿主机任意路径
+  } else return { ok: false, log: '只支持 GitHub 地址，或先把项目放入数据卷 imports/<项目名> 再填项目名' };
+  const scan = scanProject(dir);
+  const portGuess = scan.stack === 'php' ? 8000 : scan.stack === 'python' ? 8000 : scan.stack === 'go' ? 8080 : 3000;
+  const dockerfile = { php: 'FROM php:8.2-fpm-alpine\nWORKDIR /var/www/html\nCOPY . .\nEXPOSE 9000\n',
+    python: 'FROM python:3.11-slim\nWORKDIR /app\nCOPY . .\nRUN pip install --no-cache-dir -r requirements.txt || true\nEXPOSE 8000\nCMD ["python","-m","http.server","8000"]\n',
+    go: 'FROM golang:1.22-alpine\nWORKDIR /src\nCOPY . .\nRUN go build -o /app . || true\nEXPOSE 8080\nCMD ["/app"]\n',
+    node: 'FROM node:20-alpine\nWORKDIR /app\nCOPY . .\nRUN npm install --omit=dev || true\nEXPOSE 3000\nCMD ["node","index.js"]\n' }[scan.stack] || 'FROM alpine:3.20\nCOPY . /app\nCMD ["sleep","3600"]\n';
+  const labDir = path.join(dir, '.lab'); fs.mkdirSync(labDir, { recursive: true });
+  fs.writeFileSync(path.join(labDir, 'Dockerfile'), dockerfile);
+  fs.writeFileSync(path.join(labDir, 'docker-compose.yml'),
+    `services:\n  app:\n    build:\n      context: ..\n      dockerfile: .lab/Dockerfile\n    ports:\n      - "${portGuess}:${portGuess}"\n    restart: unless-stopped\n`);
+  const chapters = [
+    `第1章 认识项目：${scan.framework} 技术栈卡与官方文档 ${scan.doc || '待核实'}`,
+    `第2章 路由地图：${scan.routeCount} 条注册路由${scan.conventionControllers.length ? ' + ' + scan.conventionControllers.length + ' 个约定式 API 控制器' : ''}，逐个接口探活`,
+    '第3章 容器化：教学版 Dockerfile/Compose 草案审查（.lab 独立目录，不覆盖原项目）',
+    '第4章 配置与数据：环境变量 ' + (scan.envKeys.join(', ') || '（未扫到 .env.example，手动盘点）'),
+    '第5章 交付演练：打标签→更新→健康检查→回滚（复用 Docker 第12章流程）'];
+  let semantic = '未填 key：走确定性扫描+模板拆解。填 DeepSeek key 后可做语义拆解。';
+  const c = loadAiCfg();
+  if (c.apiKey || c.provider === 'ollama') {
+    const r = await aiChatRetry([{ role: 'user', content: `用三句话拆解这个${scan.framework}项目的学习重点，路由数${scan.routeCount}，文件数${scan.files}。不要编造不存在的功能。` }]);
+    if (r.ok) semantic = '模型语义拆解：' + r.content;
+  }
+  return { ok: true, name, scan, chapters, semantic,
+    draft: '.lab/Dockerfile + .lab/docker-compose.yml 已生成（独立目录，未覆盖原项目，未执行）',
+    log: `扫描完成：${scan.framework}，文件${scan.files}，路由${scan.routeCount}，约定控制器${scan.conventionControllers.length}，准入=${scan.admitted}。确认后点「确认执行」才真跑验证。` };
+}
+
 const api = {
   'GET /api/state': async () => ({ subjects: SUBJECTS.map(s => ({ ...s, chapters: s.chapters.map(c => ({ ...c,
       quiz: c.quiz.map(q => ({ q: q.q, options: q.options })),
       pitfalls: (c.pitfalls || []).map(p => ({ title: p.title, q: p.q, options: p.options })),
       tasks: c.tasks.map(t => t.predict ? { ...t, predict: { q: t.predict.q, options: t.predict.options } } : t) })) })),
     state: loadState(), reviewDue: dueReviews(), mistakesSummary: mistakesSummary() }),
+  'GET /api/diff': async (body, query) => { const name = query?.get('case') || 'fastapi';
+    return { case: name, notes: DIFF_NOTES[name] || [],
+      original: readCaseFiles(path.join(__dirname, 'cases', 'original', name)),
+      teaching: readCaseFiles(path.join(__dirname, 'cases', name)) }; },
+  'POST /api/import': async (body) => importProject(body.source),
+  'POST /api/import/run': async (body) => { // 用户确认后才执行生成的编排
+    if (!body.confirm) return { ok: false, log: '未确认，不执行。先看扫描报告与 .lab 草案，确认后再执行。' };
+    const name = String(body.name || '').replace(/[^\w.-]/g, '');
+    const labDir = path.join(DATA, 'imports', name, '.lab');
+    if (!fs.existsSync(path.join(labDir, 'docker-compose.yml'))) return { ok: false, log: '草案不存在，先扫描项目' };
+    const r = await run('docker', ['compose', '-p', 'lab-import-' + name.toLowerCase(), 'up', '-d', '--build'], { cwd: labDir, timeout: 600000 });
+    if (!r.ok) return { ok: false, log: '真跑验证失败（生成编排需按日志修，这正是学习环节）:\n' + r.out.slice(-2500) };
+    const ps = await run('docker', ['compose', '-p', 'lab-import-' + name.toLowerCase(), 'ps'], { cwd: labDir, timeout: 60000 });
+    return { ok: true, log: '确认执行完成，容器状态:\n' + ps.out.slice(-1500) };
+  },
   'GET /api/glossary': async () => GLOSSARY,
   'GET /api/mistakes': async () => mistakesSummary(),
   'GET /api/review': async (body, query) => ({ due: dueReviews(Number(query?.get('daysAhead') || 0)) }),
