@@ -39,6 +39,7 @@ const $=id=>document.getElementById(id);
 let DATA=null, CUR=1, SUB='docker';
 const subj=()=>DATA.subjects.find(s=>s.id===SUB);
 const chapters=()=>subj().chapters;
+async function aiReal(kind){show('ai-real-out','执行中…');const r=await api('/api/ai/real','POST',{kind});show('ai-real-out',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));}
 async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return r.json()}
 async function refresh(keep){
  DATA=await api('/api/state');
@@ -157,6 +158,10 @@ function aiCards(c){setTimeout(loadAiCfg,0);
  <input id="ai-key" type="password" placeholder="API key" style="width:200px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
  <p><button onclick="saveAiCfg()">保存模型配置</button><button class="ghost" onclick="aiChatTest()">测试调用一次</button> <span id="ai-cfg-out" class="muted"></span></p>
  <pre id="ai-chat-out" style="display:none"></pre></div>
+ <div class="card"><h2>🔌 AI 真实链路（填key真调，无key离线模拟）</h2>
+ <p class="muted">真调对话处理429/超时重试并展示usage费用；真实文档RAG带出处+评测命中率；函数调用本地执行回喂；提示注入攻防复现拦截。</p>
+ <p><button class="ghost" onclick="aiReal('chat')">真调对话+重试</button><button class="ghost" onclick="aiReal('rag')">文档RAG评测</button><button class="ghost" onclick="aiReal('tools')">函数调用回喂</button><button class="ghost" onclick="aiReal('attack')">攻防复现</button></p>
+ <pre id="ai-real-out" style="display:none"></pre></div>
  <div class="card"><h2>✍️ 场景练习（写/评分/答案讲解）</h2>
  ${Object.keys(mistakes).length?`<p class="warn">错题本：${Object.entries(mistakes).map(([k,v])=>k+'×'+v).join('；')}</p>`:''}
  ${(c.exercises||[]).map(exCard).join('')}</div>

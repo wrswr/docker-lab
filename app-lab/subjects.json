@@ -2125,6 +2125,17 @@
       "answer": "sqlite3 建表写入再查询，输出 service-db-ok 与订单 JSON。",
       "explanation": "真实项目把 :memory: 换成数据卷文件或 MySQL 连接串，接口层不变：先落库、再查询、最后组装响应。",
       "tier": "动手改"
+     },
+     {
+      "id": "py6-p2-service",
+      "label": "实战加深：配置外置+健康检查+日志的订单服务",
+      "action": "code",
+      "node": "py-fastapi-route",
+      "tier": "动手改",
+      "code": "import os,sqlite3,logging\nlogging.basicConfig(level=logging.INFO,format='%(levelname)s %(message)s')\nenv=os.getenv('APP_ENV','dev')\ndb=sqlite3.connect(':memory:');db.execute('create table orders(id int,amount int)');db.execute('insert into orders values(1,100)')\nhealth={'status':'ok','env':env,'orders':db.execute('select count(*) from orders').fetchone()[0]}\nlogging.info('health %s',health)\nprint('py-service-ok',health)",
+      "expect": "py-service-ok",
+      "answer": "os.getenv读配置、logging打日志、health字典含状态/环境/订单数",
+      "explanation": "配置外置换环境不改代码；健康检查给网关/编排探活；日志带级别可排错。"
      }
     ],
     "minutes": 40,
@@ -2583,6 +2594,17 @@
       "answer": "PDO 预处理查询订单并输出 php-service-db-ok。",
       "explanation": "换 MySQL 只改 DSN 与账号，预处理写法不变；这就是容器化小服务接数据库的最小闭环。",
       "tier": "看懂"
+     },
+     {
+      "id": "php5-p2-service",
+      "label": "实战加深：配置外置+健康检查+日志的订单服务",
+      "action": "code",
+      "node": "php-mvc",
+      "tier": "动手改",
+      "code": "$env=getenv('APP_ENV')?:'dev'; $db=new PDO('sqlite::memory:'); $db->exec('create table orders(id int,amount int)'); $db->exec('insert into orders values(1,100)'); $n=$db->query('select count(*) from orders')->fetchColumn(); error_log('health env='.$env.' orders='.$n); echo 'php-service-ok env='.$env.' orders='.$n;",
+      "expect": "php-service-ok",
+      "answer": "getenv读配置、PDO预处理、error_log日志、健康输出",
+      "explanation": "PHP交付同理：配置走环境变量，健康接口与日志齐全。"
      }
     ],
     "minutes": 40,
@@ -2938,6 +2960,17 @@
       "answer": "httptest 自测 /orders?id=1 返回 order=book。",
       "explanation": "store 换成 MySQL/Redis 客户端即真实服务；先用内存存储验证路由与参数，再接真库。",
       "tier": "动手改"
+     },
+     {
+      "id": "go4-p2-service",
+      "label": "实战加深：配置外置+健康检查+日志的HTTP服务",
+      "action": "code",
+      "node": "go-http",
+      "tier": "动手改",
+      "code": "package main\nimport(\"fmt\";\"log\";\"net/http\";\"net/http/httptest\";\"os\")\nfunc main(){env:=os.Getenv(\"APP_ENV\");if env==\"\"{env=\"dev\"}\nh:=http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){fmt.Fprintf(w,\"ok env=%s\",env)})\nrec:=httptest.NewRecorder();h.ServeHTTP(rec,httptest.NewRequest(\"GET\",\"/healthz\",nil))\nlog.Printf(\"health %d %s\",rec.Code,rec.Body.String())\nfmt.Println(\"go-service-ok\",rec.Code,rec.Body.String())}",
+      "expect": "go-service-ok",
+      "answer": "os.Getenv配置、/healthz处理函数、httptest自测、log日志",
+      "explanation": "Go服务交付：健康检查端点+结构化日志+配置外置。"
      }
     ],
     "minutes": 40,
@@ -3297,6 +3330,17 @@
       "answer": "起 Nginx 后 wget 请求 /health 返回 nginx-health-ok。",
       "explanation": "健康检查接口是交付验收的抓手：部署后先探活，再切流量。",
       "tier": "动手改"
+     },
+     {
+      "id": "ng4-p2-service",
+      "label": "实战加深：健康检查+访问日志+超时配置",
+      "action": "code",
+      "node": "ng-502",
+      "tier": "动手改",
+      "code": "printf 'server{listen 80;access_log /tmp/access.log;location /healthz{return 200 \"nginx-health-ok\";}location /{proxy_pass http://127.0.0.1:9;proxy_connect_timeout 2s;}}' > /etc/nginx/conf.d/default.conf && nginx -t && nginx && sleep 1 && wget -qO- http://127.0.0.1/healthz && echo && grep -c healthz /tmp/access.log",
+      "expect": "nginx-health-ok",
+      "answer": "/healthz健康端点、access_log落盘、proxy超时",
+      "explanation": "网关交付三件：探活、日志、超时。"
      }
     ],
     "cheat": [
@@ -3747,6 +3791,17 @@
       "answer": "建 orders 表写入并查回 amount=99.50。",
       "explanation": "小服务数据层就是建表、写入、按主键查询；金额用 decimal 不用 float，避免算错钱。",
       "tier": "看懂"
+     },
+     {
+      "id": "my5-p2-service",
+      "label": "实战加深：订单关联查询+索引+慢查定位",
+      "action": "code",
+      "node": "my-safe",
+      "tier": "动手改",
+      "code": "docker exec -e MYSQL_PWD=$LAB_MYSQL_PASSWORD lab-mysql mysql -uroot -N -e \"use lab; create table if not exists users_p2(id int primary key,name varchar(20)); create table if not exists orders_p2(id int primary key,user_id int,amount int,key idx_user(user_id)); replace into users_p2 values(1,'alice'); replace into orders_p2 values(1,1,100),(2,1,200); select concat('mysql-service-ok ',u.name,' total=',sum(o.amount)) from users_p2 u join orders_p2 o on o.user_id=u.id group by u.name;\"",
+      "expect": "mysql-service-ok",
+      "answer": "关联查询+user_id索引，EXPLAIN看是否走索引",
+      "explanation": "真实业务查询靠索引；慢查先EXPLAIN再加索引。"
      }
     ],
     "cheat": [
@@ -4103,6 +4158,17 @@
       "answer": "先查缓存未命中，回源后回填并设 60 秒过期。",
       "explanation": "缓存旁路三步：查缓存→未命中查库→回填带过期。过期时间防脏数据长期驻留。",
       "tier": "动手改"
+     },
+     {
+      "id": "rd4-p2-service",
+      "label": "实战加深：缓存旁路+TTL+击穿防护",
+      "action": "code",
+      "node": "rd-persist",
+      "tier": "动手改",
+      "code": "docker exec lab-redis redis-cli del p2:order:1 >/dev/null; v=$(docker exec lab-redis redis-cli get p2:order:1); if [ \"$v\" = \"\" ]; then docker exec lab-redis redis-cli set p2:order:1 'amount=100' EX 60 >/dev/null; echo cache-miss-load-db; fi; docker exec lab-redis redis-cli get p2:order:1; echo redis-service-ok ttl=$(docker exec lab-redis redis-cli ttl p2:order:1)",
+      "expect": "redis-service-ok",
+      "answer": "先查缓存未命中查库回填并设TTL，防击穿加锁/永不过期热点",
+      "explanation": "缓存旁路是标准模式；TTL防脏数据长期存在。"
      }
     ],
     "cheat": [
@@ -4492,6 +4558,17 @@
       "answer": "tar 打包后列目录校验包含 data.txt。",
       "explanation": "备份不校验等于没备份：打包后要验证能列出/能恢复，交付脚本同理。",
       "tier": "动手改"
+     },
+     {
+      "id": "sh4-p2-service",
+      "label": "实战加深：配置外置+健康检查+日志轮转脚本",
+      "action": "code",
+      "node": "sh-deploy",
+      "tier": "动手改",
+      "code": "set -e; APP_ENV=${APP_ENV:-prod}; echo \"[$(date +%H:%M:%S)] INFO health env=$APP_ENV\" > /tmp/app.log; cp /tmp/app.log /tmp/app.log.1; grep -q health /tmp/app.log && echo shell-service-ok env=$APP_ENV rotated=$(ls /tmp/app.log.1)",
+      "expect": "shell-service-ok",
+      "answer": "set -e失败即停、环境变量配置、日志带时间级别、轮转备份",
+      "explanation": "部署脚本交付标准：可重复执行、失败可见、日志可查。"
      }
     ],
     "cheat": [
@@ -5611,6 +5688,26 @@
       "answer": "def chat(messages):\n return {'choices':[{'message':{'content':'模拟回复：订单已发货'}}],'usage':{'total_tokens':42}}\nr=chat([{'role':'user','content':'查订单'}]); print(r['choices'][0]['message']['content'], r['usage'])",
       "explanation": "演示代码即参考实现：演示：离线模拟对话接口。先看输出理解原理，再改参数自己试。",
       "tier": "动手改"
+     },
+     {
+      "id": "ai4-p2-chat",
+      "label": "真实链路：真调对话+429重试+usage费用",
+      "action": "ai-real",
+      "kind": "chat",
+      "node": "ai-api",
+      "tier": "排错",
+      "answer": "见任务日志：重试/出处/执行回喂/拦截过程逐步展示",
+      "explanation": "无key离线模拟同一逻辑，填key走真实接口；执行权与安全边界在本地代码。"
+     },
+     {
+      "id": "ai4-p2-tools",
+      "label": "真实链路：函数调用执行回喂",
+      "action": "ai-real",
+      "kind": "tools",
+      "node": "ai-api",
+      "tier": "排错",
+      "answer": "见任务日志：重试/出处/执行回喂/拦截过程逐步展示",
+      "explanation": "无key离线模拟同一逻辑，填key走真实接口；执行权与安全边界在本地代码。"
      }
     ],
     "exercises": [
@@ -6552,6 +6649,16 @@
       "answer": "import math\na=[1,0]; b=[0.9,0.1]; c=[0,1]\ndef cos(x,y): return sum(i*j for i,j in zip(x,y))/math.sqrt(sum(i*i for i in x)*sum(j*j for j in y))\nprint(round(cos(a,b),2), round(cos(a,c),2))",
       "explanation": "演示代码即参考实现：演示：向量相似度直觉。先看输出理解原理，再改参数自己试。",
       "tier": "动手改"
+     },
+     {
+      "id": "ai7-p2-rag",
+      "label": "真实链路：文档RAG带出处+评测命中率",
+      "action": "ai-real",
+      "kind": "rag",
+      "node": "ai-rag",
+      "tier": "排错",
+      "answer": "见任务日志：重试/出处/执行回喂/拦截过程逐步展示",
+      "explanation": "无key离线模拟同一逻辑，填key走真实接口；执行权与安全边界在本地代码。"
      }
     ],
     "exercises": [
@@ -7186,6 +7293,16 @@
       "answer": "tools=['query_order']\nprint('post_voucher available:', 'post_voucher' in tools)",
       "explanation": "演示代码即参考实现：演示：工具表裁剪。先看输出理解原理，再改参数自己试。",
       "tier": "动手改"
+     },
+     {
+      "id": "ai9-p2-attack",
+      "label": "真实链路：提示注入攻防复现拦截",
+      "action": "ai-real",
+      "kind": "attack",
+      "node": "ai-injection",
+      "tier": "排错",
+      "answer": "见任务日志：重试/出处/执行回喂/拦截过程逐步展示",
+      "explanation": "无key离线模拟同一逻辑，填key走真实接口；执行权与安全边界在本地代码。"
      }
     ],
     "exercises": [

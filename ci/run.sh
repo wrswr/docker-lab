@@ -86,6 +86,14 @@ PYEOF
     curl -fs -X POST http://localhost:7071/api/quiz -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"answers":[9,9,9]}' >/dev/null || fail p1-quiz
     curl -fs http://localhost:7071/api/mistakes | grep -q '"pitfall"' || fail p1-mistakes
     curl -fs 'http://localhost:7071/api/review?daysAhead=2' | grep -q '复测变式' || fail p1-review-variant
+    # P2批次2抽验：语言/中间件实战加深 + AI真实链路四项
+    for t in "python 6 py6-p2-service" "php 5 php5-p2-service" "go 4 go4-p2-service" "nginx 4 ng4-p2-service" "mysql 5 my5-p2-service" "redis 4 rd4-p2-service" "shell 4 sh4-p2-service" "ai 4 ai4-p2-chat" "ai 4 ai4-p2-tools" "ai 7 ai7-p2-rag" "ai 9 ai9-p2-attack"; do
+      set -- $t
+      resp=$(curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}"); echo "$resp" | head -c 800; echo; echo "$resp" | grep -q '"ok":true' || fail "p2b2-$3 $(echo "$resp" | head -c 800)"
+    done
+    for k in chat rag tools attack; do
+      curl -fs -X POST http://localhost:7071/api/ai/real -H 'Content-Type: application/json' -d "{\"kind\":\"$k\"}" | grep -q '"ok":true' || fail "p2b2-ai-real-$k"
+    done
     curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     (cd app-lab && docker compose down -v) || true
     ;;
