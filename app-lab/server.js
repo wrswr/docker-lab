@@ -201,9 +201,9 @@ const P2_ACTIONS = {
     fs.writeFileSync(path.join(dir, 'Dockerfile.fat'), 'FROM python:3.11-slim\nCOPY app.py /app.py\nCMD ["python","/app.py"]\n');
     fs.writeFileSync(path.join(dir, 'Dockerfile.slim'),
       'FROM python:3.11-slim AS build\nCOPY app.py /app.py\nFROM alpine:3.20\nCOPY --from=build /app.py /app.py\nCMD ["cat","/app.py"]\n');
-    let r = await run('docker', ['build', '--progress=plain', '-f', 'Dockerfile.fat', '-t', 'lab-p2-fat:v1', '.'], { timeout: 300000, cwd: dir });
+    let r = await run('docker', ['build', '-f', 'Dockerfile.fat', '-t', 'lab-p2-fat:v1', '.'], { timeout: 300000, cwd: dir });
     if (!r.ok) return { ok: false, log: 'fat 构建失败:\n' + r.out.slice(-1500) };
-    r = await run('docker', ['build', '--progress=plain', '-f', 'Dockerfile.fat', '-t', 'lab-p2-fat:v1', '.'], { timeout: 300000, cwd: dir });
+    r = await run('docker', ['build', '-f', 'Dockerfile.fat', '-t', 'lab-p2-fat:v1', '.'], { timeout: 300000, cwd: dir });
     const cached = /CACHED|using cache/i.test(r.out);
     const s = await run('docker', ['build', '-f', 'Dockerfile.slim', '-t', 'lab-p2-slim:v1', '.'], { timeout: 300000, cwd: dir });
     if (!s.ok) return { ok: false, log: 'slim 构建失败:\n' + s.out.slice(-1500) };
