@@ -4,28 +4,69 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
+const crypto = require('crypto');
 
 const PORT = process.env.PORT || 7071;
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA, 'state.json');
 const HOST = process.env.CASE_HOST || 'host.docker.internal';
 fs.mkdirSync(DATA, { recursive: true });
+// 安全批：原子写（临时文件+rename）+ 上一版 .bak；损坏不静默清零
+let STATE_WARNING = null;
+function atomicWrite(file, text, mode) {
+  try { if (fs.existsSync(file)) { JSON.parse(fs.readFileSync(file, 'utf8')); fs.copyFileSync(file, file + '.bak'); } } catch {}
+  const tmp = file + '.tmp-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
+  fs.writeFileSync(tmp, text, mode ? { mode } : undefined);
+  const fd = fs.openSync(tmp, 'r'); try { fs.fsyncSync(fd); } catch {} fs.closeSync(fd);
+  fs.renameSync(tmp, file);
+  if (mode) try { fs.chmodSync(file, mode); } catch {}
+}
+function loadJsonSafe(file, fallback, label) {
+  if (!fs.existsSync(file)) return fallback();
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
+    const bak = file + '.bak';
+    try { const v = JSON.parse(fs.readFileSync(bak, 'utf8'));
+      STATE_WARNING = `${label}损坏，已从备份 ${path.basename(bak)} 恢复；损坏文件保留未删`;
+      try { fs.copyFileSync(file, file + '.corrupt-' + Date.now()); } catch {}
+      return v; } catch {}
+    try { fs.copyFileSync(file, file + '.corrupt-' + Date.now()); } catch {}
+    STATE_WARNING = `${label}损坏且无可用备份，已保留损坏副本（.corrupt-*），当前以空状态启动，请用「导入进度」恢复`;
+    return fallback();
+  }
+}
+// 随机密钥持久化（数据卷 secrets.json 600）；已有安装（state/案例目录已存在）沿用旧值兼容已初始化的数据库卷
+const SECRETS_FILE = path.join(DATA, 'secrets.json');
+const SECRETS = (() => {
+  const old = loadJsonSafe(SECRETS_FILE, () => null, 'secrets.json');
+  if (old && old.jwt) return old;
+  const legacyInstall = fs.existsSync(STATE_FILE) || fs.existsSync(path.join(DATA, 'case-fastapi')) || fs.existsSync(path.join(DATA, 'case-laravel'));
+  const rnd = (n) => crypto.randomBytes(n).toString('hex');
+  const v = legacyInstall
+    ? { pg: 'lab-local-password', jwt: 'lab-local-secret-at-least-32-chars-long', appKey: 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', db: 'lab-local-password', dbRoot: 'lab-root-password', labMysql: 'labpass', labApp: 'apppass' }
+    : { pg: rnd(18), jwt: rnd(32), appKey: 'base64:' + crypto.randomBytes(32).toString('base64'), db: rnd(18), dbRoot: rnd(18), labMysql: rnd(18), labApp: rnd(18) };
+  atomicWrite(SECRETS_FILE, JSON.stringify(v, null, 2), 0o600);
+  return v;
+})();
+// 本地令牌：只注入同源页面，跨站网页拿不到（SOP）；所有 /api 必须带
+const LAB_TOKEN = crypto.randomBytes(24).toString('hex');
 
 const SUBJECTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'subjects.json'), 'utf8'));
 const GLOSSARY = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'glossary.json'), 'utf8')); } catch { return { terms: [] }; } })();
 const findChapter = (sub, id) => { const s = SUBJECTS.find(x => x.id === sub) || SUBJECTS[0]; return s.chapters.find(c => c.id === id); };
 const CASES = {
   fastapi: { repo: 'https://github.com/Godde3s/taskflow-api.git', commit: '3d0d741', port: 8000, probe: '/health', okStatus: [200],
-    env: { POSTGRES_PASSWORD: 'lab-local-password', JWT_SECRET: 'lab-local-secret-at-least-32-chars-long' } },
+    env: { POSTGRES_PASSWORD: SECRETS.pg, JWT_SECRET: SECRETS.jwt } },
   laravel: { repo: 'https://github.com/Sonish2319/url-shortner.git', commit: '13a8c6e', port: 8000, probe: '/api/me', okStatus: [401],
-    env: { APP_KEY: 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', DB_PASSWORD: 'lab-local-password', DB_ROOT_PASSWORD: 'lab-root-password' } },
+    env: { APP_KEY: SECRETS.appKey, DB_PASSWORD: SECRETS.db, DB_ROOT_PASSWORD: SECRETS.dbRoot } },
   thinkphp: { repo: 'https://github.com/fastadminnet/fastadmin.git', commit: '58f1e1e', port: 8001, probe: '/', okStatus: [200, 302],
-    env: { DB_PASSWORD: 'lab-local-password', DB_ROOT_PASSWORD: 'lab-root-password' } },
+    env: { DB_PASSWORD: SECRETS.db, DB_ROOT_PASSWORD: SECRETS.dbRoot } },
 };
 const caseDir = (name) => path.join(DATA, 'case-' + name);
 
-function loadState() { try { return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); } catch { return { ledger: {}, quiz: {}, tasks: {}, last: null }; } }
-function saveState(s) { fs.writeFileSync(STATE_FILE, JSON.stringify(s, null, 2)); }
+// 写锁：Node 单线程下 load-modify-save 全程同步执行即串行化（await 不插入中间），并发请求不会交错覆盖
+function loadState() { const v = loadJsonSafe(STATE_FILE, () => ({ ledger: {}, quiz: {}, tasks: {}, last: null }), '学习进度 state.json');
+  v.ledger = v.ledger || {}; v.quiz = v.quiz || {}; v.tasks = v.tasks || {}; return v; }
+function saveState(s) { atomicWrite(STATE_FILE, JSON.stringify(s, null, 2)); }
 function mark(node, level) {
   const s = loadState(); const order = { seen: 1, practiced: 2, mastered: 3 };
   if ((order[s.ledger[node]] || 0) < order[level]) s.ledger[node] = level;
@@ -106,8 +147,8 @@ async function waitProbe(name, tries = 30) {
 
 // ===== P0-1 练习库（MySQL/Redis）后端统一拉起 =====
 // 固定容器名、端口不外露、命名卷持久化；密码只在后端注入，不写进 subjects.json 任务脚本。
-const LAB_MYSQL_PASSWORD = process.env.LAB_MYSQL_PASSWORD || 'labpass';
-const LAB_APP_PASSWORD = process.env.LAB_APP_PASSWORD || 'apppass';
+const LAB_MYSQL_PASSWORD = process.env.LAB_MYSQL_PASSWORD || SECRETS.labMysql;
+const LAB_APP_PASSWORD = process.env.LAB_APP_PASSWORD || SECRETS.labApp;
 const LAB_DB = {
   mysql: { name: 'lab-mysql', image: 'mysql:8.4', volume: 'lab-mysql-data:/var/lib/mysql',
     env: ['-e', 'MYSQL_ROOT_PASSWORD=' + LAB_MYSQL_PASSWORD, '-e', 'MYSQL_DATABASE=lab'] },
@@ -164,7 +205,7 @@ async function deliveryBuild(tag, version) {
 }
 async function deliverySwitch(tag) {
   await run('docker', ['rm', '-f', DELIVERY.app], { timeout: 30000 });
-  const r = await run('docker', ['run', '-d', '--name', DELIVERY.app, '-p', `${DELIVERY.port}:80`, `lab-delivery:${tag}`], { timeout: 120000 });
+  const r = await run('docker', ['run', '-d', '--name', DELIVERY.app, '-p', `127.0.0.1:${DELIVERY.port}:80`, `lab-delivery:${tag}`], { timeout: 120000 });
   if (!r.ok) return { ok: false, log: `切换到 ${tag} 失败:\n${r.out.slice(-1200)}` };
   let p; for (let i = 0; i < 15; i++) { p = await deliveryProbe(); if (p.status === 200) break; await sleep(1000); }
   return { ok: p.status === 200, status: p.status, version: (p.body || '').trim() };
@@ -182,7 +223,7 @@ async function p2Nginx(name, port, conf, network) {
   await run('docker', ['rm', '-f', name], { timeout: 30000 });
   const args = ['run', '-d', '--name', name];
   if (network) args.push('--network', network);
-  if (port) args.push('-p', `${port}:80`);
+  if (port) args.push('-p', `127.0.0.1:${port}:80`);
   args.push('nginx:alpine', 'sh', '-c', `printf '%s' '${conf.replace(/'/g, "'\\''")}' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'`);
   return run('docker', args, { timeout: 180000 });
 }
@@ -340,7 +381,7 @@ const P2_ACTIONS = {
   },
   'fault-inject': async () => {
     await run('docker', ['rm', '-f', 'lab-p2-fault'], { timeout: 30000 });
-    const bad = await run('docker', ['run', '-d', '--name', 'lab-p2-fault', '-p', '18082:80', 'nginx:alpine', 'sh', '-c',
+    const bad = await run('docker', ['run', '-d', '--name', 'lab-p2-fault', '-p', '127.0.0.1:18082:80', 'nginx:alpine', 'sh', '-c',
       "printf 'server{listen 80;location /{proxy_pass http://;}}' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'"], { timeout: 120000 });
     await sleep(2000);
     const logs = await run('docker', ['logs', '--tail=20', 'lab-p2-fault'], { timeout: 30000 });
@@ -359,7 +400,7 @@ const P2_ACTIONS = {
   },
   'registry-tag': async () => {
     await run('docker', ['rm', '-f', 'lab-registry'], { timeout: 30000 });
-    let r = await run('docker', ['run', '-d', '--name', 'lab-registry', '-p', '5000:5000', 'registry:2'], { timeout: 180000 });
+    let r = await run('docker', ['run', '-d', '--name', 'lab-registry', '-p', '127.0.0.1:5000:5000', 'registry:2'], { timeout: 180000 });
     if (!r.ok) return { ok: false, log: r.out.slice(-1200) };
     await sleep(3000);
     r = await run('docker', ['tag', 'nginx:alpine', 'localhost:5000/lab-app:lab-v2'], { timeout: 60000 });
@@ -628,7 +669,7 @@ const ACTIONS = {
     await run('docker', ['rm', '-f', 'lab-gateway'], { timeout: 30000 });
     const conf = "server{listen 80;location /{proxy_pass http://api:8000;proxy_connect_timeout 2s;proxy_read_timeout 5s;proxy_next_upstream error timeout;}}";
     const r = await run('docker', ['run', '-d', '--name', 'lab-gateway', '--network', 'case-fastapi_default',
-      '-p', '8080:80', 'nginx:alpine', 'sh', '-c', `printf '%s' '${conf}' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'`], { timeout: 180000 });
+      '-p', '127.0.0.1:8080:80', 'nginx:alpine', 'sh', '-c', `printf '%s' '${conf}' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'`], { timeout: 180000 });
     if (!r.ok) return { ok: false, log: r.out.slice(-1500) };
     let p; for (let i = 0; i < 15; i++) { p = await probeUrl(`http://${HOST}:8080/health`); if (p.ok && p.status === 200) break; await sleep(2000); }
     return { ok: p.status === 200, log: `经网关 GET :8080/health -> ${p.status}\n${p.body}` }; },
@@ -648,7 +689,7 @@ const ACTIONS = {
     return { ok: u.ok, log: '已设内存上限 512m\n' + st.out.trim() }; },
   'registry-cycle': async () => {
     await run('docker', ['rm', '-f', 'lab-registry'], { timeout: 30000 });
-    let r = await run('docker', ['run', '-d', '--name', 'lab-registry', '-p', '5000:5000', 'registry:2'], { timeout: 180000 });
+    let r = await run('docker', ['run', '-d', '--name', 'lab-registry', '-p', '127.0.0.1:5000:5000', 'registry:2'], { timeout: 180000 });
     if (!r.ok) return { ok: false, log: r.out.slice(-1500) };
     await sleep(3000);
     const img = await compose('fastapi', ['images', '-q', 'api'], 30000);
@@ -702,7 +743,21 @@ const AI_PROVIDERS = {
   ollama: { label: '本地 Ollama', baseUrl: 'http://host.docker.internal:11434/v1', model: 'qwen2.5:7b', priceIn: 0, priceOut: 0 },
   custom: { label: '自定义(OpenAI兼容)', baseUrl: '', model: '', priceIn: 0, priceOut: 0 },
 };
-function loadAiCfg() { try { return JSON.parse(fs.readFileSync(AI_CFG_FILE, 'utf8')); } catch { return { provider: 'deepseek', baseUrl: AI_PROVIDERS.deepseek.baseUrl, model: AI_PROVIDERS.deepseek.model, apiKey: '' }; } }
+function loadAiCfg() { const v = loadJsonSafe(AI_CFG_FILE, () => null, 'AI 配置 ai-config.json');
+  return v && v.provider ? v : { provider: 'deepseek', baseUrl: AI_PROVIDERS.deepseek.baseUrl, model: AI_PROVIDERS.deepseek.model, apiKey: '' }; }
+function saveAiCfg(c) { atomicWrite(AI_CFG_FILE, JSON.stringify(c), 0o600); }
+// baseUrl 防偷 key：只允许 https 公网，或白名单本地 http（ollama）；禁内网/元数据地址
+function checkBaseUrl(u) {
+  if (!u) return { ok: true, host: '' };
+  let url; try { url = new URL(u); } catch { return { ok: false, error: 'baseUrl 不是合法 URL' }; }
+  const host = url.hostname.toLowerCase();
+  const localOk = ['localhost', '127.0.0.1', 'host.docker.internal'].includes(host);
+  if (url.protocol === 'http:') return localOk ? { ok: true, host } : { ok: false, error: 'http 只允许本地 ollama（localhost/host.docker.internal），远程必须 https' };
+  if (url.protocol !== 'https:') return { ok: false, error: 'baseUrl 只允许 https（本地 ollama 例外）' };
+  if (localOk || /^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^169\.254\.|^0\./.test(host) || host.endsWith('.local') || host.endsWith('.internal'))
+    return { ok: false, error: '禁止把 key 发往内网/本地 https 地址' };
+  return { ok: true, host };
+}
 function bundledModels() { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'models.json'), 'utf8')); } catch { return { updated: null, models: [] }; } }
 async function refreshModels() { // 每日更新：缓存超24h尝试拉仓库 raw 最新 models.json，失败用内置/缓存
   try {
@@ -860,7 +915,8 @@ function readCaseFiles(root) {
   const walk = (dir, rel) => { if (!fs.existsSync(dir)) return;
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name), r = rel ? rel + '/' + e.name : e.name;
-      if (e.isDirectory()) walk(p, r); else out[r] = fs.readFileSync(p, 'utf8').slice(0, 8000);
+      if (e.isSymbolicLink()) continue;
+      if (e.isDirectory()) walk(p, r); else if (e.isFile()) out[r] = fs.readFileSync(p, 'utf8').slice(0, 8000);
     } };
   walk(root, ''); return out;
 }
@@ -880,11 +936,15 @@ function scanProject(dir) {
   const walk = (d, rel, depth) => { if (depth > 6 || files.length > 4000) return;
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       if (['.git', 'node_modules', 'vendor', '__pycache__'].includes(e.name)) continue;
+      if (e.isSymbolicLink()) continue; // 不跟随符号链接读外部文件
       const p = path.join(d, e.name), r = rel ? rel + '/' + e.name : e.name;
-      if (e.isDirectory()) walk(p, r, depth + 1); else files.push(r);
+      if (e.isDirectory()) walk(p, r, depth + 1); else if (e.isFile()) files.push(r);
     } };
   walk(dir, '', 0);
-  const read = (f) => { try { return fs.readFileSync(path.join(dir, f), 'utf8'); } catch { return ''; } };
+  const read = (f) => { try { const fp = path.join(dir, f);
+      if (fs.lstatSync(fp).isSymbolicLink()) return '';
+      const real = fs.realpathSync(fp); if (!real.startsWith(fs.realpathSync(dir) + path.sep)) return '';
+      return fs.readFileSync(fp, 'utf8'); } catch { return ''; } };
   const manifests = ['composer.json', 'package.json', 'requirements.txt', 'pyproject.toml', 'go.mod', 'pom.xml'].filter(f => files.includes(f));
   const manifestText = manifests.map(read).join('\n');
   const fw = FRAMEWORK_DOCS.find(f => f.match.test(manifestText)) || null;
@@ -907,29 +967,60 @@ function scanProject(dir) {
     admissionNote: admitted ? '符合 RESTful 准入（有明确 HTTP 路由/约定式 API 控制器）'
       : '不符合准入：未扫到足够路由（无路由项目暂不管，先换 RESTful 项目）' };
 }
+const IMPORT_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+function safeImportDir(name) {
+  if (!name || name === '.' || name === '..' || name.includes('..') || !IMPORT_NAME_RE.test(name)) return null;
+  const base = path.resolve(DATA, 'imports');
+  const dir = path.resolve(base, name);
+  return dir.startsWith(base + path.sep) ? dir : null;
+}
 async function importProject(source) {
-  const name = String(source || '').replace(/\.git$/, '').split('/').filter(Boolean).pop()?.replace(/[^\w.-]/g, '') || 'imported';
-  const dir = path.join(DATA, 'imports', name);
+  source = String(source || '').trim();
+  let name = null, cloneUrl = null;
+  const m = source.match(/^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9][A-Za-z0-9_.-]{0,99}?)(?:\.git)?\/?$/);
+  if (m) { // 严格 owner/repo：拒绝 ..、.、空段、编码穿越（% 不在字符集内）
+    if (m[2].includes('..')) return { ok: false, log: '拒绝：仓库名含 ..，疑似路径穿越' };
+    name = m[2]; cloneUrl = `https://github.com/${m[1]}/${m[2]}.git`;
+  } else if (IMPORT_NAME_RE.test(source) && !source.includes('..')) {
+    name = source; // 本地路径名：只认数据卷 imports 目录下已放入的项目
+  } else return { ok: false, log: '只支持 https://github.com/owner/repo 地址，或先把项目放入数据卷 imports/<项目名> 再填项目名。拒绝含 ..、编码或多余路径段的地址' };
+  const dir = safeImportDir(name);
+  if (!dir) return { ok: false, log: '拒绝：项目名不合法或目标目录越界' };
   fs.mkdirSync(path.join(DATA, 'imports'), { recursive: true });
-  if (/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+/.test(source)) {
+  if (cloneUrl) {
     if (!fs.existsSync(path.join(dir, '.git'))) {
-      fs.rmSync(dir, { recursive: true, force: true });
-      const r = await run('git', ['clone', '-q', '--depth', '1', source, dir], { timeout: 300000 });
-      if (!r.ok) return { ok: false, log: '克隆失败（网络/地址问题）:\n' + r.out.slice(-1200) };
+      // 克隆到唯一临时目录，成功才替换；失败不破坏已有项目/数据
+      const tmp = path.join(DATA, 'imports', '.tmp-' + name + '-' + crypto.randomBytes(4).toString('hex'));
+      const r = await run('git', ['clone', '-q', '--depth', '1', cloneUrl, tmp], { timeout: 300000 });
+      if (!r.ok) { fs.rmSync(tmp, { recursive: true, force: true });
+        return { ok: false, log: '克隆失败（网络/地址问题），已有数据未动:\n' + r.out.slice(-1200) }; }
+      const trash = dir + '.old-' + crypto.randomBytes(4).toString('hex');
+      if (fs.existsSync(dir)) fs.renameSync(dir, trash);
+      try { fs.renameSync(tmp, dir); } catch (e) { if (fs.existsSync(trash)) fs.renameSync(trash, dir); throw e; }
+      fs.rmSync(trash, { recursive: true, force: true });
     }
-  } else if (fs.existsSync(path.join(DATA, 'imports', name))) {
-    // 本地路径名：只认数据卷 imports 目录下已放入的项目，不读宿主机任意路径
-  } else return { ok: false, log: '只支持 GitHub 地址，或先把项目放入数据卷 imports/<项目名> 再填项目名' };
+  } else if (!fs.existsSync(dir)) {
+    return { ok: false, log: '只支持 GitHub 地址，或先把项目放入数据卷 imports/<项目名> 再填项目名' };
+  }
   const scan = scanProject(dir);
   const portGuess = scan.stack === 'php' ? 8000 : scan.stack === 'python' ? 8000 : scan.stack === 'go' ? 8080 : 3000;
   const dockerfile = { php: 'FROM php:8.2-fpm-alpine\nWORKDIR /var/www/html\nCOPY . .\nEXPOSE 9000\n',
     python: 'FROM python:3.11-slim\nWORKDIR /app\nCOPY . .\nRUN pip install --no-cache-dir -r requirements.txt || true\nEXPOSE 8000\nCMD ["python","-m","http.server","8000"]\n',
     go: 'FROM golang:1.22-alpine\nWORKDIR /src\nCOPY . .\nRUN go build -o /app . || true\nEXPOSE 8080\nCMD ["/app"]\n',
     node: 'FROM node:20-alpine\nWORKDIR /app\nCOPY . .\nRUN npm install --omit=dev || true\nEXPOSE 3000\nCMD ["node","index.js"]\n' }[scan.stack] || 'FROM alpine:3.20\nCOPY . /app\nCMD ["sleep","3600"]\n';
-  const labDir = path.join(dir, '.lab'); fs.mkdirSync(labDir, { recursive: true });
+  const labDir = path.join(dir, '.lab');
+  if (fs.existsSync(labDir) && fs.lstatSync(labDir).isSymbolicLink())
+    return { ok: false, log: '拒绝：仓库预置了 .lab 符号链接，疑似指向外部目录，已中止（不覆盖任何文件）' };
+  fs.mkdirSync(labDir, { recursive: true });
+  { const realLab = fs.realpathSync(labDir), realDir = fs.realpathSync(dir);
+    if (!(realLab === realDir || realLab.startsWith(realDir + path.sep)))
+      return { ok: false, log: '拒绝：.lab 真实路径在导入目录之外，已中止' };
+    for (const f of ['Dockerfile', 'docker-compose.yml']) { const fp = path.join(labDir, f);
+      if (fs.existsSync(fp) && fs.lstatSync(fp).isSymbolicLink())
+        return { ok: false, log: `拒绝：.lab/${f} 是符号链接，疑似指向外部文件，已中止` }; } }
   fs.writeFileSync(path.join(labDir, 'Dockerfile'), dockerfile);
   fs.writeFileSync(path.join(labDir, 'docker-compose.yml'),
-    `services:\n  app:\n    build:\n      context: ..\n      dockerfile: .lab/Dockerfile\n    ports:\n      - "${portGuess}:${portGuess}"\n    restart: unless-stopped\n`);
+    `services:\n  app:\n    build:\n      context: ..\n      dockerfile: .lab/Dockerfile\n    ports:\n      - "127.0.0.1:${portGuess}:${portGuess}"\n    restart: unless-stopped\n`);
   const chapters = [
     `第1章 认识项目：${scan.framework} 技术栈卡与官方文档 ${scan.doc || '待核实'}`,
     `第2章 路由地图：${scan.routeCount} 条注册路由${scan.conventionControllers.length ? ' + ' + scan.conventionControllers.length + ' 个约定式 API 控制器' : ''}，逐个接口探活`,
@@ -952,16 +1043,20 @@ const api = {
       quiz: c.quiz.map(q => ({ q: q.q, options: q.options })),
       pitfalls: (c.pitfalls || []).map(p => ({ title: p.title, q: p.q, options: p.options })),
       tasks: c.tasks.map(t => t.predict ? { ...t, predict: { q: t.predict.q, options: t.predict.options } } : t) })) })),
-    state: loadState(), reviewDue: dueReviews(), mistakesSummary: mistakesSummary() }),
+    state: loadState(), stateWarning: STATE_WARNING, reviewDue: dueReviews(), mistakesSummary: mistakesSummary() }),
   'GET /api/diff': async (body, query) => { const name = query?.get('case') || 'fastapi';
+    if (!['fastapi', 'laravel', 'thinkphp'].includes(name)) return { ok: false, error: '未知案例（只允许 fastapi/laravel/thinkphp）' };
     return { case: name, notes: DIFF_NOTES[name] || [],
       original: readCaseFiles(path.join(__dirname, 'cases', 'original', name)),
       teaching: readCaseFiles(path.join(__dirname, 'cases', name)) }; },
   'POST /api/import': async (body) => importProject(body.source),
   'POST /api/import/run': async (body) => { // 用户确认后才执行生成的编排
     if (!body.confirm) return { ok: false, log: '未确认，不执行。先看扫描报告与 .lab 草案，确认后再执行。' };
-    const name = String(body.name || '').replace(/[^\w.-]/g, '');
-    const labDir = path.join(DATA, 'imports', name, '.lab');
+    const name = String(body.name || '');
+    const dir = safeImportDir(name);
+    if (!dir) return { ok: false, log: '拒绝：项目名不合法或越界' };
+    const labDir = path.join(dir, '.lab');
+    if (fs.existsSync(labDir) && fs.lstatSync(labDir).isSymbolicLink()) return { ok: false, log: '拒绝：.lab 是符号链接' };
     if (!fs.existsSync(path.join(labDir, 'docker-compose.yml'))) return { ok: false, log: '草案不存在，先扫描项目' };
     const r = await run('docker', ['compose', '-p', 'lab-import-' + name.toLowerCase(), 'up', '-d', '--build'], { cwd: labDir, timeout: 600000 });
     if (!r.ok) return { ok: false, log: '真跑验证失败（生成编排需按日志修，这正是学习环节）:\n' + r.out.slice(-2500) };
@@ -1001,12 +1096,19 @@ const api = {
   'GET /api/ai/config': async () => { const c = loadAiCfg(); return { providers: AI_PROVIDERS, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: !!c.apiKey }; },
   'POST /api/ai/config': async (body) => {
     const c = loadAiCfg();
+    if (body.deleteKey) { c.apiKey = ''; saveAiCfg(c);
+      return { ok: true, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: false, log: '已删除保存的 key' }; }
+    const oldHost = checkBaseUrl(c.baseUrl).host;
     if (body.provider && AI_PROVIDERS[body.provider]) { c.provider = body.provider; if (!body.baseUrl) c.baseUrl = AI_PROVIDERS[body.provider].baseUrl; if (!body.model) c.model = AI_PROVIDERS[body.provider].model; }
-    if (body.baseUrl != null) c.baseUrl = body.baseUrl;
+    if (body.baseUrl != null) c.baseUrl = String(body.baseUrl).trim();
     if (body.model != null) c.model = body.model;
-    if (body.apiKey) c.apiKey = body.apiKey; // key 只存本机数据卷，不进代码不回传
-    fs.writeFileSync(AI_CFG_FILE, JSON.stringify(c));
-    return { ok: true, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: !!c.apiKey };
+    const chk = checkBaseUrl(c.baseUrl);
+    if (!chk.ok) return { ok: false, error: chk.error };
+    let note = '';
+    if (chk.host !== oldHost && c.apiKey && !body.apiKey) { c.apiKey = ''; note = '域名已变化，旧 key 已清空，请为新域名重新填 key（防 key 被发往陌生服务器）'; }
+    if (body.apiKey) c.apiKey = body.apiKey; // key 只存本机数据卷(600)，不进代码不回传
+    saveAiCfg(c);
+    return { ok: true, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: !!c.apiKey, log: note };
   },
   'POST /api/ai/chat': async (body) => {
     const c = loadAiCfg();
@@ -1057,7 +1159,19 @@ const api = {
   },
   'POST /api/position': async (body) => { const s = loadState(); s.last = { subject: body.subject, chapter: body.chapter }; saveState(s); return { ok: true }; },
   'POST /api/skip': async (body) => { const s = loadState(); s.skipped = s.skipped || {}; const k = body.subject + '-' + body.chapter; if (body.undo) delete s.skipped[k]; else s.skipped[k] = true; saveState(s); return { ok: true, skipped: s.skipped }; },
-  'POST /api/reset': async () => { saveState({ ledger: {}, quiz: {}, tasks: {}, last: null, skipped: {} }); return { ok: true }; },
+  'POST /api/reset': async () => { saveState({ ledger: {}, quiz: {}, tasks: {}, last: null, skipped: {} });
+    return { ok: true, log: '进度已清空（无撤销）。AI key 与模型配置保留未删，如需删 key 去 AI 科点「删除 key」' }; },
+  'POST /api/import-state': async (body) => { // 导入进度：校验结构→自动备份当前→恢复
+    const v = body && body.state;
+    if (!v || typeof v !== 'object' || typeof v.ledger !== 'object' || typeof v.tasks !== 'object')
+      return { ok: false, error: '文件不是有效的实验室进度（缺少 ledger/tasks），未做任何改动' };
+    const cur = loadState();
+    const bakFile = path.join(DATA, 'state-before-import-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json');
+    atomicWrite(bakFile, JSON.stringify(cur, null, 2));
+    saveState({ ledger: v.ledger || {}, quiz: v.quiz || {}, tasks: v.tasks || {}, last: v.last || null,
+      skipped: v.skipped || {}, learnedAt: v.learnedAt || {}, review: v.review || {}, mistakes: v.mistakes || [],
+      aiSeen: v.aiSeen || {}, aiScores: v.aiScores || {}, aiMistakes: v.aiMistakes || {}, aiVersions: v.aiVersions || {}, aiUsage: v.aiUsage || null });
+    return { ok: true, log: `进度已恢复。恢复前的进度已自动备份到数据卷 ${path.basename(bakFile)}` }; },
   'GET /api/export': async () => loadState(),
   'POST /api/task': async (body) => {
     const ch = findChapter(body.subject, body.chapter);
@@ -1077,7 +1191,7 @@ const api = {
   },
   'POST /api/case': async (body) => { // 章节页通用案例控制：start/stop/status/logs/probe
     const ch = findChapter(body.subject, body.chapter) || SUBJECTS[0].chapters[1];
-    if (!ACTIONS[body.action]) return { ok: false, log: '未知操作' };
+    if (!['start', 'stop', 'status', 'logs', 'probe'].includes(body.action)) return { ok: false, log: '未知操作（只允许 start/stop/status/logs/probe）' };
     return ACTIONS[body.action](ch);
   },
   'POST /api/quiz': async (body) => {
@@ -1093,24 +1207,39 @@ const api = {
 };
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+function isLoopbackUrl(u) { try { const x = new URL(u); return LOOPBACK_HOSTS.has(x.hostname) || x.hostname === '::1'; } catch { return false; } }
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const key = `${req.method} ${url.pathname}`;
+  const deny = (code, msg) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ ok: false, error: msg })); };
   try {
+    // 防跨站/DNS rebinding：Host 必须回环；Origin/Referer 有则必须回环
+    const hostName = String(req.headers.host || '').replace(/:\d+$/, '');
+    if (!LOOPBACK_HOSTS.has(hostName)) return deny(403, '只允许通过 localhost 访问实验室');
+    for (const h of ['origin', 'referer']) if (req.headers[h] && !isLoopbackUrl(req.headers[h])) return deny(403, '跨站请求已拒绝');
+    if (url.pathname.startsWith('/api/')) {
+      if (req.headers['x-lab-token'] !== LAB_TOKEN) return deny(403, '缺少本地令牌（请从实验室页面操作，不要用外部网页/脚本直调）');
+      if (req.method === 'POST' && !String(req.headers['content-type'] || '').startsWith('application/json'))
+        return deny(415, 'POST 必须 application/json');
+    }
     if (api[key]) {
       let body = {};
       if (req.method === 'POST') {
-        const chunks = []; for await (const ch of req) chunks.push(ch);
+        const chunks = []; let size = 0;
+        for await (const ch of req) { size += ch.length; if (size > 1024 * 1024) return deny(413, '请求体过大（上限 1MB）'); chunks.push(ch); }
         if (chunks.length) body = JSON.parse(Buffer.concat(chunks).toString() || '{}');
       }
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       return res.end(JSON.stringify(await api[key](body, url.searchParams)));
     }
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    const fp = path.join(__dirname, 'public', file);
-    if (!fp.startsWith(path.join(__dirname, 'public')) || !fs.existsSync(fp)) { res.writeHead(404); return res.end('not found'); }
+    const fp = path.resolve(__dirname, 'public', file);
+    if (!fp.startsWith(path.resolve(__dirname, 'public') + path.sep) || !fs.existsSync(fp) || fs.lstatSync(fp).isSymbolicLink()) { res.writeHead(404); return res.end('not found'); }
+    let content = fs.readFileSync(fp);
+    if (file === 'index.html') content = Buffer.from(content.toString('utf8').replace('__LAB_TOKEN__', LAB_TOKEN));
     res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' });
-    res.end(fs.readFileSync(fp));
+    res.end(content);
   } catch (e) {
     res.writeHead(500, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: false, error: String(e.message || e) }));

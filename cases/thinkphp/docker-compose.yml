@@ -13,7 +13,7 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.nginx
-    ports: ["8001:80"]
+    ports: ["127.0.0.1:8001:80"] # 只绑回环：安装页不能被局域网抢先访问，装完也勿改对外
     depends_on: [app]
   mysql:
     image: mysql:8.0

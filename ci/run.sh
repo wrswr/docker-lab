@@ -13,7 +13,7 @@ case "$case_name" in
   fastapi)
     git clone -q https://github.com/Godde3s/taskflow-api.git app && git -C app checkout -q 3d0d741 || fail clone
     cp -r cases/fastapi/* app/
-    export POSTGRES_PASSWORD=ci-test-password JWT_SECRET=ci-test-secret-at-least-32-chars-long
+    export POSTGRES_PASSWORD=$(openssl rand -hex 18) JWT_SECRET=$(openssl rand -hex 32)
     (cd app && docker compose up -d --build) || fail build-up
     ok=0; for i in $(seq 1 30); do curl -fs http://localhost:8000/health >/dev/null && { ok=1; break; }; sleep 2; done
     [ "$ok" = 1 ] || fail health
@@ -22,41 +22,56 @@ case "$case_name" in
     (cd app && docker compose down -v) || true
     # 阶段1：实验室 App 自身验证（构建 agent、启动、经 API 拉起案例并断言）
     (cd app-lab && docker compose up -d --build) || fail lab-up
-    ok=0; for i in $(seq 1 30); do curl -fs http://localhost:7071/api/state >/dev/null && { ok=1; break; }; sleep 2; done
+    ok=0; for i in $(seq 1 30); do curl -fs http://localhost:7071/ >/dev/null && { ok=1; break; }; sleep 2; done
     [ "$ok" = 1 ] || fail lab-state
-    curl -fs http://localhost:7071/api/doctor | grep -q '"docker":"' || fail lab-doctor
-    curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"start"}' | grep -q '"ok":true' || fail lab-case-start
-    ok=0; for i in $(seq 1 30); do curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"probe"}' | grep -q '"ok":true' && { ok=1; break; }; sleep 2; done
+    TOKEN=$(curl -fs http://localhost:7071/ | grep -o "LAB_TOKEN='[a-f0-9]*'" | cut -d"'" -f2)
+    [ -n "$TOKEN" ] || fail lab-token
+    AUTH="X-Lab-Token: $TOKEN"
+    curl -fs -H "$AUTH" http://localhost:7071/api/doctor | grep -q '"docker":"' || fail lab-doctor
+    # 安全批断言：无令牌/跨站Origin/坏Host/非JSON POST/diff穿越/导入.. 全部拒绝
+    [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:7071/api/state)" = 403 ] || fail sec-no-token
+    [ "$(curl -s -o /dev/null -w '%{http_code}' -H "$AUTH" -H 'Origin: https://evil.example' http://localhost:7071/api/state)" = 403 ] || fail sec-origin
+    [ "$(curl -s -o /dev/null -w '%{http_code}' -H "$AUTH" -H 'Host: evil.example' http://localhost:7071/api/state)" = 403 ] || fail sec-host
+    [ "$(curl -s -o /dev/null -w '%{http_code}' -H "$AUTH" -X POST -H 'Content-Type: text/plain' -d '{}' http://localhost:7071/api/reset)" = 415 ] || fail sec-content-type
+    curl -fs -H "$AUTH" 'http://localhost:7071/api/diff?case=../../../data' | grep -q '"ok":false' || fail sec-diff-traversal
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/import -H 'Content-Type: application/json' -d '{"source":"https://github.com/owner/.."}' | grep -q '"ok":false' || fail sec-import-dotdot
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"code"}' | grep -q '"ok":false' || fail sec-case-whitelist
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/ai/config -H 'Content-Type: application/json' -d '{"provider":"custom","baseUrl":"http://192.168.1.5/v1","apiKey":"sk-x"}' | grep -q '"ok":false' || fail sec-baseurl-intranet
+    grep -rq '127.0.0.1:' app-lab/cases/fastapi/docker-compose.yml app-lab/cases/laravel/docker-compose.yml app-lab/cases/thinkphp/docker-compose.yml || fail sec-loopback-ports
+    grep -q 'APP_DEBUG: "false"' app-lab/cases/laravel/docker-compose.yml || fail sec-app-debug
+    grep -q 'name: docker-lab-data' app-lab/docker-compose.yml || fail data-fixed-volume
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"start"}' | grep -q '"ok":true' || fail lab-case-start
+    ok=0; for i in $(seq 1 30); do curl -fs -H "$AUTH" -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"probe"}' | grep -q '"ok":true' && { ok=1; break; }; sleep 2; done
     [ "$ok" = 1 ] || fail lab-probe
 
     # 全章节任务抽验：DNS/数据库/缓存/网关/仓库/小测试
     for t in "4 t4-dns" "6 t6-pg" "6 t6-redis" "7 t7-gateway" "8 t8-fault" "9 t9-stats" "10 t10-registry"; do
       set -- $t
-      curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}" | grep -q '"ok":true' || fail "lab-task-$2"
+      curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}" | grep -q '"ok":true' || fail "lab-task-$2"
     done
-    curl -fs http://localhost:7071/api/state | grep -q '"id":12' || fail lab-chapters
+    curl -fs -H "$AUTH" http://localhost:7071/api/state | grep -q '"id":12' || fail lab-chapters
 
     # P2批次1抽验：Docker主线项目级任务+结业清单
     for t in "1 t1-p2-nonroot-size" "2 t2-p2-cache-slim" "3 t3-p2-env-secret" "3 t3-p2-backup-restore" "4 t4-p2-network-guard" "5 t5-p2-compose-health" "6 t6-p2-db-cache-persist" "7 t7-p2-gateway-route" "8 t8-p2-resilience" "9 t9-p2-fault-inject" "10 t10-p2-registry-tag" "11 t11-p2-topology" "12 t12-p2-delivery-backup" "13 t13-capstone"; do
       set -- $t
-      resp=$(curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}"); echo "$resp" | head -c 1500; echo; echo "$resp" | grep -q '"ok":true' || fail "p2-$2 $(echo "$resp" | head -c 1200)"
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}"); echo "$resp" | head -c 1500; echo; echo "$resp" | grep -q '"ok":true' || fail "p2-$2 $(echo "$resp" | head -c 1200)"
     done
     # AI 科抽验：models 接口 / 规则评分 / 反推题库 / 答案讲解 / 演示任务全跑
-    curl -fs http://localhost:7071/api/models | grep -q '"models"' || fail lab-ai-models
-    curl -fs http://localhost:7071/api/ai/config | grep -q 'deepseek' || fail lab-ai-config
-    curl -fs -X POST http://localhost:7071/api/ai/score -H 'Content-Type: application/json' -d '{"exercise":"ai2-e1","text":"角色：你是PHP审查员。步骤：第一步查注入第二步查XSS。约束：禁止编造。输出格式：JSON {issues:[{line,fix}]}。验收：检查行号齐全。"}' | grep -q '"score":100' || fail lab-ai-score
-    curl -fs http://localhost:7071/api/state > /tmp/state.json || fail lab-ai-state
+    curl -fs -H "$AUTH" http://localhost:7071/api/models | grep -q '"models"' || fail lab-ai-models
+    curl -fs -H "$AUTH" http://localhost:7071/api/ai/config | grep -q 'deepseek' || fail lab-ai-config
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/ai/score -H 'Content-Type: application/json' -d '{"exercise":"ai2-e1","text":"角色：你是PHP审查员。步骤：第一步查注入第二步查XSS。约束：禁止编造。输出格式：JSON {issues:[{line,fix}]}。验收：检查行号齐全。"}' | grep -q '"score":100' || fail lab-ai-score
+    curl -fs -H "$AUTH" http://localhost:7071/api/state > /tmp/state.json || fail lab-ai-state
     grep -q '"reverseBank"' /tmp/state.json || fail lab-ai-reverse
     grep -q 'rev-12' /tmp/state.json || fail lab-ai-reverse-count
     grep -q '"explanation"' /tmp/state.json || fail lab-ai-explain
     for t in "ai 1 ai1-t1" "ai 1 ai1-t2" "ai 2 ai2-t1" "ai 2 ai2-t2" "ai 3 ai3-t1" "ai 3 ai3-t2" "ai 4 ai4-t1" "ai 4 ai4-t2" "ai 5 ai5-t1" "ai 5 ai5-t2" "ai 6 ai6-t1" "ai 6 ai6-t2" "ai 7 ai7-t1" "ai 7 ai7-t2" "ai 8 ai8-t1" "ai 8 ai8-t2" "ai 9 ai9-t1" "ai 9 ai9-t2" "ai 10 ai10-t1" "ai 10 ai10-t2" "ai 11 ai11-t1" "ai 11 ai11-t2" "ai 12 ai12-t1" "ai 12 ai12-t2"; do
       set -- $t
-      curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"
+      curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"
     done
 
     for t in "python 1 py1-t1" "python 1 py1-t2" "python 2 py2-t1" "python 3 py3-t1" "python 3 py3-t2" "python 4 py4-t1" "python 4 py4-t2" "python 5 py5-t1" "python 6 py6-t1" "php 1 php1-t1" "php 1 php1-t2" "php 2 php2-t1" "php 3 php3-t1" "php 4 php4-t1" "php 5 php5-t1" "go 1 go1-t1" "go 2 go2-t1" "go 3 go3-t1" "go 4 go4-t1" "nginx 1 ng1-t1" "nginx 2 ng2-t1" "nginx 3 ng3-t1" "nginx 4 ng4-t1" "mysql 1 my1-t1" "mysql 2 my2-t1" "mysql 3 my3-t1" "mysql 4 my4-t1" "mysql 5 my5-t1" "redis 1 rd1-t1" "redis 2 rd2-t1" "redis 3 rd3-t1" "redis 4 rd4-t1" "shell 1 sh1-t1" "shell 1 sh1-t2" "shell 2 sh2-t1" "shell 2 sh2-t2" "shell 3 sh3-t1" "shell 3 sh3-t2" "shell 4 sh4-t1" "python 6 py6-t2" "php 5 php5-t2" "go 4 go4-t2" "nginx 4 ng4-t2" "mysql 5 my5-t2" "redis 4 rd4-t2" "shell 4 sh4-t2"; do
       set -- $t
-      curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"
+      curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | grep -q '"ok":true' || fail "lab-task-$3"
     done
     # P0 抽验：短 expect 清零 / 删练习库容器+卷后后续章自动起库 / D12 更新回滚链路
     python3 - <<'PYEOF' || fail p0-short-expect
@@ -71,40 +86,40 @@ sys.exit(1 if short or hard else 0)
 PYEOF
     docker rm -f lab-mysql lab-redis >/dev/null 2>&1 || true
     docker volume rm lab-mysql-data lab-redis-data >/dev/null 2>&1 || true
-    curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"mysql","chapter":3,"task":"my3-t1"}' | grep -q '"ok":true' || fail p0-mysql-auto-start
-    curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"redis","chapter":3,"task":"rd3-t1"}' | grep -q '"ok":true' || fail p0-redis-auto-start
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"mysql","chapter":3,"task":"my3-t1"}' | grep -q '"ok":true' || fail p0-mysql-auto-start
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"redis","chapter":3,"task":"rd3-t1"}' | grep -q '"ok":true' || fail p0-redis-auto-start
     for t in t12-deploy t12-release t12-health t12-rollback; do
-      curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":12,\"task\":\"$t\"}" | grep -q '"ok":true' || fail "p0-$t"
+      curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":12,\"task\":\"$t\"}" | grep -q '"ok":true' || fail "p0-$t"
     done
     # P1 抽验：pitfalls 数据/术语表/错因汇总/复测到期逻辑/任务分层
-    curl -fs http://localhost:7071/api/state > /tmp/state.json || fail p1-state
+    curl -fs -H "$AUTH" http://localhost:7071/api/state > /tmp/state.json || fail p1-state
     grep -q '"pitfalls"' /tmp/state.json || fail p1-pitfalls
     grep -q 'localhost 陷阱' /tmp/state.json || fail p1-pitfall-content
     grep -q '"tier":"排错"' /tmp/state.json || fail p1-tier
-    curl -fs http://localhost:7071/api/glossary | grep -q 'Model Context Protocol' || fail p1-glossary
-    curl -fs -X POST http://localhost:7071/api/pitfall -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"index":0,"answer":0}' | grep -q '"explain"' || fail p1-pitfall-grade
-    curl -fs -X POST http://localhost:7071/api/quiz -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"answers":[9,9,9]}' >/dev/null || fail p1-quiz
-    curl -fs http://localhost:7071/api/mistakes | grep -q '"pitfall"' || fail p1-mistakes
-    curl -fs 'http://localhost:7071/api/review?daysAhead=2' | grep -q '复测变式' || fail p1-review-variant
+    curl -fs -H "$AUTH" http://localhost:7071/api/glossary | grep -q 'Model Context Protocol' || fail p1-glossary
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/pitfall -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"index":0,"answer":0}' | grep -q '"explain"' || fail p1-pitfall-grade
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/quiz -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"answers":[9,9,9]}' >/dev/null || fail p1-quiz
+    curl -fs -H "$AUTH" http://localhost:7071/api/mistakes | grep -q '"pitfall"' || fail p1-mistakes
+    curl -fs -H "$AUTH" 'http://localhost:7071/api/review?daysAhead=2' | grep -q '复测变式' || fail p1-review-variant
     # P2批次2抽验：语言/中间件实战加深 + AI真实链路四项
     for t in "python 6 py6-p2-service" "php 5 php5-p2-service" "go 4 go4-p2-service" "nginx 4 ng4-p2-service" "mysql 5 my5-p2-service" "redis 4 rd4-p2-service" "shell 4 sh4-p2-service" "ai 4 ai4-p2-chat" "ai 4 ai4-p2-tools" "ai 7 ai7-p2-rag" "ai 9 ai9-p2-attack"; do
       set -- $t
-      resp=$(curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}"); echo "$resp" | head -c 800; echo; echo "$resp" | grep -q '"ok":true' || fail "p2b2-$3 $(echo "$resp" | head -c 800)"
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}"); echo "$resp" | head -c 800; echo; echo "$resp" | grep -q '"ok":true' || fail "p2b2-$3 $(echo "$resp" | head -c 800)"
     done
     for k in chat rag tools attack; do
-      curl -fs -X POST http://localhost:7071/api/ai/real -H 'Content-Type: application/json' -d "{\"kind\":\"$k\"}" | grep -q '"ok":true' || fail "p2b2-ai-real-$k"
+      curl -fs -H "$AUTH" -X POST http://localhost:7071/api/ai/real -H 'Content-Type: application/json' -d "{\"kind\":\"$k\"}" | grep -q '"ok":true' || fail "p2b2-ai-real-$k"
     done
     # P2批次3抽验：原版/教学版diff + 双模式扔项目学扫描
-    curl -fs 'http://localhost:7071/api/diff?case=fastapi' > /tmp/diff.json || fail p2b3-diff
+    curl -fs -H "$AUTH" 'http://localhost:7071/api/diff?case=fastapi' > /tmp/diff.json || fail p2b3-diff
     grep -q 'alembic' /tmp/diff.json || fail p2b3-diff-notes
     grep -q 'docs.docker.com' /tmp/diff.json || fail p2b3-diff-doc
-    curl -fs 'http://localhost:7071/api/diff?case=thinkphp' | grep -q '教学版' || fail p2b3-diff-thinkphp
-    resp=$(curl -fs -X POST http://localhost:7071/api/import -H 'Content-Type: application/json' -d '{"source":"https://github.com/Godde3s/taskflow-api"}'); echo "$resp" | head -c 800; echo
+    curl -fs -H "$AUTH" 'http://localhost:7071/api/diff?case=thinkphp' | grep -q '教学版' || fail p2b3-diff-thinkphp
+    resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/import -H 'Content-Type: application/json' -d '{"source":"https://github.com/Godde3s/taskflow-api"}'); echo "$resp" | head -c 800; echo
     echo "$resp" | grep -q '"admitted":true' || fail "p2b3-import-admitted $(echo "$resp" | head -c 800)"
     echo "$resp" | grep -q 'FastAPI' || fail p2b3-import-framework
     echo "$resp" | grep -q '.lab' || fail p2b3-import-draft
     # 排查能力抽验：案例计数下限 + 排查教练评分 + 故障注入真跑恢复
-    curl -fs http://localhost:7071/api/state > /tmp/state.json || fail ts-state
+    curl -fs -H "$AUTH" http://localhost:7071/api/state > /tmp/state.json || fail ts-state
     python3 - <<'PY' || fail ts-counts
 import json
 d=json.load(open('/tmp/state.json'))
@@ -117,21 +132,21 @@ for s in d['subjects']:
 assert sum(len(s['troubleshooting']) for s in d['subjects'])>=140
 print('ts-counts-ok')
 PY
-    curl -fs http://localhost:7071/api/coach | grep -q 'coach-site-down' || fail coach-list
-    curl -fs -X POST http://localhost:7071/api/coach/score -H 'Content-Type: application/json' -d '{"id":"coach-502","order":[0,1,2,3,4]}' | grep -q '"score":100' || fail coach-score
+    curl -fs -H "$AUTH" http://localhost:7071/api/coach | grep -q 'coach-site-down' || fail coach-list
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/coach/score -H 'Content-Type: application/json' -d '{"id":"coach-502","order":[0,1,2,3,4]}' | grep -q '"score":100' || fail coach-score
     for spec in "docker 9 fault-docker-exit" "docker 9 fault-docker-502" "docker 9 fault-docker-volume" "python 5 fault-python-env" "php 1 fault-php-white" "go 4 fault-go-build" "nginx 4 fault-nginx-conf" "mysql 5 fault-mysql-pass" "redis 4 fault-redis-down" "shell 3 fault-shell-crlf" "ai 9 fault-ai-inject"; do
       set -- $spec
-      resp=$(curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\",\"predictAnswer\":1}"); echo "$resp" | head -c 800; echo
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\",\"predictAnswer\":1}"); echo "$resp" | head -c 800; echo
       echo "$resp" | grep -q '"ok":true' || fail "fault-$3 $(echo "$resp" | head -c 800)"
     done
-    curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":9,"task":"fault-docker-exit","predictAnswer":0}' | grep -q '"ok":false' || fail fault-wrong-choice
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":9,"task":"fault-docker-exit","predictAnswer":0}' | grep -q '"ok":false' || fail fault-wrong-choice
     # 服务器与电脑配置科抽验：10章任务全跑 + DNS故障演练 + 计数
     for t in "server 1 sv1-t1" "server 1 sv1-t2" "server 2 sv2-t1" "server 2 sv2-t2" "server 3 sv3-t1" "server 3 sv3-t2" "server 4 sv4-t1" "server 4 sv4-t2" "server 5 sv5-t1" "server 5 sv5-t2" "server 6 sv6-t1" "server 6 sv6-t2" "server 6 sv6-t3" "server 7 sv7-t1" "server 7 sv7-t2" "server 8 sv8-t1" "server 8 sv8-t2" "server 9 sv9-t1" "server 9 sv9-t2" "server 10 sv10-t1"; do
       set -- $t
-      resp=$(curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}"); echo "$resp" | head -c 600; echo; echo "$resp" | grep -q '"ok":true' || fail "server-task-$3 $(echo "$resp" | head -c 600)"
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}"); echo "$resp" | head -c 600; echo; echo "$resp" | grep -q '"ok":true' || fail "server-task-$3 $(echo "$resp" | head -c 600)"
     done
-    resp=$(curl -fs -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"server","chapter":10,"task":"fault-server-dns","predictAnswer":1}'); echo "$resp" | head -c 800; echo; echo "$resp" | grep -q '"ok":true' || fail "server-fault-dns $(echo "$resp" | head -c 800)"
-    curl -fs http://localhost:7071/api/glossary | grep -q 'DNS Resolution' || fail server-glossary
+    resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"server","chapter":10,"task":"fault-server-dns","predictAnswer":1}'); echo "$resp" | head -c 800; echo; echo "$resp" | grep -q '"ok":true' || fail "server-fault-dns $(echo "$resp" | head -c 800)"
+    curl -fs -H "$AUTH" http://localhost:7071/api/glossary | grep -q 'DNS Resolution' || fail server-glossary
     python3 - <<'PYEOF' || fail server-counts
 import json
 subs=json.load(open('app-lab/subjects.json'))
@@ -140,13 +155,13 @@ assert len(s['chapters'])==10 and len(s['troubleshooting'])>=15
 assert all(len(c['quiz'])==3 and all(q.get('explain') for q in c['quiz']) and c['pitfalls'] and c['cheat'] for c in s['chapters'])
 print('server-counts-ok')
 PYEOF
-    curl -fs -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     (cd app-lab && docker compose down -v) || true
     ;;
   laravel)
     git clone -q https://github.com/Sonish2319/url-shortner.git app && git -C app checkout -q 13a8c6e || fail clone
     cp -r cases/laravel/* app/
-    export APP_KEY='base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' DB_PASSWORD=ci-test-password DB_ROOT_PASSWORD=ci-root-password
+    export APP_KEY="base64:$(openssl rand -base64 32)" DB_PASSWORD=$(openssl rand -hex 18) DB_ROOT_PASSWORD=$(openssl rand -hex 18)
     (cd app && docker compose up -d --build) || fail build-up
     ok=0; for i in $(seq 1 20); do (cd app && docker compose exec -T app php artisan migrate --force) && { ok=1; break; }; sleep 5; done; [ "$ok" = 1 ] || fail migrate
     code=$(curl -s -H 'Accept: application/json' -o /tmp/resp.txt -w '%{http_code}' http://localhost:8000/api/me)
@@ -156,7 +171,7 @@ PYEOF
   thinkphp)
     git clone -q https://github.com/fastadminnet/fastadmin.git app && git -C app checkout -q 58f1e1e || fail clone
     cp -r cases/thinkphp/* app/
-    export DB_PASSWORD=ci-test-password DB_ROOT_PASSWORD=ci-root-password
+    export DB_PASSWORD=$(openssl rand -hex 18) DB_ROOT_PASSWORD=$(openssl rand -hex 18)
     (cd app && docker compose up -d --build) || fail build-up
     code=000; for i in $(seq 1 30); do code=$(curl -s -o /tmp/resp.txt -w '%{http_code}' http://localhost:8001/); code=${code:-000}; [ "$code" != "000" ] && [ "$code" != "502" ] && break; sleep 2; done
     echo "::notice title=thinkphp-assert::GET / -> $code $(head -c 300 /tmp/resp.txt)"

@@ -28,7 +28,7 @@ label{display:block;margin:5px 0;cursor:pointer}a{color:var(--accent)}
 </style></head><body>
 <header><h1 style='cursor:pointer' onclick='renderHome()'>🐳 学习实验室</h1><span id="doctor" class="muted">环境检测中…</span></header>
 <main id='main' style='display:none'>
-<section><div class="card"><h2 id="subj-title">章节目录</h2><input id="q" placeholder="搜章节…" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="refresh(true)"><div id="chapters"></div><p><button class="ghost" onclick="exportState()">导出进度</button><button class="ghost" onclick="resetState()">重置进度</button></p></div>
+<section><div class="card"><h2 id="subj-title">章节目录</h2><input id="q" placeholder="搜章节…" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="refresh(true)"><div id="chapters"></div><p><button class="ghost" onclick="exportState()">导出进度</button><button class="ghost" onclick="document.getElementById('imp-state-file').click()">导入进度</button><input type="file" id="imp-state-file" accept=".json,application/json" style="display:none" onchange="importStateFile(this)"><button class="ghost" onclick="resetState()">重置进度</button></p><p id="state-warn" class="warn"></p></div>
 <div class="card"><h2>知识账本</h2><div id="ledger"></div>
 <p class="muted">状态：未接触 → 见过 → 练过 → 掌握。跨章节跨项目累积，不清零。</p></div></section>
 <section id="content"></section>
@@ -39,9 +39,10 @@ const $=id=>document.getElementById(id);
 let DATA=null, CUR=1, SUB='docker';
 const subj=()=>DATA.subjects.find(s=>s.id===SUB);
 const chapters=()=>subj().chapters;
-async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return r.json()}
+const LAB_TOKEN='__LAB_TOKEN__';
+async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{'Content-Type':'application/json','X-Lab-Token':LAB_TOKEN},body:body?JSON.stringify(body):undefined});return r.json()}
 async function refresh(keep){
- DATA=await api('/api/state');
+ DATA=await api('/api/state'); if(DATA.stateWarning&&$('state-warn'))$('state-warn').textContent='⚠️ '+DATA.stateWarning;
  const names={seen:'见过',practiced:'练过',mastered:'掌握'};
  const kw=($('q')?.value||'').trim();$('subj-title').textContent=subj().icon+' '+subj().title;$('chapters').innerHTML=chapters().filter(c=>!kw||(c.title+c.goal).includes(kw)).map(c=>{
    const done=c.tasks.filter(t=>DATA.state.tasks[t.id]).length;
@@ -146,14 +147,20 @@ async function coachSubmit(id){const r=await api('/api/coach/score','POST',{id,o
  if(!r.ok){show('coach-out-'+id,'❌ '+(r.error||''));return}
  show('coach-out-'+id,`得分 ${r.score}/100\n正确顺序：${r.correctOrder.map((s,i)=>(i+1)+'. '+s).join(' → ')}\n讲解：${r.explain}`);}
 async function exportState(){const s=await api('/api/export');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='lab-progress.json';a.click()}
-async function resetState(){if(confirm('确定清空全部学习进度？')){await api('/api/reset','POST',{});refresh();}}
+async function importStateFile(input){const f=input.files[0];input.value='';if(!f)return;let v;try{v=JSON.parse(await f.text())}catch{alert('文件不是合法 JSON，未做任何改动');return}
+ if(!v||typeof v.ledger!=='object'||typeof v.tasks!=='object'){alert('这不是实验室进度文件（缺少 ledger/tasks），未做任何改动');return}
+ if(!confirm('确认恢复这份进度？当前进度会先自动备份到数据卷，再被这份覆盖。'))return;
+ const r=await api('/api/import-state','POST',{state:v});alert(r.ok?r.log:('恢复失败：'+(r.error||'')));if(r.ok)refresh();}
+async function resetState(){if(!confirm('重置前建议先点「导出进度」备份。确定清空全部学习进度？清空后无撤销！（AI key 保留不删）'))return;
+ const r=await api('/api/reset','POST',{});alert(r.log||'已重置');refresh();}
 
 const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
 let AICFG=null;
 async function loadAiCfg(){AICFG=await api('/api/ai/config');const sel=$('ai-provider');if(sel){sel.innerHTML=Object.entries(AICFG.providers).map(([k,v])=>`<option value="${k}" ${k===AICFG.provider?'selected':''}>${v.label}</option>`).join('');$('ai-base').value=AICFG.baseUrl||'';$('ai-model').value=AICFG.model||'';$('ai-key').placeholder=AICFG.hasKey?'已保存 key（留空不改）':'填 API key（只存本机）';}}
 async function saveAiCfg(){const provider=$('ai-provider').value;const preset=AICFG.providers[provider];
  const r=await api('/api/ai/config','POST',{provider,baseUrl:$('ai-base').value||preset.baseUrl,model:$('ai-model').value||preset.model,apiKey:$('ai-key').value});
- $('ai-cfg-out').textContent='已保存：'+r.provider+' / '+r.model+(r.hasKey?'（已填key）':'（无key，离线模拟）');loadAiCfg();}
+ $('ai-cfg-out').textContent=r.ok?('已保存：'+r.provider+' / '+r.model+(r.hasKey?'（已填key）':'（无key，离线模拟）')+(r.log?' ⚠️'+r.log:'')):('保存失败：'+(r.error||''));loadAiCfg();}
+async function deleteAiKey(){if(!confirm('删除已保存的 API key？删后走离线模拟，可重新填。'))return;const r=await api('/api/ai/config','POST',{deleteKey:true});$('ai-cfg-out').textContent=r.log||'已删除';loadAiCfg();}
 function aiProviderChange(){const preset=AICFG.providers[$('ai-provider').value];$('ai-base').value=preset.baseUrl;$('ai-model').value=preset.model;}
 async function aiChatTest(){show('ai-chat-out','调用中…');const r=await api('/api/ai/chat','POST',{prompt:'用一句话介绍你自己'});
  show('ai-chat-out',(r.ok?r.content:'❌ '+r.error)+`\n[用量 ${JSON.stringify(r.usage||{})} 费用约 ¥${(r.costYuan||0).toFixed(4)}${r.offline?' 离线模拟':''}]`);}
@@ -184,7 +191,7 @@ function aiCards(c){setTimeout(loadAiCfg,0);
  <input id="ai-base" placeholder="接口地址 baseUrl" style="width:320px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
  <input id="ai-model" placeholder="模型名" style="width:180px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
  <input id="ai-key" type="password" placeholder="API key" style="width:200px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
- <p><button onclick="saveAiCfg()">保存模型配置</button><button class="ghost" onclick="aiChatTest()">测试调用一次</button> <span id="ai-cfg-out" class="muted"></span></p>
+ <p><button onclick="saveAiCfg()">保存模型配置</button><button class="ghost" onclick="deleteAiKey()">删除已保存 key</button><button class="ghost" onclick="aiChatTest()">测试调用一次</button> <span id="ai-cfg-out" class="muted"></span></p>
  <pre id="ai-chat-out" style="display:none"></pre></div>
  <div class="card"><h2>🔌 AI 真实链路（填key真调，无key离线模拟）</h2>
  <p class="muted">真调对话处理429/超时重试并展示usage费用；真实文档RAG带出处+评测命中率；函数调用本地执行回喂；提示注入攻防复现拦截。</p>
@@ -265,7 +272,7 @@ async function doImport(){show('imp-out','克隆并扫描中…');const r=await 
  if(!r.ok){show('imp-out','❌ '+(r.log||r.error));return} IMPORTED=r;
  show('imp-out',r.log+'\n技术栈卡: '+r.scan.framework+' 官方文档 '+(r.scan.doc||'待核实')+'\n准入: '+r.scan.admissionNote+'\n路由样本: '+r.scan.routes.slice(0,10).map(x=>x.route).join(', ')+'\n章节拆解:\n'+r.chapters.join('\n')+'\n'+r.semantic+'\n草案: '+r.draft);
  $('imp-run').style.display='inline-block';}
-async function doImportRun(){if(!confirm('确认执行 .lab 生成的编排？将构建并启动容器。'))return;
+async function doImportRun(){if(!confirm('确认执行 .lab 生成的编排？这会真跑该仓库的代码（容器内、端口只绑本机）。只对你信任的仓库执行。'))return;
  show('imp-out','构建启动中，首次拉镜像可能几分钟…');
  const r=await api('/api/import/run','POST',{name:IMPORTED.name,confirm:true});
  show('imp-out',(r.ok?'✅ ':'❌ ')+r.log);}
