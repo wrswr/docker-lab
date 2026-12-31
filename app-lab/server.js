@@ -126,15 +126,30 @@ async function ensureCase(name) {
   fs.cpSync(path.join(__dirname, 'cases', name), dir, { recursive: true }); // 覆盖教学版编排
   return { ok: true, out: `案例 ${name} 就绪（固定 commit ${CASES[name].commit} + 教学版编排）` };
 }
-async function probeCase(name, pathname) {
-  const c = CASES[name];
-  try {
-    const res = await fetch(`http://${HOST}:${c.port}${pathname || c.probe}`,
-      { headers: { Accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(4000) });
-    return { ok: c.okStatus.includes(res.status), status: res.status, body: (await res.text()).slice(0, 400) };
-  } catch (e) { return { ok: false, status: 0, body: String(e.cause?.code || e.message) }; }
+// 探活走目标容器网络命名空间：端口只绑宿主机回环时，实验室容器经 host 网关探不通，也不该为探活放松绑定
+async function probeViaContainer(container, port, pathname) {
+  const script = "import urllib.request,urllib.error,sys\n"
+    + "req=urllib.request.Request(sys.argv[1],headers={'Accept':'application/json'})\n"
+    + "class NoRedir(urllib.request.HTTPRedirectHandler):\n"
+    + " def redirect_request(self,*a,**k): return None\n"
+    + "op=urllib.request.build_opener(NoRedir)\n"
+    + "try:\n r=op.open(req,timeout=4); print(r.status); print(r.read().decode('utf-8','replace')[:400])\n"
+    + "except urllib.error.HTTPError as e:\n print(e.code); print(e.read().decode('utf-8','replace')[:400])\n"
+    + "except Exception as e:\n print(0); print(e)\n";
+  const r = await run('docker', ['run', '--rm', '--network', 'container:' + container, 'python:3.11-slim',
+    'python', '-c', script, `http://127.0.0.1:${port}${pathname}`], { timeout: 120000 });
+  const lines = r.out.split('\n'); const status = parseInt(lines[0], 10) || 0;
+  return { ok: status > 0 && status < 500, status, body: lines.slice(1).join('\n').slice(0, 400) };
 }
-async function probeUrl(url) {
+const CASE_SVC = { fastapi: ['api', 8000], laravel: ['nginx', 80], thinkphp: ['nginx', 80] };
+async function probeCase(name, pathname) {
+  const c = CASES[name]; const [svc, port] = CASE_SVC[name];
+  const id = (await compose(name, ['ps', '-q', svc], 30000)).out.trim().split('\n')[0];
+  if (!id) return { ok: false, status: 0, body: '案例容器未运行' };
+  const p = await probeViaContainer(id, port, pathname || c.probe);
+  return { ...p, ok: c.okStatus.includes(p.status) };
+}
+async function probeUrl(url) { // 仅用于外部/通用 URL；本机容器探活用 probeViaContainer
   try {
     const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(4000) });
     return { ok: res.status < 500, status: res.status, body: (await res.text()).slice(0, 300) };
@@ -194,7 +209,7 @@ async function ensureLabDb(kind) {
 
 // ===== P0-2 客户交付演练：部署 v1 → 备份+更新 v2 → 健康检查 → 回滚 v1 =====
 const DELIVERY = { app: 'lab-delivery-app', port: 18080, dir: path.join(DATA, 'deploy-lab') };
-async function deliveryProbe() { return probeUrl(`http://${HOST}:${DELIVERY.port}/version.txt`); }
+async function deliveryProbe() { return probeViaContainer(DELIVERY.app, 80, '/version.txt'); }
 async function deliveryBuild(tag, version) {
   fs.mkdirSync(DELIVERY.dir, { recursive: true });
   fs.writeFileSync(path.join(DELIVERY.dir, 'Dockerfile'),
@@ -217,7 +232,12 @@ const P2 = { dir: path.join(DATA, 'p2') };
 fs.mkdirSync(P2.dir, { recursive: true });
 const p2log = (title, lines) => title + '\n' + lines.join('\n');
 async function imageSize(img) { let r = await run('docker', ['image', 'inspect', '-f', '{{.Size}}', img], { timeout: 60000 }); if (!r.ok) { await run('docker', ['pull', img], { timeout: 300000 }); r = await run('docker', ['image', 'inspect', '-f', '{{.Size}}', img], { timeout: 60000 }); } return r.ok ? Number(r.out.trim()) : 0; }
-async function p2Probe(port, pathname = '/') { return probeUrl(`http://${HOST}:${port}${pathname}`); }
+async function p2Probe(port, pathname = '/') {
+  const names = { 18081: ['lab-p2-gateway', 'lab-fault-gw'], 18082: ['lab-p2-fault'] }[port] || [];
+  let p = { ok: false, status: 0, body: '未知探活端口' };
+  for (const n of names) { p = await probeViaContainer(n, 80, pathname); if (p.status) break; }
+  return p;
+}
 async function p2Wait(port, pathname = '/', tries = 20) { let p; for (let i = 0; i < tries; i++) { p = await p2Probe(port, pathname); if (p.status === 200) break; await sleep(1000); } return p; }
 async function p2Nginx(name, port, conf, network) {
   await run('docker', ['rm', '-f', name], { timeout: 30000 });
@@ -671,14 +691,14 @@ const ACTIONS = {
     const r = await run('docker', ['run', '-d', '--name', 'lab-gateway', '--network', 'case-fastapi_default',
       '-p', '127.0.0.1:8080:80', 'nginx:alpine', 'sh', '-c', `printf '%s' '${conf}' > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'`], { timeout: 180000 });
     if (!r.ok) return { ok: false, log: r.out.slice(-1500) };
-    let p; for (let i = 0; i < 15; i++) { p = await probeUrl(`http://${HOST}:8080/health`); if (p.ok && p.status === 200) break; await sleep(2000); }
+    let p; for (let i = 0; i < 15; i++) { p = await probeViaContainer('lab-gateway', 80, '/health'); if (p.ok && p.status === 200) break; await sleep(2000); }
     return { ok: p.status === 200, log: `经网关 GET :8080/health -> ${p.status}\n${p.body}` }; },
   'fault-cycle': async () => {
     await ACTIONS['gateway']();
     await compose('fastapi', ['stop', 'api'], 60000); await sleep(1000);
-    const down = await probeUrl(`http://${HOST}:8080/health`);
+    const down = await probeViaContainer('lab-gateway', 80, '/health');
     await compose('fastapi', ['start', 'api'], 60000);
-    let up; for (let i = 0; i < 20; i++) { up = await probeUrl(`http://${HOST}:8080/health`); if (up.status === 200) break; await sleep(2000); }
+    let up; for (let i = 0; i < 20; i++) { up = await probeViaContainer('lab-gateway', 80, '/health'); if (up.status === 200) break; await sleep(2000); }
     return { ok: down.status !== 200 && up.status === 200, log: `停 api 后网关 -> ${down.status}（预期非200，通常502）；恢复 api 后 -> ${up.status}（预期 200）` }; },
   'resource-limit': async () => {
     const ps = await compose('fastapi', ['ps', '-q', 'api'], 30000);
