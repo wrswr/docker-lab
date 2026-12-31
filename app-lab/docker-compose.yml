@@ -8,3 +8,4 @@ services:
     extra_hosts: ["host.docker.internal:host-gateway"]
 volumes:
   lab-data:
+    name: docker-lab-data # 固定卷名：换目录解压/改文件夹名进度不丢（旧卷迁移见 docs/启动与使用.md）
