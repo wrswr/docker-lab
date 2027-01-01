@@ -94,6 +94,15 @@ let SECRETS = (() => {
 // 本地令牌：只注入同源页面，跨站网页拿不到（SOP）；所有 /api 必须带
 const LAB_TOKEN = crypto.randomBytes(24).toString('hex');
 
+// 体验批:内存日志环(界面可见)+长任务状态+Docker资源互斥
+const LOG_BUF=[];function labLog(msg){const line=new Date().toISOString()+' '+msg;LOG_BUF.push(line);if(LOG_BUF.length>300)LOG_BUF.splice(0,LOG_BUF.length-300);console.log(line);}
+let CURRENT_JOB=null;
+async function withJob(label,fn){if(CURRENT_JOB)return{ok:false,busy:true,error:'已有任务执行中：'+CURRENT_JOB.label+'（已等 '+Math.round((Date.now()-CURRENT_JOB.startedAt)/1000)+' 秒），等它结束再点，避免并发抢容器/端口。',log:'已有任务执行中：'+CURRENT_JOB.label};
+ CURRENT_JOB={label,startedAt:Date.now()};labLog('开始 '+label);
+ try{const r=await fn();labLog('结束 '+label+' ok='+(r&&r.ok));return r;}
+ catch(e){labLog('失败 '+label+' '+(e.message||e));throw e;}
+ finally{CURRENT_JOB=null;}}
+
 const SUBJECTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'subjects.json'), 'utf8'));
 const GLOSSARY = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'glossary.json'), 'utf8')); } catch { return { terms: [] }; } })();
 const findChapter = (sub, id) => { const s = SUBJECTS.find(x => x.id === sub) || SUBJECTS[0]; return s.chapters.find(c => c.id === id); };
@@ -1241,8 +1250,8 @@ const api = {
     return { case: name, notes: DIFF_NOTES[name] || [],
       original: readCaseFiles(path.join(__dirname, 'cases', 'original', name)),
       teaching: readCaseFiles(path.join(__dirname, 'cases', name)) }; },
-  'POST /api/import': async (body) => importProject(body.source, { command: body.command, port: body.port }),
-  'POST /api/import/run': async (body) => { // 用户确认后才执行；构建+容器存活+HTTP探活全过才算成功
+  'POST /api/import': async (body) => withJob('导入扫描', () => importProject(body.source, { command: body.command, port: body.port })),
+  'POST /api/import/run': async (body) => withJob('导入项目真跑验证', async () => { // 用户确认后才执行；构建+容器存活+HTTP探活全过才算成功
     if (!body.confirm) return { ok: false, log: '未确认，不执行。先看扫描报告与 .lab 草案，确认后再执行。' };
     const name = String(body.name || '');
     const dir = safeImportDir(name);
@@ -1279,7 +1288,7 @@ const api = {
       return { ok: false, log: `真跑验证失败【探活环节】：HTTP :${meta.port}${meta.probePath || '/'} -> ${probe.status || '无响应'}（容器活着但应用没就绪/端口不对）。日志:\n` + lg.out.slice(-2000) };
     }
     return { ok: true, log: `真跑验证通过：构建✅ 容器存活✅ HTTP探活 :${meta.port}${meta.probePath || '/'} -> ${probe.status}（4xx 也算应用已响应，路由是否正确看接口清单）\n响应片段: ${(probe.body || '').slice(0, 300)}` };
-  },
+  }),
   'GET /api/glossary': async () => GLOSSARY,
   'GET /api/mistakes': async () => mistakesSummary(),
   'GET /api/review': async (body, query) => ({ due: dueReviews(Number(query?.get('daysAhead') || 0)) }),
@@ -1331,7 +1340,11 @@ const api = {
   'GET /api/doctor': async () => {
     const v = await run('docker', ['version', '--format', '{{.Server.Version}}'], { timeout: 15000 });
     const c = await run('docker', ['compose', 'version', '--short'], { timeout: 15000 });
-    return { docker: v.ok ? v.out.trim() : null, compose: c.ok ? c.out.trim() : null, error: v.ok ? null : (v.out.slice(-300) || 'docker 命令无响应') };
+    const err=v.ok?null:(v.out.slice(-300)||'docker 命令无响应');
+    let hint=null;
+    if(!v.ok)hint=/Cannot connect|daemon|sock|permission denied/i.test(err||'')?'Docker 守护进程没跑或无权限：打开 Docker Desktop 等鲸鱼图标变绿；Linux 检查 systemctl status docker 与当前用户 docker 组权限（注意 docker 组≈root）。':/not found|ENOENT|executable file not found/i.test(err||'')?'没找到 docker 命令：先装 Docker Desktop（Windows/Mac）或 docker.io（Linux），装完重开实验室。':/Cannot connect|daemon|sock|permission denied/i.test(err||'')?'Docker 守护进程没跑或无权限：打开 Docker Desktop 等鲸鱼图标变绿；Linux 检查 systemctl status docker 与当前用户 docker 组权限（注意 docker 组≈root）。':'Docker 未连通：先确认 Docker Desktop 已启动，再刷新本页；仍不行看下方原始错误搜排错库。';
+    else if(!c.ok)hint='Docker 通但 Compose 插件不可用：升级 Docker Desktop，或装 docker-compose-plugin 后刷新。';
+    return { docker: v.ok ? v.out.trim() : null, compose: c.ok ? c.out.trim() : null, error: err, hint };
   },
 
 
@@ -1464,7 +1477,7 @@ const api = {
       aiSeen: v.aiSeen || {}, aiScores: v.aiScores || {}, aiMistakes: v.aiMistakes || {}, aiVersions: v.aiVersions || {}, aiUsage: v.aiUsage || null });
     return { ok: true, log: `进度已恢复。恢复前的进度已自动备份到数据卷 ${path.basename(bakFile)}` }; },
   'GET /api/export': async () => loadState(),
-  'POST /api/task': async (body) => {
+  'POST /api/task': async (body) => withJob('任务 '+(body.task||''), async () => {
     const ch = findChapter(body.subject, body.chapter);
     const task = ch && ch.tasks.find(t => t.id === body.task);
     if (!task || !ACTIONS[task.action]) return { ok: false, log: '未知任务' };
@@ -1479,12 +1492,39 @@ const api = {
     if (r.ok && !r.reading && !task.reading) { const s = loadState(); s.tasks[task.id] = true; saveState(s); mark(task.node, 'practiced'); }
     else recordMistake(body.subject, body.chapter, 'task', task.id, '任务未通过: ' + task.label);
     return { ...r, predict };
-  },
+  }),
   'POST /api/case': async (body) => { // 章节页通用案例控制：start/stop/status/logs/probe
     const ch = findChapter(body.subject, body.chapter) || SUBJECTS[0].chapters[1];
     if (!['start', 'stop', 'status', 'logs', 'probe'].includes(body.action)) return { ok: false, log: '未知操作（只允许 start/stop/status/logs/probe）' };
-    return ACTIONS[body.action](ch);
+    return withJob('案例 '+body.action, () => ACTIONS[body.action](ch));
   },
+  'GET /api/job': async () => ({ job: CURRENT_JOB ? { label: CURRENT_JOB.label, startedAt: CURRENT_JOB.startedAt, elapsedSec: Math.round((Date.now()-CURRENT_JOB.startedAt)/1000) } : null }),
+  'GET /api/logs': async () => ({ ok: true, lines: LOG_BUF.slice(-200) }),
+  'GET /api/resources': async () => {
+    const ps=await run('docker',['ps','-a','--format','{{.Names}}\t{{.Status}}\t{{.Image}}'],{timeout:30000});
+    const df=await run('docker',['system','df'],{timeout:30000});
+    const containers=ps.ok?ps.out.trim().split('\n').filter(Boolean).map(l=>{const [name,status,image]=l.split('\t');return{name,status,image};}).filter(c=>/^lab-|^lab-import-/.test(c.name)):[];
+    return { ok: ps.ok, containers, disk: df.ok?df.out.trim():'', error: ps.ok?null:'Docker 未连通，无法列残留资源。先启动 Docker Desktop。',
+      note:'清理只删实验室容器/网络/lab 镜像，不删学习进度卷 docker-lab-data 与数据库卷。' }; },
+  'POST /api/cleanup': async (body) => withJob('清理残留资源', async () => {
+    if(!body.confirm)return{ok:false,error:'未确认，不清理。',log:'未确认，不清理。'};
+    const logs=[];
+    const ps=await run('docker',['ps','-aq','--filter','name=lab-'],{timeout:30000});
+    const ids=ps.ok?ps.out.trim().split('\n').filter(Boolean):[];
+    // 按名字精确过滤，避免误删用户同名前缀容器:逐个 inspect 名字
+    let removed=0;
+    for(const id of ids){const n=await run('docker',['inspect','-f','{{.Name}}',id],{timeout:15000});
+      const name=n.out.trim().replace(/^\//,'');
+      if(/^(lab-mysql|lab-redis|lab-registry|lab-gateway|lab-delivery-app|lab-p2-.*|lab-import-.*|lab-fault.*)$/.test(name)){
+        const r=await run('docker',['rm','-f',id],{timeout:60000});if(r.ok)removed++;logs.push('rm '+name+': '+(r.ok?'ok':'失败'));}}
+    for(const net of ['lab-p2-net']){const r=await run('docker',['network','rm',net],{timeout:30000});logs.push('network rm '+net+': '+(r.ok?'ok':'不存在/在用'));}
+    const imgs=await run('docker',['images','--format','{{.Repository}}:{{.Tag}}'],{timeout:30000});
+    let imgRemoved=0;
+    if(imgs.ok)for(const img of imgs.out.trim().split('\n').filter(x=>/^(lab-|localhost:5000\/lab-)/.test(x))){
+      const r=await run('docker',['rmi',img],{timeout:60000});if(r.ok)imgRemoved++;}
+    logs.push('镜像清理 '+imgRemoved+' 个（在用镜像跳过）');
+    const df=await run('docker',['system','df'],{timeout:30000});
+    return { ok:true, removed, log:'已清理实验室容器 '+removed+' 个。学习进度卷 docker-lab-data 与数据库卷未动。\n'+logs.join('\n')+'\n磁盘占用:\n'+(df.ok?df.out.trim():'(无法读取)') }; }),
   'POST /api/quiz': async (body) => {
     const ch = findChapter(body.subject, body.chapter);
     if (!ch) return { correct: 0, total: 0 };
@@ -1543,7 +1583,7 @@ http.createServer(async (req, res) => {
     if (file === 'index.html') content = Buffer.from(content.toString('utf8').replace('__LAB_TOKEN__', LAB_TOKEN));
     res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' });
     res.end(content);
-  } catch (e) {
+  } catch (e) { labLog('接口错误 '+key+' '+(e.message||e));
     try {
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ ok: false, error: String(e.message || e) }));

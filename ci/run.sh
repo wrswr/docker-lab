@@ -305,6 +305,15 @@ assert '直接注入' in g['提示注入']['desc'] and '间接注入' in g['提�
 assert '不是编排的同义词' in g['编排']['desc']
 print('content2-models-glossary-ok')
 PYEOF2
+    # 体验批:医生指引/任务状态/日志/残留清理/前端防抖与错误恢复
+    curl -fs -H "$AUTH" http://localhost:7071/api/doctor | grep -q '"hint"' || fail exp-doctor-hint
+    curl -fs -H "$AUTH" http://localhost:7071/api/job | grep -q '"job"' || fail exp-job
+    curl -fs -H "$AUTH" http://localhost:7071/api/logs | grep -q '"lines"' || fail exp-logs
+    curl -fs -H "$AUTH" http://localhost:7071/api/resources | grep -q 'docker-lab-data' || fail exp-resources
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/cleanup -H 'Content-Type: application/json' -d '{}' | check_not_ok || fail exp-cleanup-confirm
+    for kw in debounceSearch copyCmd busyTimer renderChapterList 'CUR=0' '还有第' '刷新重试' showResources showLogs; do
+      grep -q "$kw" app-lab/public/index.html || fail "exp-front-$kw"
+    done
     # Laravel 案例经实验室 API 真跑（先停 fastapi 腾 8000 端口）
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     for t in "5 t5-start" "5 t5-probe"; do

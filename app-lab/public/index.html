@@ -28,7 +28,7 @@ label{display:block;margin:5px 0;cursor:pointer}a{color:var(--accent)}
 </style></head><body>
 <header><h1 style='cursor:pointer' onclick='renderHome()'>🐳 学习实验室</h1><span id="doctor" class="muted">环境检测中…</span></header>
 <main id='main' style='display:none'>
-<section><div class="card"><h2 id="subj-title">章节目录</h2><input id="q" placeholder="搜章节…" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="refresh(true)"><div id="chapters"></div><p><button class="ghost" onclick="exportState()">导出进度</button><button class="ghost" onclick="document.getElementById('imp-state-file').click()">导入进度</button><input type="file" id="imp-state-file" accept=".json,application/json" style="display:none" onchange="importStateFile(this)"><button class="ghost" onclick="resetState()">重置进度</button><button class="ghost" onclick="restoreImportBackup()">恢复导入前备份</button><button class="ghost" onclick="resetDatabases()">重置练习库/案例库（轮换密钥）</button></p><p id="state-warn" class="warn"></p></div>
+<section><div class="card"><h2 id="subj-title">章节目录</h2><input id="q" placeholder="搜章节…" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="debounceSearch()"><div id="chapters"></div><p><button class="ghost" onclick="exportState()">导出进度</button><button class="ghost" onclick="document.getElementById('imp-state-file').click()">导入进度</button><input type="file" id="imp-state-file" accept=".json,application/json" style="display:none" onchange="importStateFile(this)"><button class="ghost" onclick="resetState()">重置进度</button><button class="ghost" onclick="restoreImportBackup()">恢复导入前备份</button><button class="ghost" onclick="resetDatabases()">重置练习库/案例库（轮换密钥）</button><button class="ghost" onclick="showResources()">残留资源/磁盘</button><button class="ghost" onclick="cleanupResources()">清理残留容器</button><button class="ghost" onclick="showLogs()">实验室日志</button></p><pre id="side-out" style="display:none"></pre><p id="state-warn" class="warn"></p></div>
 <div class="card"><h2>知识账本</h2><div id="ledger"></div>
 <p class="muted">状态：未接触 → 见过 → 练过 → 掌握。跨章节跨项目累积，不清零。</p></div></section>
 <section id="content"></section>
@@ -36,23 +36,37 @@ label{display:block;margin:5px 0;cursor:pointer}a{color:var(--accent)}
 <section id='home' style='max-width:1100px;margin:auto;padding:28px'></section>
 <script>
 const $=id=>document.getElementById(id);
-let DATA=null, CUR=1, SUB='docker';
+let DATA=null, CUR=0, SUB='docker';
 const subj=()=>DATA.subjects.find(s=>s.id===SUB);
 const chapters=()=>subj().chapters;
 const LAB_TOKEN='__LAB_TOKEN__';
-async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{'Content-Type':'application/json','X-Lab-Token':LAB_TOKEN},body:body?JSON.stringify(body):undefined});return r.json()}
-async function refresh(keep){
- DATA=await api('/api/state'); if($('state-warn'))$('state-warn').innerHTML=DATA.stateWarning?('⚠️ '+DATA.stateWarning+' <button class="ghost" onclick="clearWarn()">知道了</button>'):'';
- const names={seen:'见过',practiced:'练过',mastered:'掌握'};
- const kw=($('q')?.value||'').trim();$('subj-title').textContent=subj().icon+' '+subj().title;$('chapters').innerHTML=chapters().filter(c=>!kw||(c.title+c.goal).includes(kw)).map(c=>{
+async function api(path,method='GET',body){try{const r=await fetch(path,{method,headers:{'Content-Type':'application/json','X-Lab-Token':LAB_TOKEN},body:body?JSON.stringify(body):undefined});
+ let d=null;try{d=await r.json()}catch{}
+ if(!r.ok)return{ok:false,error:(d&&d.error)||('请求失败 HTTP '+r.status+'，实验室可能已重启，刷新页面再试'),log:(d&&d.log)||''};
+ return d||{ok:false,error:'服务端无响应，刷新页面再试'};}catch(e){return{ok:false,error:'连不上实验室服务（可能已停止/重启）：'+e.message+'。确认 start.bat/Docker 还在运行后刷新页面。',log:''}}}
+let _searchTimer=null;function debounceSearch(){clearTimeout(_searchTimer);_searchTimer=setTimeout(()=>{if(DATA)renderChapterList();},250)}
+function busyTimer(elId,label){const t0=Date.now();const tick=async()=>{const el=$(elId);if(!el)return;const sec=Math.round((Date.now()-t0)/1000);
+ let extra='';try{const j=await api('/api/job');if(j.job)extra='（服务端：'+j.job.label+'，已等 '+j.job.elapsedSec+' 秒）';}catch{}
+ if($(elId))show(elId,label+'…已等 '+sec+' 秒'+extra+'\n首次拉镜像/构建可能几分钟，不要重复点击/刷新。');};
+ tick();const iv=setInterval(tick,3000);return()=>clearInterval(iv)}
+async function copyCmd(btn){const text=btn.previousElementSibling.textContent;let ok=false;
+ try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);ok=true;}}catch{}
+ if(!ok){try{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove();}catch{}}
+ btn.textContent=ok?'已复制':'复制失败，请手动选';setTimeout(()=>btn.textContent='复制',2000);}
+function renderChapterList(){if(!DATA||!$('chapters'))return;const kw=($('q')?.value||'').trim();
+ $('chapters').innerHTML=chapters().filter(c=>!kw||(c.title+c.goal).includes(kw)).map(c=>{
    const done=c.tasks.filter(t=>DATA.state.tasks[t.id]).length;
-   const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id).length;return `<div class="ch ${chapters()[CUR]&&c.id===chapters()[CUR].id?'active':''}" onclick="openCh(${c.id})"><b>第 ${c.id} 章 · ${c.title}</b><small>${done===c.tasks.length?'✅ ':((DATA.state.skipped||{})[SUB+'-'+c.id]?'⏭ 已跳过 · ':'')}${due?'🔁 复测到期 '+due+' · ':''}${c.level} · 约${c.minutes}分钟 · 任务 ${done}/${c.tasks.length}</small></div>`}).join('');
+   const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id).length;return `<div class="ch ${chapters()[CUR]&&c.id===chapters()[CUR].id?'active':''}" onclick="openCh(${c.id})"><b>第 ${c.id} 章 · ${c.title}</b><small>${done===c.tasks.length?'✅ ':((DATA.state.skipped||{})[SUB+'-'+c.id]?'⏭ 已跳过 · ':'')}${due?'🔁 复测到期 '+due+' · ':''}${c.level} · 约${c.minutes}分钟 · 任务 ${done}/${c.tasks.length}</small></div>`}).join('')||'<p class="muted">没搜到章节。</p>';}
+async function refresh(keep){
+ const _d=await api('/api/state');if(!_d.subjects){$('doctor').innerHTML='<span class="warn">●</span> '+esc(_d.error||'加载失败')+' <button class="ghost" onclick="location.reload()">刷新重试</button>';if($('home'))$('home').innerHTML='<div class="card"><h2>加载失败</h2><p>'+esc(_d.error||'')+'</p><p><button onclick="location.reload()">刷新重试</button></p></div>';return}DATA=_d; if($('state-warn'))$('state-warn').innerHTML=DATA.stateWarning?('⚠️ '+DATA.stateWarning+' <button class="ghost" onclick="clearWarn()">知道了</button>'):'';
+ const names={seen:'见过',practiced:'练过',mastered:'掌握'};
+ $('subj-title').textContent=subj().icon+' '+subj().title;renderChapterList();
  const allNodes=DATA.subjects.flatMap(s=>s.chapters.flatMap(c=>c.nodes));
  const mastered=allNodes.filter(n=>DATA.state.ledger[n.id]==='mastered').length;
  $('ledger').innerHTML=`<p class="muted">共 ${allNodes.length} 个节点，已掌握 ${mastered}</p>`+
    chapters()[CUR].nodes.map(n=>{const s=DATA.state.ledger[n.id];return `<div class="node"><span>${n.label}</span><span class="badge ${s||''}">${names[s]||'未接触'}</span></div>`}).join('');
  const doc=await api('/api/doctor');
- $('doctor').innerHTML=doc.docker?`<span class="ok">●</span> Docker ${doc.docker} · Compose ${doc.compose||'?'}`:`<span class="warn">●</span> Docker 未连通`;
+ $('doctor').innerHTML=doc.docker?`<span class="ok">●</span> Docker ${doc.docker} · Compose ${doc.compose||'未装插件'}${doc.hint?' · '+esc(doc.hint):''}`:`<span class="warn">●</span> Docker 未连通：${esc(doc.hint||doc.error||'先启动 Docker Desktop 再刷新')}`;
  if(!keep)render();
 }
 function openCh(id){CUR=chapters().findIndex(c=>c.id===id);refresh()}
@@ -83,17 +97,20 @@ function render(){
  <button onclick="quiz()">提交答案</button><p id="quiz-out" class="muted"></p></div>`;
 }
 function show(id,t){const e=$(id);e.style.display='block';e.textContent=t||'(无输出)'}
-async function caseAct(action){document.querySelectorAll('button').forEach(b=>b.disabled=true); show('log','执行中，首次拉取/构建可能几分钟…');
- const r=await api('/api/case','POST',{subject:SUB,chapter:chapters()[CUR].id,action});
- show('log',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));document.querySelectorAll('button').forEach(b=>b.disabled=false); refresh(true);
-}
-async function runTask(task,btn){if(btn){btn.disabled=true;btn.textContent='执行中…'} show('task-log','执行并验收中，首次拉镜像可能几分钟…');
- const pe=document.querySelector(`input[name=pred-${task}]:checked`);const r=await api('/api/task','POST',{subject:SUB,chapter:chapters()[CUR].id,task,predictAnswer:pe?+pe.value:null});
+async function caseAct(action){document.querySelectorAll('button').forEach(b=>b.disabled=true);const stop=busyTimer('log','案例执行中');
+ try{const r=await api('/api/case','POST',{subject:SUB,chapter:chapters()[CUR].id,action});stop();
+ show('log',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));}
+ finally{stop();document.querySelectorAll('button').forEach(b=>b.disabled=false);}
+ refresh(true);}
+async function runTask(task,btn){if(btn){btn.disabled=true;btn.textContent='执行中…'}const stop=busyTimer('task-log','执行并验收中');
+ const pe=document.querySelector(`input[name=pred-${task}]:checked`);let r;try{r=await api('/api/task','POST',{subject:SUB,chapter:chapters()[CUR].id,task,predictAnswer:pe?+pe.value:null});}finally{stop();if(btn){btn.disabled=false;btn.textContent='执行并验收'}}
  const pl=r.predict?`预测${r.predict.ok?'✅对了':'❌错了'}：${r.predict.explain}\n`:'';show('task-log',pl+(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||r.error||''));
  await refresh(true); render(); show('task-log',pl+(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||''));
 }
 async function quiz(){
  const c=chapters()[CUR];const answers=c.quiz.map((q,i)=>{const el=document.querySelector(`input[name=q${i}]:checked`);return el?+el.value:-1});
+ const missing=answers.map((a,i)=>a<0?i+1:null).filter(Boolean);
+ if(missing.length){$('quiz-out').innerHTML='<span class="warn">还有第 '+missing.join('、')+' 题没选，选完再提交（未提交，不记错因）。</span>';return}
  const r=await api('/api/quiz','POST',{subject:SUB,chapter:chapters()[CUR].id,answers});
  $('quiz-out').innerHTML=(r.locked?('🔒 '+r.error+'<br>'):'')+`答对 ${r.correct}/${r.total}。`+(r.details?r.details.map((d,i)=>`<br>${i+1}. ${d.ok===undefined?'':(d.ok?'✅':'❌')} ${d.explain}`).join(''):'');
  refresh(true);
@@ -115,11 +132,11 @@ function renderHome(){
    `<p><button onclick="renderModels()">🧠 模型介绍大全（最新模型/擅长/价格）</button><button class="ghost" onclick="renderDiff()">🔀 原版/教学版 diff</button><button class="ghost" onclick="renderImport()">📥 扔项目学（双模式）</button><button class="ghost" onclick="renderTSLib()">🔧 排错案例库</button><button class="ghost" onclick="renderCoach()">🧭 排查教练</button><button class="ghost" onclick="renderGlossary()">📖 术语表</button><button class="ghost" onclick="renderMistakes()">📕 错因本（${(DATA.mistakesSummary||{}).total||0}）</button>${(DATA.reviewDue||[]).length?`<span class="warn">🔁 有 ${DATA.reviewDue.length} 项复测到期，进对应章节完成</span>`:''}</p>`+
    (DATA.state.last?`<p><button onclick="enter('${DATA.state.last.subject}',${DATA.state.last.chapter})">▶ 继续上次学习</button></p>`:'');
 }
-function enter(id,chId){SUB=id;CUR=chId!=null?Math.max(0,chapters().findIndex(c=>c.id===chId)):(SUB==='docker'?1:0);$('home').style.display='none';$('main').style.display='grid';refresh();}
-async function boot(){await refresh(true);renderHome();}
+function enter(id,chId){SUB=id;CUR=chId!=null?Math.max(0,chapters().findIndex(c=>c.id===chId)):0;$('home').style.display='none';$('main').style.display='grid';refresh();}
+async function boot(){try{await refresh(true);if(DATA)renderHome();}catch(e){$('home').innerHTML='<div class="card"><h2>加载失败</h2><p>'+esc(e.message||e)+'</p><p><button onclick="location.reload()">刷新重试</button></p></div>';}}
 async function skipChapter(){await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id});if(CUR<chapters().length-1)CUR++;refresh();}
 async function unskipChapter(){await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id,undo:true});refresh();}
-function tsItem(t,sub){return `<div style="border-bottom:1px dashed var(--line);padding:10px 0"><b>❌ ${t.symptom}</b> ${sub?`<span class="badge">${sub}</span>`:''} <span class="badge ${t.severity==='高'?'seen':''}">严重度 ${t.severity||'中'}</span> <span class="badge">${t.source}</span><br><span class="muted">原因：</span>${t.cause}<br><span class="ok">解法：</span>${t.fix}<br><span class="muted">定位命令：</span><code>${esc(t.commands||'')}</code> <button class="ghost" style="padding:2px 10px" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.previousElementSibling.textContent);this.textContent='已复制'">复制</button><br><span class="muted">验证：</span>${t.verify||''}</div>`}
+function tsItem(t,sub){return `<div style="border-bottom:1px dashed var(--line);padding:10px 0"><b>❌ ${t.symptom}</b> ${sub?`<span class="badge">${sub}</span>`:''} <span class="badge ${t.severity==='高'?'seen':''}">严重度 ${t.severity||'中'}</span> <span class="badge">${t.source}</span><br><span class="muted">原因：</span>${t.cause}<br><span class="ok">解法：</span>${t.fix}<br><span class="muted">定位命令：</span><code>${esc(t.commands||'')}</code> <button class="ghost" style="padding:2px 10px" onclick="copyCmd(this)">复制</button><br><span class="muted">验证：</span>${t.verify||''}</div>`}
 function filterTS(){const kw=($('tsq')?.value||'').trim();const sev=$('tssev')?.value||'';
  const list=(subj().troubleshooting||[]).filter(t=>(!sev||t.severity===sev)&&(!kw||(t.symptom+t.cause+t.fix+(t.commands||'')).includes(kw)));
  $('ts-list').innerHTML=list.length?list.map(t=>tsItem(t)).join(''):'<p class="muted">没搜到，换个关键词试试。</p>';}
@@ -290,5 +307,11 @@ async function restoreImportBackup(){const r=await api('/api/import-backups');if
 async function resetDatabases(){if(!confirm('删除练习库与案例数据库卷并轮换为随机密钥？学习进度保留，练习/案例数据清空。旧弱口令或密钥错位时用这个修复。'))return;const r=await api('/api/secrets/reset-databases','POST',{confirm:true});alert(r.log||r.error);refresh();}
 async function loadTaskAns(id,el){const box=el.parentElement.querySelector('.task-ans');if(box.dataset.done)return;const r=await api('/api/task/answer','POST',{subject:SUB,chapter:chapters()[CUR].id,task:id});box.dataset.done=1;box.innerHTML=r.ok?('<pre>'+esc(r.answer)+'</pre><p>'+esc(r.explanation||'')+'</p>'):esc(r.error||'无');}
 async function loadExAns(id,el){const box=el.parentElement.querySelector('.ex-ans');if(box.dataset.done)return;const r=await api('/api/ai/answer','POST',{exercise:id});box.dataset.done=1;box.innerHTML=r.ok?('<pre>'+esc(r.answer)+'</pre><p>讲解：'+esc(r.explanation||'')+'</p>'):esc(r.error||'无');}
+async function showResources(){show('side-out','查询残留资源与磁盘占用…');const r=await api('/api/resources');
+ show('side-out',r.ok?('实验室容器 '+r.containers.length+' 个：\n'+(r.containers.map(c=>c.name+'  '+c.status+'  '+c.image).join('\n')||'（无）')+'\n\n磁盘占用（docker system df）：\n'+r.disk+'\n'+r.note):('❌ '+(r.error||'')));}
+async function cleanupResources(){if(!confirm('清理实验室残留容器/网络/lab 镜像？学习进度卷与数据库卷不动。正在跑的案例会被停掉。'))return;
+ const stop=busyTimer('side-out','清理残留资源中');let r;try{r=await api('/api/cleanup','POST',{confirm:true});}finally{stop()}
+ show('side-out',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));}
+async function showLogs(){const r=await api('/api/logs');show('side-out',r.ok?(r.lines.join('\n')||'（暂无日志）'):('❌ '+(r.error||'')));}
 boot();
 </script></body></html>
