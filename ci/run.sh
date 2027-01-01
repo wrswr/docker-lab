@@ -54,14 +54,16 @@ case "$case_name" in
     # 全章节任务抽验：DNS/数据库/缓存/网关/仓库/小测试
     for t in "4 t4-dns" "6 t6-pg" "6 t6-redis" "7 t7-gateway" "8 t8-fault" "9 t9-stats" "10 t10-registry"; do
       set -- $t
-      curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}" | check_ok || fail "lab-task-$2"
+      ans=$(python3 -c "import json,sys; subs=json.load(open('app-lab/subjects.json')); t=[t for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']==sys.argv[1]][0]; print(t.get('predict',{}).get('answer',0))" "$2")
+      curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\",\"predictAnswer\":$ans}" | check_ok || fail "lab-task-$2"
     done
     curl -fs -H "$AUTH" http://localhost:7071/api/state | grep -q '"id":12' || fail lab-chapters
 
     # P2批次1抽验：Docker主线项目级任务+结业清单
     for t in "1 t1-p2-nonroot-size" "2 t2-p2-cache-slim" "3 t3-p2-env-secret" "3 t3-p2-backup-restore" "4 t4-p2-network-guard" "5 t5-p2-compose-health" "6 t6-p2-db-cache-persist" "7 t7-p2-gateway-route" "8 t8-p2-resilience" "9 t9-p2-fault-inject" "10 t10-p2-registry-tag" "11 t11-p2-topology" "12 t12-p2-delivery-backup" "13 t13-capstone"; do
       set -- $t
-      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}"); echo "$resp" | head -c 1500; echo; echo "$resp" | check_ok || fail "p2-$2 $(echo "$resp" | head -c 1200)"
+      ans=$(python3 -c "import json,sys; subs=json.load(open('app-lab/subjects.json')); t=[t for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']==sys.argv[1]][0]; print(t.get('predict',{}).get('answer',0))" "$2")
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2,\"predictAnswer\":$ans}"); echo "$resp" | head -c 1500; echo; echo "$resp" | check_ok || fail "p2-$2 $(echo "$resp" | head -c 1200)"
     done
     # AI 科抽验：models 接口 / 规则评分 / 反推题库 / 答案讲解 / 演示任务全跑
     curl -fs -H "$AUTH" http://localhost:7071/api/models | grep -q '"models"' || fail lab-ai-models
@@ -73,12 +75,14 @@ case "$case_name" in
     grep -q '"explanation"' /tmp/state.json && fail lab-ai-explain-leak || true
     for t in "ai 1 ai1-t1" "ai 1 ai1-t2" "ai 2 ai2-t1" "ai 2 ai2-t2" "ai 3 ai3-t1" "ai 3 ai3-t2" "ai 4 ai4-t1" "ai 4 ai4-t2" "ai 5 ai5-t1" "ai 5 ai5-t2" "ai 6 ai6-t1" "ai 6 ai6-t2" "ai 7 ai7-t1" "ai 7 ai7-t2" "ai 8 ai8-t1" "ai 8 ai8-t2" "ai 9 ai9-t1" "ai 9 ai9-t2" "ai 10 ai10-t1" "ai 10 ai10-t2" "ai 11 ai11-t1" "ai 11 ai11-t2" "ai 12 ai12-t1" "ai 12 ai12-t2"; do
       set -- $t
-      curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | check_ok || fail "lab-task-$3"
+      ans=$(python3 -c "import json,sys; subs=json.load(open('app-lab/subjects.json')); t=[t for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']==sys.argv[1]][0]; print(t.get('predict',{}).get('answer',0))" "$3")
+      curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3,\"predictAnswer\":$ans}" | check_ok || fail "lab-task-$3"
     done
 
     for t in "python 1 py1-t1" "python 1 py1-t2" "python 2 py2-t1" "python 3 py3-t1" "python 3 py3-t2" "python 4 py4-t1" "python 4 py4-t2" "python 5 py5-t1" "python 6 py6-t1" "php 1 php1-t1" "php 1 php1-t2" "php 2 php2-t1" "php 3 php3-t1" "php 4 php4-t1" "php 5 php5-t1" "go 1 go1-t1" "go 2 go2-t1" "go 3 go3-t1" "go 4 go4-t1" "nginx 1 ng1-t1" "nginx 2 ng2-t1" "nginx 3 ng3-t1" "nginx 4 ng4-t1" "mysql 1 my1-t1" "mysql 2 my2-t1" "mysql 3 my3-t1" "mysql 4 my4-t1" "mysql 5 my5-t1" "redis 1 rd1-t1" "redis 2 rd2-t1" "redis 3 rd3-t1" "redis 4 rd4-t1" "shell 1 sh1-t1" "shell 1 sh1-t2" "shell 2 sh2-t1" "shell 2 sh2-t2" "shell 3 sh3-t1" "shell 3 sh3-t2" "shell 4 sh4-t1" "python 6 py6-t2" "php 5 php5-t2" "go 4 go4-t2" "nginx 4 ng4-t2" "mysql 5 my5-t2" "redis 4 rd4-t2" "shell 4 sh4-t2"; do
       set -- $t
-      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}"); echo "$resp" | check_ok || fail "lab-task-$3 $(echo "$resp" | head -c 800)"
+      ans=$(python3 -c "import json,sys; subs=json.load(open('app-lab/subjects.json')); t=[t for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']==sys.argv[1]][0]; print(t.get('predict',{}).get('answer',0))" "$3")
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3,\"predictAnswer\":$ans}"); echo "$resp" | check_ok || fail "lab-task-$3 $(echo "$resp" | head -c 800)"
     done
     # P0 抽验：短 expect 清零 / 删练习库容器+卷后后续章自动起库 / D12 更新回滚链路
     python3 - <<'PYEOF' || fail p0-short-expect
@@ -96,7 +100,8 @@ PYEOF
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"mysql","chapter":3,"task":"my3-t1"}' | check_ok || fail p0-mysql-auto-start
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d '{"subject":"redis","chapter":3,"task":"rd3-t1"}' | check_ok || fail p0-redis-auto-start
     for t in t12-deploy t12-release t12-health t12-rollback; do
-      curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":12,\"task\":\"$t\"}" | check_ok || fail "p0-$t"
+      ans=$(python3 -c "import json,sys; subs=json.load(open('app-lab/subjects.json')); t=[t for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']==sys.argv[1]][0]; print(t.get('predict',{}).get('answer',0))" "$t")
+      curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":12,\"task\":\"$t,\"predictAnswer\":$ans}" | check_ok || fail "p0-$t"
     done
     # P1 抽验：pitfalls 数据/术语表/错因汇总/复测到期逻辑/任务分层
     curl -fs -H "$AUTH" http://localhost:7071/api/state > /tmp/state.json || fail p1-state
@@ -111,7 +116,8 @@ PYEOF
     # P2批次2抽验：语言/中间件实战加深 + AI真实链路四项
     for t in "python 6 py6-p2-service" "php 5 php5-p2-service" "go 4 go4-p2-service" "nginx 4 ng4-p2-service" "mysql 5 my5-p2-service" "redis 4 rd4-p2-service" "shell 4 sh4-p2-service" "ai 4 ai4-p2-chat" "ai 4 ai4-p2-tools" "ai 7 ai7-p2-rag" "ai 9 ai9-p2-attack"; do
       set -- $t
-      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}"); echo "$resp" | head -c 800; echo; echo "$resp" | check_ok || fail "p2b2-$3 $(echo "$resp" | head -c 800)"
+      ans=$(python3 -c "import json,sys; subs=json.load(open('app-lab/subjects.json')); t=[t for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']==sys.argv[1]][0]; print(t.get('predict',{}).get('answer',0))" "$3")
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3,\"predictAnswer\":$ans}"); echo "$resp" | head -c 800; echo; echo "$resp" | check_ok || fail "p2b2-$3 $(echo "$resp" | head -c 800)"
     done
     for k in chat rag tools attack; do
       curl -fs -H "$AUTH" -X POST http://localhost:7071/api/ai/real -H 'Content-Type: application/json' -d "{\"kind\":\"$k\"}" | check_ok || fail "p2b2-ai-real-$k"
@@ -159,7 +165,8 @@ PYEOF
     # 服务器与电脑配置科抽验：10章任务全跑 + DNS故障演练 + 计数
     for t in "server 1 sv1-t1" "server 1 sv1-t2" "server 2 sv2-t1" "server 2 sv2-t2" "server 3 sv3-t1" "server 3 sv3-t2" "server 4 sv4-t1" "server 4 sv4-t2" "server 5 sv5-t1" "server 5 sv5-t2" "server 6 sv6-t1" "server 6 sv6-t2" "server 6 sv6-t3" "server 7 sv7-t1" "server 7 sv7-t2" "server 8 sv8-t1" "server 8 sv8-t2" "server 9 sv9-t1" "server 9 sv9-t2" "server 10 sv10-t1"; do
       set -- $t
-      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}"); echo "$resp" | head -c 600; echo; echo "$resp" | check_ok || fail "server-task-$3 $(echo "$resp" | head -c 600)"
+      ans=$(python3 -c "import json,sys; subs=json.load(open('app-lab/subjects.json')); t=[t for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']==sys.argv[1]][0]; print(t.get('predict',{}).get('answer',0))" "$3")
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3,\"predictAnswer\":$ans}"); echo "$resp" | head -c 600; echo; echo "$resp" | check_ok || fail "server-task-$3 $(echo "$resp" | head -c 600)"
     done
     ans=$(python3 -c "import json; subs=json.load(open('app-lab/subjects.json')); print([t['predict']['answer'] for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']=='fault-server-dns'][0])")
     resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"server\",\"chapter\":10,\"task\":\"fault-server-dns\",\"predictAnswer\":$ans}"); echo "$resp" | head -c 800; echo; echo "$resp" | check_ok || fail "server-fault-dns $(echo "$resp" | head -c 800)"
@@ -175,7 +182,8 @@ PYEOF
     # 验收真实性批：补跑此前未跑 Docker 任务 + 答案分布/state不泄题/复测未到期/测验锁定
     for t in "0 t0-probe" "0 t0-exec" "1 t1-probe" "1 t1-restart" "1 t1-logs" "2 t2-show" "2 t2-build" "3 t3-env" "3 t3-volume" "4 t4-port" "9 t9-logs" "11 t11-inspect"; do
       set -- $t
-      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}"); echo "$resp" | head -c 600; echo; echo "$resp" | check_ok || fail "docker-task-$2 $(echo "$resp" | head -c 600)"
+      ans=$(python3 -c "import json,sys; subs=json.load(open('app-lab/subjects.json')); t=[t for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']==sys.argv[1]][0]; print(t.get('predict',{}).get('answer',0))" "$2")
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2,\"predictAnswer\":$ans}"); echo "$resp" | head -c 600; echo; echo "$resp" | check_ok || fail "docker-task-$2 $(echo "$resp" | head -c 600)"
     done
     python3 - <<'PYEOF' || fail answer-distribution
 import json,collections
@@ -208,7 +216,8 @@ PYEOF
     # 内容批-1:讲练考对齐新任务真跑(FastAPI/PDO预处理/proxy_cache/MySQL锁/Redis五类型/Go slice-map)+改动任务复跑
     for t in "python 6 py6-t3-fastapi" "php 4 php4-t2-prepare" "nginx 4 ng4-t3-cache" "mysql 3 my3-t2-lock" "mysql 5 my5-t1" "mysql 4 my4-t1" "redis 1 rd1-t2-types" "redis 3 rd3-t1" "go 2 go2-t2-slice-map" "server 2 sv2-t1"; do
       set -- $t
-      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}"); echo "$resp" | head -c 600; echo; echo "$resp" | check_ok || fail "content1-task-$3 $(echo "$resp" | head -c 800)"
+      ans=$(python3 -c "import json,sys; subs=json.load(open('app-lab/subjects.json')); t=[t for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']==sys.argv[1]][0]; print(t.get('predict',{}).get('answer',0))" "$3")
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3,\"predictAnswer\":$ans}"); echo "$resp" | head -c 600; echo; echo "$resp" | check_ok || fail "content1-task-$3 $(echo "$resp" | head -c 800)"
     done
     # 内容批-1:讲解全覆盖/节点可达/危险单点文案/AI事故口径/rubric自洽
     python3 - <<'PYEOF' || fail content1-content-checks
@@ -318,7 +327,8 @@ PYEOF2
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     for t in "5 t5-start" "5 t5-probe"; do
       set -- $t
-      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2\"}"); echo "$resp" | head -c 600; echo; echo "$resp" | check_ok || fail "docker-task-$2 $(echo "$resp" | head -c 600)"
+      ans=$(python3 -c "import json,sys; subs=json.load(open('app-lab/subjects.json')); t=[t for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']==sys.argv[1]][0]; print(t.get('predict',{}).get('answer',0))" "$2")
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"docker\",\"chapter\":$1,\"task\":\"$2,\"predictAnswer\":$ans}"); echo "$resp" | head -c 600; echo; echo "$resp" | check_ok || fail "docker-task-$2 $(echo "$resp" | head -c 600)"
     done
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     (cd app-lab && docker compose down -v) || true
