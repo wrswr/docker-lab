@@ -5109,7 +5109,7 @@
    },
    {
     "symptom": "热 key 过期瞬间雪崩式请求",
-    "cause": "击穿",
+    "cause": "缓存击穿：热 key 过期瞬间大量请求同时回源数据库",
     "fix": "逻辑过期/互斥锁重建",
     "source": "redis.io 官方文档《Distributed locks》互斥重建说明 / 社区缓存击穿实战帖",
     "severity": "中",

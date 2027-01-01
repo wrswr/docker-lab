@@ -263,8 +263,9 @@ ts=[t for s in subs for t in s['troubleshooting']]
 assert len(subs)==10 and sum(len(s['chapters']) for s in subs)==68, 'subjects/chapters'
 assert len(ts)>=165, len(ts)
 for t in ts:
-    for f in ('symptom','cause','fix','source','severity','commands','verify'):
+    for f in ('symptom','cause','fix','source','commands','verify'):
         assert t.get(f) and len(str(t[f]).strip())>=4, (f,t.get('symptom'))
+    assert t.get('severity') in ('高','中','低'), t.get('symptom')
 for field in ('commands','verify'):
     vals=[t[field].strip() for t in ts]
     c=collections.Counter(vals)
