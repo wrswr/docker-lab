@@ -28,7 +28,7 @@ label{display:block;margin:5px 0;cursor:pointer}a{color:var(--accent)}
 </style></head><body>
 <header><h1 style='cursor:pointer' onclick='renderHome()'>🐳 学习实验室</h1><span id="doctor" class="muted">环境检测中…</span></header>
 <main id='main' style='display:none'>
-<section><div class="card"><h2 id="subj-title">章节目录</h2><input id="q" placeholder="搜章节…" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="refresh(true)"><div id="chapters"></div><p><button class="ghost" onclick="exportState()">导出进度</button><button class="ghost" onclick="document.getElementById('imp-state-file').click()">导入进度</button><input type="file" id="imp-state-file" accept=".json,application/json" style="display:none" onchange="importStateFile(this)"><button class="ghost" onclick="resetState()">重置进度</button></p><p id="state-warn" class="warn"></p></div>
+<section><div class="card"><h2 id="subj-title">章节目录</h2><input id="q" placeholder="搜章节…" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="refresh(true)"><div id="chapters"></div><p><button class="ghost" onclick="exportState()">导出进度</button><button class="ghost" onclick="document.getElementById('imp-state-file').click()">导入进度</button><input type="file" id="imp-state-file" accept=".json,application/json" style="display:none" onchange="importStateFile(this)"><button class="ghost" onclick="resetState()">重置进度</button><button class="ghost" onclick="restoreImportBackup()">恢复导入前备份</button><button class="ghost" onclick="resetDatabases()">重置练习库/案例库（轮换密钥）</button></p><p id="state-warn" class="warn"></p></div>
 <div class="card"><h2>知识账本</h2><div id="ledger"></div>
 <p class="muted">状态：未接触 → 见过 → 练过 → 掌握。跨章节跨项目累积，不清零。</p></div></section>
 <section id="content"></section>
@@ -42,7 +42,7 @@ const chapters=()=>subj().chapters;
 const LAB_TOKEN='__LAB_TOKEN__';
 async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{'Content-Type':'application/json','X-Lab-Token':LAB_TOKEN},body:body?JSON.stringify(body):undefined});return r.json()}
 async function refresh(keep){
- DATA=await api('/api/state'); if(DATA.stateWarning&&$('state-warn'))$('state-warn').textContent='⚠️ '+DATA.stateWarning;
+ DATA=await api('/api/state'); if($('state-warn'))$('state-warn').innerHTML=DATA.stateWarning?('⚠️ '+DATA.stateWarning+' <button class="ghost" onclick="clearWarn()">知道了</button>'):'';
  const names={seen:'见过',practiced:'练过',mastered:'掌握'};
  const kw=($('q')?.value||'').trim();$('subj-title').textContent=subj().icon+' '+subj().title;$('chapters').innerHTML=chapters().filter(c=>!kw||(c.title+c.goal).includes(kw)).map(c=>{
    const done=c.tasks.filter(t=>DATA.state.tasks[t.id]).length;
@@ -276,5 +276,8 @@ async function doImportRun(){if(!confirm('确认执行 .lab 生成的编排？�
  show('imp-out','构建启动中，首次拉镜像可能几分钟…');
  const r=await api('/api/import/run','POST',{name:IMPORTED.name,confirm:true});
  show('imp-out',(r.ok?'✅ ':'❌ ')+r.log);}
+async function clearWarn(){await api('/api/state-warning/clear','POST',{});if($('state-warn'))$('state-warn').innerHTML='';}
+async function restoreImportBackup(){const r=await api('/api/import-backups');if(!r.backups||!r.backups.length){alert('没有导入前备份');return}if(!confirm('恢复最近一份导入前备份 '+r.backups[0]+'？当前进度将被覆盖。'))return;const x=await api('/api/import-backups/restore','POST',{name:r.backups[0]});alert(x.log||x.error);refresh();}
+async function resetDatabases(){if(!confirm('删除练习库与案例数据库卷并轮换为随机密钥？学习进度保留，练习/案例数据清空。旧弱口令或密钥错位时用这个修复。'))return;const r=await api('/api/secrets/reset-databases','POST',{confirm:true});alert(r.log||r.error);refresh();}
 boot();
 </script></body></html>

@@ -37,6 +37,11 @@ case "$case_name" in
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/import -H 'Content-Type: application/json' -d '{"source":"https://github.com/owner/.."}' | grep -q '"ok":false' || fail sec-import-dotdot
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"code"}' | grep -q '"ok":false' || fail sec-case-whitelist
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/ai/config -H 'Content-Type: application/json' -d '{"provider":"custom","baseUrl":"http://192.168.1.5/v1","apiKey":"sk-x"}' | grep -q '"ok":false' || fail sec-baseurl-intranet
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/ai/config -H 'Content-Type: application/json' -d '{"provider":"custom","baseUrl":"https://[::1]/v1","apiKey":"sk-x"}' | grep -q '"ok":false' || fail sec-baseurl-ipv6
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/ai/config -H 'Content-Type: application/json' -d '{"provider":"custom","baseUrl":"https://[::ffff:127.0.0.1]/v1","apiKey":"sk-x"}' | grep -q '"ok":false' || fail sec-baseurl-ipv6mapped
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/import-state -H 'Content-Type: application/json' -d '{"state":{"ledger":{},"tasks":{},"mistakes":[null]}}' | grep -q '"ok":false' || fail data-bad-import
+    curl -fs -H "$AUTH" http://localhost:7071/api/state >/dev/null || fail data-bad-import-no-crash
+    grep -q 'curl -fs' app-lab/start.bat || fail data-startbat-curlf
     grep -rq '127.0.0.1:' app-lab/cases/fastapi/docker-compose.yml app-lab/cases/laravel/docker-compose.yml app-lab/cases/thinkphp/docker-compose.yml || fail sec-loopback-ports
     grep -q 'APP_DEBUG: "false"' app-lab/cases/laravel/docker-compose.yml || fail sec-app-debug
     grep -q 'name: docker-lab-data' app-lab/docker-compose.yml || fail data-fixed-volume

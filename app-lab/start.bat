@@ -1,4 +1,4 @@
-@echo off
+﻿@echo off
 chcp 65001 >nul
 cd /d "%~dp0"
 where docker >nul 2>nul
@@ -24,7 +24,7 @@ if errorlevel 1 (
 )
 echo 等待实验室就绪 http://localhost:7071 ...
 for /l %%i in (1,1,60) do (
-  curl -s -o nul http://localhost:7071/ && goto ready
+  curl -fs -o nul http://localhost:7071/ && goto ready
   timeout /t 2 >nul
 )
 echo [失败] 120 秒内实验室没响应。请运行 docker compose logs 看报错后重试。

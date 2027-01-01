@@ -21,28 +21,72 @@ function atomicWrite(file, text, mode) {
   fs.renameSync(tmp, file);
   if (mode) try { fs.chmodSync(file, mode); } catch {}
 }
-function loadJsonSafe(file, fallback, label) {
-  if (!fs.existsSync(file)) return fallback();
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
-    const bak = file + '.bak';
-    try { const v = JSON.parse(fs.readFileSync(bak, 'utf8'));
-      STATE_WARNING = `${label}损坏，已从备份 ${path.basename(bak)} 恢复；损坏文件保留未删`;
-      try { fs.copyFileSync(file, file + '.corrupt-' + Date.now()); } catch {}
-      return v; } catch {}
-    try { fs.copyFileSync(file, file + '.corrupt-' + Date.now()); } catch {}
-    STATE_WARNING = `${label}损坏且无可用备份，已保留损坏副本（.corrupt-*），当前以空状态启动，请用「导入进度」恢复`;
-    return fallback();
+const isPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+function validateState(v) {
+  if (!isPlainObj(v)) return '顶层不是对象';
+  for (const k of ['ledger','quiz','tasks','skipped','learnedAt','review','aiSeen','aiScores','aiMistakes','aiVersions'])
+    if (v[k] != null && !isPlainObj(v[k])) return k + ' 不是对象';
+  if (v.mistakes != null && (!Array.isArray(v.mistakes) || v.mistakes.some(m => !isPlainObj(m)))) return 'mistakes 结构异常';
+  for (const [k, val] of Object.entries(v.ledger || {})) if (!['seen','practiced','mastered'].includes(val)) return 'ledger.' + k + ' 值异常';
+  for (const [k, r] of Object.entries(v.review || {})) {
+    if (!isPlainObj(r) || !Number.isInteger(r.stage) || r.stage < 0 || r.stage > 3) return 'review.' + k + ' 结构异常';
+    if (!(r.nextAt == null || (typeof r.nextAt === 'number' && Number.isFinite(r.nextAt) && r.nextAt >= 0))) return 'review.' + k + '.nextAt 异常';
   }
+  for (const [k, r] of Object.entries(v.aiSeen || {}))
+    if (!isPlainObj(r) || typeof r.retryAt !== 'number' || !Number.isFinite(r.retryAt)) return 'aiSeen.' + k + ' 结构异常';
+  for (const [k, n] of Object.entries(v.aiScores || {}))
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 1000) return 'aiScores.' + k + ' 异常';
+  if (v.aiUsage != null) {
+    if (!isPlainObj(v.aiUsage)) return 'aiUsage 不是对象';
+    for (const k of ['calls','tokens','costYuan']) if (v.aiUsage[k] != null && (typeof v.aiUsage[k] !== 'number' || !Number.isFinite(v.aiUsage[k]) || v.aiUsage[k] < 0)) return 'aiUsage.' + k + ' 异常（负数/非数字）';
+  }
+  if (v.last != null && !isPlainObj(v.last)) return 'last 结构异常';
+  return null;
+}
+function writeFileDirect(file, text, mode) {
+  const tmp = file + '.tmp-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
+  fs.writeFileSync(tmp, text, mode ? { mode } : undefined);
+  fs.renameSync(tmp, file);
+  if (mode) try { fs.chmodSync(file, mode); } catch {}
+}
+function loadJsonSafe(file, fallback, label, validate) {
+  if (!fs.existsSync(file)) return fallback();
+  const raw = fs.readFileSync(file, 'utf8');
+  let parsed = null, err = null;
+  try { parsed = JSON.parse(raw); if (validate) err = validate(parsed); } catch (e) { err = e.message; }
+  if (!err) return parsed;
+  // 损坏/结构异常：副本只留一份（内容相同不重复复制），并修复主文件，避免每次读取刷盘/崩溃死循环
+  const corrupt = file + '.corrupt';
+  try { if (!fs.existsSync(corrupt) || fs.readFileSync(corrupt, 'utf8') !== raw) fs.copyFileSync(file, corrupt); } catch {}
+  const bak = file + '.bak';
+  try {
+    const v = JSON.parse(fs.readFileSync(bak, 'utf8'));
+    if (validate && validate(v)) throw new Error('bak 结构异常');
+    writeFileDirect(file, JSON.stringify(v, null, 2));
+    STATE_WARNING = `${label}损坏（${err}），已从备份恢复并修复主文件；损坏副本保留为 ${path.basename(corrupt)}`;
+    return v;
+  } catch {}
+  const fb = fallback();
+  try { writeFileDirect(file, JSON.stringify(fb, null, 2)); } catch {}
+  STATE_WARNING = `${label}损坏且无可用备份（${err}），损坏副本保留为 ${path.basename(corrupt)}，当前以空状态启动并已修复主文件，请用「导入进度」恢复`;
+  return fb;
 }
 // 随机密钥持久化（数据卷 secrets.json 600）；已有安装（state/案例目录已存在）沿用旧值兼容已初始化的数据库卷
 const SECRETS_FILE = path.join(DATA, 'secrets.json');
-const SECRETS = (() => {
-  const old = loadJsonSafe(SECRETS_FILE, () => null, 'secrets.json');
-  if (old && old.jwt) return old;
+let SECRETS = (() => {
+  const old = loadJsonSafe(SECRETS_FILE, () => null, 'secrets.json', (v) => isPlainObj(v) ? null : '不是对象');
+  const rnd0 = (n) => crypto.randomBytes(n).toString('hex');
+  if (old && Object.keys(old).length) { // 部分字段：补生成缺失项，绝不注入 undefined
+    let changed = false;
+    for (const k of ['pg','jwt','db','dbRoot','labMysql','labApp']) if (!old[k]) { old[k] = rnd0(k === 'jwt' ? 32 : 18); changed = true; }
+    if (!old.appKey) { old.appKey = 'base64:' + crypto.randomBytes(32).toString('base64'); changed = true; }
+    if (changed) { STATE_WARNING = 'secrets.json 字段不全，缺失密钥已补生成；若案例库连不上（旧库口令不一致），用侧栏「重置练习库/案例库」修复'; atomicWrite(SECRETS_FILE, JSON.stringify(old, null, 2), 0o600); }
+    return old;
+  }
   const legacyInstall = fs.existsSync(STATE_FILE) || fs.existsSync(path.join(DATA, 'case-fastapi')) || fs.existsSync(path.join(DATA, 'case-laravel'));
   const rnd = (n) => crypto.randomBytes(n).toString('hex');
   const v = legacyInstall
-    ? { pg: 'lab-local-password', jwt: 'lab-local-secret-at-least-32-chars-long', appKey: 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', db: 'lab-local-password', dbRoot: 'lab-root-password', labMysql: 'labpass', labApp: 'apppass' }
+    ? { legacy: true, pg: 'lab-local-password', jwt: 'lab-local-secret-at-least-32-chars-long', appKey: 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', db: 'lab-local-password', dbRoot: 'lab-root-password', labMysql: 'labpass', labApp: 'apppass' }
     : { pg: rnd(18), jwt: rnd(32), appKey: 'base64:' + crypto.randomBytes(32).toString('base64'), db: rnd(18), dbRoot: rnd(18), labMysql: rnd(18), labApp: rnd(18) };
   atomicWrite(SECRETS_FILE, JSON.stringify(v, null, 2), 0o600);
   return v;
@@ -64,7 +108,7 @@ const CASES = {
 const caseDir = (name) => path.join(DATA, 'case-' + name);
 
 // 写锁：Node 单线程下 load-modify-save 全程同步执行即串行化（await 不插入中间），并发请求不会交错覆盖
-function loadState() { const v = loadJsonSafe(STATE_FILE, () => ({ ledger: {}, quiz: {}, tasks: {}, last: null }), '学习进度 state.json');
+function loadState() { const v = loadJsonSafe(STATE_FILE, () => ({ ledger: {}, quiz: {}, tasks: {}, last: null }), '学习进度 state.json', validateState);
   v.ledger = v.ledger || {}; v.quiz = v.quiz || {}; v.tasks = v.tasks || {}; return v; }
 function saveState(s) { atomicWrite(STATE_FILE, JSON.stringify(s, null, 2)); }
 function mark(node, level) {
@@ -162,8 +206,8 @@ async function waitProbe(name, tries = 30) {
 
 // ===== P0-1 练习库（MySQL/Redis）后端统一拉起 =====
 // 固定容器名、端口不外露、命名卷持久化；密码只在后端注入，不写进 subjects.json 任务脚本。
-const LAB_MYSQL_PASSWORD = process.env.LAB_MYSQL_PASSWORD || SECRETS.labMysql;
-const LAB_APP_PASSWORD = process.env.LAB_APP_PASSWORD || SECRETS.labApp;
+let LAB_MYSQL_PASSWORD = process.env.LAB_MYSQL_PASSWORD || SECRETS.labMysql;
+let LAB_APP_PASSWORD = process.env.LAB_APP_PASSWORD || SECRETS.labApp;
 const LAB_DB = {
   mysql: { name: 'lab-mysql', image: 'mysql:8.4', volume: 'lab-mysql-data:/var/lib/mysql',
     env: ['-e', 'MYSQL_ROOT_PASSWORD=' + LAB_MYSQL_PASSWORD, '-e', 'MYSQL_DATABASE=lab'] },
@@ -185,15 +229,18 @@ async function ensureLabDb(kind) {
   const insp = await run('docker', ['inspect', '-f', '{{.State.Running}}', db.name], { timeout: 15000 });
   if (!insp.ok) { // 容器不存在：后端拉起（首次含拉镜像，可能较慢）
     notes.push(`练习库 ${db.name} 不存在，后端拉起中（首次需拉镜像 ${db.image}，慢属正常，不是命令报错）…`);
-    const r = await run('docker', ['run', '-d', '--name', db.name, '-v', db.volume, ...(db.env || []), db.image, ...(db.cmd || [])], { timeout: 600000 });
+    const dynEnv = kind === 'mysql' ? ['-e', 'MYSQL_ROOT_PASSWORD=' + LAB_MYSQL_PASSWORD, '-e', 'MYSQL_DATABASE=lab', '-e', 'MYSQL_USER=app', '-e', 'MYSQL_PASSWORD=' + LAB_APP_PASSWORD] : (db.env || []);
+    const r = await run('docker', ['run', '-d', '--name', db.name, '-v', db.volume, ...dynEnv, db.image, ...(db.cmd || [])], { timeout: 600000 });
     if (!r.ok) return { ok: false, log: notes.join('\n') + `\n起库失败（拉镜像/启动问题，非学习命令报错）:\n${r.out.slice(-1500)}` };
   } else if (insp.out.trim() !== 'true') {
     notes.push(`练习库 ${db.name} 已停止，后端重新启动…`);
     const r = await run('docker', ['start', db.name], { timeout: 120000 });
     if (!r.ok) return { ok: false, log: notes.join('\n') + `\n起库失败:\n${r.out.slice(-1500)}` };
   }
-  for (let i = 0; i < 60; i++) { if (await labDbReady(kind)) break; await sleep(2000); if (i === 59)
-    return { ok: false, log: notes.join('\n') + `\n练习库 ${db.name} 120 秒未就绪（多为镜像拉取慢/初始化中），稍后重试本任务即可` }; }
+  for (let i = 0; i < 60; i++) { if (await labDbReady(kind)) break; await sleep(2000); if (i === 59) {
+    const lg = await run('docker', ['logs', '--tail=30', db.name], { timeout: 15000 });
+    const authHint = /access denied|authentication failed|password/i.test(lg.out) ? '\n⚠️ 疑似密钥错位：旧数据库卷是用旧口令初始化的，与当前 secrets.json 不一致（迁移旧卷/删过 secrets 时常见）。修复：侧栏点「重置练习库/案例库（轮换密钥）」会删练习库与案例库卷并生成新密钥（学习进度保留，练习数据清空）。' : '';
+    return { ok: false, log: notes.join('\n') + `\n练习库 ${db.name} 120 秒未就绪（多为镜像拉取慢/初始化中），稍后重试本任务即可` + authHint + '\n容器日志尾部:\n' + lg.out.slice(-800) }; } }
   if (kind === 'mysql') { // 种子数据：任一章独立可跑，不依赖先做第1章（重试防初始化抢跑）
     let seed;
     for (let i = 0; i < 30; i++) {
@@ -763,19 +810,28 @@ const AI_PROVIDERS = {
   ollama: { label: '本地 Ollama', baseUrl: 'http://host.docker.internal:11434/v1', model: 'qwen2.5:7b', priceIn: 0, priceOut: 0 },
   custom: { label: '自定义(OpenAI兼容)', baseUrl: '', model: '', priceIn: 0, priceOut: 0 },
 };
-function loadAiCfg() { const v = loadJsonSafe(AI_CFG_FILE, () => null, 'AI 配置 ai-config.json');
+function loadAiCfg() { const v = loadJsonSafe(AI_CFG_FILE, () => null, 'AI 配置 ai-config.json', (x) => isPlainObj(x) ? null : '不是对象');
   return v && v.provider ? v : { provider: 'deepseek', baseUrl: AI_PROVIDERS.deepseek.baseUrl, model: AI_PROVIDERS.deepseek.model, apiKey: '' }; }
 function saveAiCfg(c) { atomicWrite(AI_CFG_FILE, JSON.stringify(c), 0o600); }
 // baseUrl 防偷 key：只允许 https 公网，或白名单本地 http（ollama）；禁内网/元数据地址
 function checkBaseUrl(u) {
   if (!u) return { ok: true, host: '' };
   let url; try { url = new URL(u); } catch { return { ok: false, error: 'baseUrl 不是合法 URL' }; }
-  const host = url.hostname.toLowerCase();
-  const localOk = ['localhost', '127.0.0.1', 'host.docker.internal'].includes(host);
-  if (url.protocol === 'http:') return localOk ? { ok: true, host } : { ok: false, error: 'http 只允许本地 ollama（localhost/host.docker.internal），远程必须 https' };
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const localHosts = ['localhost', '127.0.0.1', 'host.docker.internal', '::1'];
+  const isLocal = localHosts.includes(host);
+  const isPrivate = isLocal || /^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^169\.254\.|^0\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|^198\.(1[89])\./.test(host)
+    || host === '::' || /^fe[89ab]:/.test(host) || /^f[cd][0-9a-f]{2}:/.test(host)
+    || host.startsWith('::ffff:')
+    || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.lan') || host.endsWith('.home');
+  if (url.protocol === 'http:') {
+    if (!isLocal) return { ok: false, error: 'http 只允许本地 ollama（localhost/host.docker.internal），远程必须 https' };
+    const port = url.port ? Number(url.port) : 80;
+    if (port !== 11434) return { ok: false, error: '本地 http 只允许 ollama 端口 11434，禁止把 key 发往宿主机其他端口' };
+    return { ok: true, host };
+  }
   if (url.protocol !== 'https:') return { ok: false, error: 'baseUrl 只允许 https（本地 ollama 例外）' };
-  if (localOk || /^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^169\.254\.|^0\./.test(host) || host.endsWith('.local') || host.endsWith('.internal'))
-    return { ok: false, error: '禁止把 key 发往内网/本地 https 地址' };
+  if (isPrivate) return { ok: false, error: '禁止把 key 发往内网/本地 https 地址（含 IPv6 回环/私网）' };
   return { ok: true, host };
 }
 function bundledModels() { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'models.json'), 'utf8')); } catch { return { updated: null, models: [] }; } }
@@ -826,8 +882,9 @@ async function aiChatRetry(messages, opts = {}) {
       const res = await fetch(c.baseUrl.replace(/\/$/, '') + '/chat/completions', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.apiKey },
         body: JSON.stringify({ model: c.model, messages, temperature: 0, ...(opts.tools ? { tools: opts.tools } : {}) }),
-        signal: AbortSignal.timeout(30000) });
+        redirect: 'manual', signal: AbortSignal.timeout(30000) });
       if (res.status === 429 || res.status >= 500) { logs.push(`第${attempt}次 ${res.status}，退避重试`); await sleep(attempt * 1500); continue; }
+      if (res.status >= 300 && res.status < 400) return { ok: false, error: '接口返回重定向，已拒绝跟随（防重定向到内网偷 key）', logs };
       const j = await res.json();
       if (!res.ok) return { ok: false, error: JSON.stringify(j).slice(0, 400), logs };
       const u = j.usage || {}; const pr = AI_PROVIDERS[c.provider] || {};
@@ -1063,7 +1120,7 @@ const api = {
       quiz: c.quiz.map(q => ({ q: q.q, options: q.options })),
       pitfalls: (c.pitfalls || []).map(p => ({ title: p.title, q: p.q, options: p.options })),
       tasks: c.tasks.map(t => t.predict ? { ...t, predict: { q: t.predict.q, options: t.predict.options } } : t) })) })),
-    state: loadState(), stateWarning: STATE_WARNING, reviewDue: dueReviews(), mistakesSummary: mistakesSummary() }),
+    state: loadState(), stateWarning: STATE_WARNING || (SECRETS.legacy ? '检测到旧版安装沿用已知弱口令（兼容旧数据库卷）。建议侧栏点「重置练习库/案例库（轮换密钥）」换随机密钥（练习/案例数据清空，学习进度保留）' : null), reviewDue: dueReviews(), mistakesSummary: mistakesSummary() }),
   'GET /api/diff': async (body, query) => { const name = query?.get('case') || 'fastapi';
     if (!['fastapi', 'laravel', 'thinkphp'].includes(name)) return { ok: false, error: '未知案例（只允许 fastapi/laravel/thinkphp）' };
     return { case: name, notes: DIFF_NOTES[name] || [],
@@ -1116,7 +1173,7 @@ const api = {
   'GET /api/ai/config': async () => { const c = loadAiCfg(); return { providers: AI_PROVIDERS, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: !!c.apiKey }; },
   'POST /api/ai/config': async (body) => {
     const c = loadAiCfg();
-    if (body.deleteKey) { c.apiKey = ''; saveAiCfg(c);
+    if (body.deleteKey) { c.apiKey = ''; saveAiCfg(c); try { fs.rmSync(AI_CFG_FILE + '.bak', { force: true }); } catch {}
       return { ok: true, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: false, log: '已删除保存的 key' }; }
     const oldHost = checkBaseUrl(c.baseUrl).host;
     if (body.provider && AI_PROVIDERS[body.provider]) { c.provider = body.provider; if (!body.baseUrl) c.baseUrl = AI_PROVIDERS[body.provider].baseUrl; if (!body.model) c.model = AI_PROVIDERS[body.provider].model; }
@@ -1140,8 +1197,9 @@ const api = {
       const res = await fetch(c.baseUrl.replace(/\/$/, '') + '/chat/completions', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.apiKey },
         body: JSON.stringify({ model: c.model, messages, temperature: body.temperature ?? 0 }),
-        signal: AbortSignal.timeout(60000),
+        redirect: 'manual', signal: AbortSignal.timeout(60000),
       });
+      if (res.status >= 300 && res.status < 400) return { ok: false, error: '接口返回重定向，已拒绝跟随（防重定向到内网偷 key）' };
       const j = await res.json();
       if (!res.ok) return { ok: false, error: JSON.stringify(j).slice(0, 400) };
       const u = j.usage || {}; const pr = AI_PROVIDERS[c.provider] || {};
@@ -1180,14 +1238,48 @@ const api = {
   'POST /api/position': async (body) => { const s = loadState(); s.last = { subject: body.subject, chapter: body.chapter }; saveState(s); return { ok: true }; },
   'POST /api/skip': async (body) => { const s = loadState(); s.skipped = s.skipped || {}; const k = body.subject + '-' + body.chapter; if (body.undo) delete s.skipped[k]; else s.skipped[k] = true; saveState(s); return { ok: true, skipped: s.skipped }; },
   'POST /api/reset': async () => { saveState({ ledger: {}, quiz: {}, tasks: {}, last: null, skipped: {} });
-    return { ok: true, log: '进度已清空（无撤销）。AI key 与模型配置保留未删，如需删 key 去 AI 科点「删除 key」' }; },
+    try { fs.rmSync(STATE_FILE + '.bak', { force: true }); } catch {}
+    return { ok: true, log: '进度已清空（无撤销，备份 .bak 已同步清除）。AI key 与模型配置保留未删，如需删 key 去 AI 科点「删除 key」' }; },
+  'POST /api/state-warning/clear': async () => { STATE_WARNING = null; return { ok: true }; },
+  'GET /api/import-backups': async () => ({ backups: fs.readdirSync(DATA).filter(f => /^state-before-import-.*\.json$/.test(f)).sort().reverse() }),
+  'POST /api/import-backups/restore': async (body) => {
+    const name = String(body.name || '');
+    if (!/^state-before-import-[A-Za-z0-9T-]+\.json$/.test(name)) return { ok: false, error: '备份名不合法' };
+    let v; try { v = JSON.parse(fs.readFileSync(path.join(DATA, name), 'utf8')); } catch { return { ok: false, error: '备份不存在或损坏' }; }
+    const err = validateState(v); if (err) return { ok: false, error: '备份结构异常: ' + err };
+    saveState(v); return { ok: true, log: '已恢复导入前备份 ' + name };
+  },
+  'POST /api/secrets/reset-databases': async (body) => {
+    if (!body.confirm) return { ok: false, log: '未确认，不执行。此操作删练习库与案例数据库卷并轮换密钥，学习进度保留。' };
+    const logs = [];
+    for (const n of ['lab-mysql', 'lab-redis']) { const r = await run('docker', ['rm', '-f', n], { timeout: 60000 }); logs.push(`rm ${n}: ${r.ok ? 'ok' : '不存在/失败'}`); }
+    for (const v of ['lab-mysql-data', 'lab-redis-data']) { const r = await run('docker', ['volume', 'rm', '-f', v], { timeout: 60000 }); logs.push(`volume rm ${v}: ${r.ok ? 'ok' : '不存在/失败'}`); }
+    for (const name of Object.keys(CASES)) {
+      if (fs.existsSync(path.join(caseDir(name), 'docker-compose.yml'))) {
+        const r = await compose(name, ['down', '-v'], 180000); logs.push(`case ${name} down -v: ${r.ok ? 'ok' : '失败（可能未运行）'}`);
+      }
+    }
+    const rnd = (n) => crypto.randomBytes(n).toString('hex');
+    SECRETS = { pg: rnd(18), jwt: rnd(32), appKey: 'base64:' + crypto.randomBytes(32).toString('base64'), db: rnd(18), dbRoot: rnd(18), labMysql: rnd(18), labApp: rnd(18) };
+    atomicWrite(SECRETS_FILE, JSON.stringify(SECRETS, null, 2), 0o600);
+    try { fs.rmSync(SECRETS_FILE + '.bak', { force: true }); } catch {}
+    CASES.fastapi.env = { POSTGRES_PASSWORD: SECRETS.pg, JWT_SECRET: SECRETS.jwt };
+    CASES.laravel.env = { APP_KEY: SECRETS.appKey, DB_PASSWORD: SECRETS.db, DB_ROOT_PASSWORD: SECRETS.dbRoot };
+    CASES.thinkphp.env = { DB_PASSWORD: SECRETS.db, DB_ROOT_PASSWORD: SECRETS.dbRoot };
+    LAB_MYSQL_PASSWORD = SECRETS.labMysql; LAB_APP_PASSWORD = SECRETS.labApp;
+    return { ok: true, log: '练习库/案例库已重置，密钥已轮换为随机值（旧弱口令作废）。下次运行案例/练习任务会用新密钥重新初始化数据库。\n' + logs.join('\n') };
+  },
   'POST /api/import-state': async (body) => { // 导入进度：校验结构→自动备份当前→恢复
     const v = body && body.state;
-    if (!v || typeof v !== 'object' || typeof v.ledger !== 'object' || typeof v.tasks !== 'object')
-      return { ok: false, error: '文件不是有效的实验室进度（缺少 ledger/tasks），未做任何改动' };
+    const verr = validateState(v);
+    if (verr || !isPlainObj(v.ledger) || !isPlainObj(v.tasks))
+      return { ok: false, error: '文件不是有效的实验室进度（' + (verr || '缺少 ledger/tasks') + '），未做任何改动、未落盘' };
     const cur = loadState();
     const bakFile = path.join(DATA, 'state-before-import-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json');
     atomicWrite(bakFile, JSON.stringify(cur, null, 2));
+    // 导入前备份只保留最近 3 份，防反复导入填盘
+    try { const olds = fs.readdirSync(DATA).filter(f => /^state-before-import-.*\.json$/.test(f)).sort();
+      olds.slice(0, Math.max(0, olds.length - 3)).forEach(f => fs.rmSync(path.join(DATA, f), { force: true })); } catch {}
     saveState({ ledger: v.ledger || {}, quiz: v.quiz || {}, tasks: v.tasks || {}, last: v.last || null,
       skipped: v.skipped || {}, learnedAt: v.learnedAt || {}, review: v.review || {}, mistakes: v.mistakes || [],
       aiSeen: v.aiSeen || {}, aiScores: v.aiScores || {}, aiMistakes: v.aiMistakes || {}, aiVersions: v.aiVersions || {}, aiUsage: v.aiUsage || null });
@@ -1250,8 +1342,9 @@ http.createServer(async (req, res) => {
         for await (const ch of req) { size += ch.length; if (size > 1024 * 1024) return deny(413, '请求体过大（上限 1MB）'); chunks.push(ch); }
         if (chunks.length) body = JSON.parse(Buffer.concat(chunks).toString() || '{}');
       }
+      const result = await api[key](body, url.searchParams);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      return res.end(JSON.stringify(await api[key](body, url.searchParams)));
+      return res.end(JSON.stringify(result));
     }
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     const fp = path.resolve(__dirname, 'public', file);
@@ -1261,7 +1354,9 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' });
     res.end(content);
   } catch (e) {
-    res.writeHead(500, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: false, error: String(e.message || e) }));
+    try {
+      if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: String(e.message || e) }));
+    } catch { try { res.end(); } catch {} }
   }
 }).listen(PORT, '0.0.0.0', () => console.log(`Docker 项目实验室: http://localhost:${PORT}`));
