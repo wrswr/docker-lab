@@ -70,7 +70,7 @@ case "$case_name" in
     curl -fs -H "$AUTH" http://localhost:7071/api/state > /tmp/state.json || fail lab-ai-state
     grep -q '"reverseBank"' /tmp/state.json || fail lab-ai-reverse
     grep -q 'rev-12' /tmp/state.json || fail lab-ai-reverse-count
-    grep -q '"explanation"' /tmp/state.json || fail lab-ai-explain
+    grep -q '"explanation"' /tmp/state.json && fail lab-ai-explain-leak || true
     for t in "ai 1 ai1-t1" "ai 1 ai1-t2" "ai 2 ai2-t1" "ai 2 ai2-t2" "ai 3 ai3-t1" "ai 3 ai3-t2" "ai 4 ai4-t1" "ai 4 ai4-t2" "ai 5 ai5-t1" "ai 5 ai5-t2" "ai 6 ai6-t1" "ai 6 ai6-t2" "ai 7 ai7-t1" "ai 7 ai7-t2" "ai 8 ai8-t1" "ai 8 ai8-t2" "ai 9 ai9-t1" "ai 9 ai9-t2" "ai 10 ai10-t1" "ai 10 ai10-t2" "ai 11 ai11-t1" "ai 11 ai11-t2" "ai 12 ai12-t1" "ai 12 ai12-t2"; do
       set -- $t
       curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}" | check_ok || fail "lab-task-$3"
