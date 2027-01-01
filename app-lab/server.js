@@ -24,7 +24,7 @@ function atomicWrite(file, text, mode) {
 const isPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 function validateState(v) {
   if (!isPlainObj(v)) return '顶层不是对象';
-  for (const k of ['ledger','quiz','tasks','skipped','learnedAt','review','aiSeen','aiScores','aiMistakes','aiVersions'])
+  for (const k of ['ledger','quiz','tasks','skipped','learnedAt','review','aiSeen','aiScores','aiMistakes','aiVersions','quizAttempts','quizAttempts','quizAttempts'])
     if (v[k] != null && !isPlainObj(v[k])) return k + ' 不是对象';
   if (v.mistakes != null && (!Array.isArray(v.mistakes) || v.mistakes.some(m => !isPlainObj(m)))) return 'mistakes 结构异常';
   for (const [k, val] of Object.entries(v.ledger || {})) if (!['seen','practiced','mastered'].includes(val)) return 'ledger.' + k + ' 值异常';
@@ -229,7 +229,7 @@ async function ensureLabDb(kind) {
   const insp = await run('docker', ['inspect', '-f', '{{.State.Running}}', db.name], { timeout: 15000 });
   if (!insp.ok) { // 容器不存在：后端拉起（首次含拉镜像，可能较慢）
     notes.push(`练习库 ${db.name} 不存在，后端拉起中（首次需拉镜像 ${db.image}，慢属正常，不是命令报错）…`);
-    const dynEnv = kind === 'mysql' ? ['-e', 'MYSQL_ROOT_PASSWORD=' + LAB_MYSQL_PASSWORD, '-e', 'MYSQL_DATABASE=lab', '-e', 'MYSQL_USER=app', '-e', 'MYSQL_PASSWORD=' + LAB_APP_PASSWORD] : (db.env || []);
+    const dynEnv = kind === 'mysql' ? ['-e', 'MYSQL_ROOT_PASSWORD=' + LAB_MYSQL_PASSWORD, '-e', 'MYSQL_DATABASE=lab'] : (db.env || []);
     const r = await run('docker', ['run', '-d', '--name', db.name, '-v', db.volume, ...dynEnv, db.image, ...(db.cmd || [])], { timeout: 600000 });
     if (!r.ok) return { ok: false, log: notes.join('\n') + `\n起库失败（拉镜像/启动问题，非学习命令报错）:\n${r.out.slice(-1500)}` };
   } else if (insp.out.trim() !== 'true') {
@@ -706,7 +706,10 @@ const ACTIONS = {
   'stop': async (ch) => { const r = await compose(ch.case, ['down'], 120000); return { ok: r.ok, log: r.out.slice(-1500) }; },
   'status': async (ch) => { const r = await compose(ch.case, ['ps'], 30000); const p = await probeCase(ch.case);
     return { ok: p.ok, log: r.out.slice(-2000) + `\n探活 -> ${p.status}` }; },
-  'logs': async (ch) => { const r = await compose(ch.case, ['logs', '--tail=60'], 30000); return { ok: r.ok, log: r.out.slice(-5000) }; },
+  'logs': async (ch) => { const ps = await compose(ch.case, ['ps', '-q'], 30000);
+    const r = await compose(ch.case, ['logs', '--tail=60'], 30000);
+    const ok = ps.out.trim().length > 0 && r.out.trim().length > 0;
+    return { ok, reading: true, log: (ok ? '案例容器在跑且有日志（阅读任务，不记练过）:\n' : '案例未运行或无日志，先运行案例再看日志:\n') + r.out.slice(-5000) }; },
   'probe': async (ch) => { const p = await probeCase(ch.case); return { ok: p.ok, log: `GET ${CASES[ch.case].probe} -> ${p.status}\n${p.body}` }; },
   'restart-verify': async (ch) => { const r = await compose(ch.case, ['restart', 'api'], 120000); if (!r.ok) return { ok: false, log: r.out.slice(-1500) };
     const p = await waitProbe(ch.case, 20); return { ok: p.ok, log: `api 已重启，探活 -> ${p.status}` }; },
@@ -717,11 +720,15 @@ const ACTIONS = {
     "import socket; print('db ->', socket.gethostbyname('db'))"], 60000);
     return { ok: r.ok && r.out.includes('db ->'), log: r.out.slice(-1000) }; },
   'exec-pg': async () => { const r = await compose('fastapi', ['exec', '-T', 'db', 'psql', '-U', 'taskflow', '-d', 'taskflow', '-t', '-c', 'select 1'], 60000);
-    return { ok: r.ok && /\b1\b/.test(r.out), log: r.out.slice(-1000) }; },
+    return { ok: r.ok && r.out.trim() === '1', log: r.out.slice(-1000) }; },
   'exec-redis': async () => { const r = await compose('fastapi', ['exec', '-T', 'cache', 'redis-cli', 'ping'], 60000);
     return { ok: r.ok && r.out.includes('PONG'), log: r.out.slice(-1000) }; },
   'show-dockerfile': async (ch) => { const f = path.join(__dirname, 'cases', ch.case, 'Dockerfile');
-    return { ok: true, log: fs.readFileSync(f, 'utf8') }; },
+    const text = fs.readFileSync(f, 'utf8');
+    const checks = [['FROM 基础镜像', /^FROM\s+\S+/m], ['WORKDIR 工作目录', /^WORKDIR\s+/m], ['COPY 拷代码', /^COPY\s+/m], ['CMD/ENTRYPOINT 启动命令', /^(CMD|ENTRYPOINT)\s+/m]];
+    const lines = checks.map(([label, re]) => `${re.test(text) ? '✅' : '❌'} ${label}`);
+    return { ok: checks.every(([, re]) => re.test(text)), reading: true,
+      log: 'Dockerfile 结构核对（阅读任务，不记练过）:\n' + lines.join('\n') + '\n---\n' + text }; },
   'rebuild': async (ch) => { const r = await compose(ch.case, ['build', 'api'], 600000);
     return { ok: r.ok, log: r.out.slice(-2500) }; },
   'show-env': async () => { const r = await compose('fastapi', ['exec', '-T', 'api', 'sh', '-c', 'env | grep -E "ENVIRONMENT|DATABASE_URL|REDIS" | sed "s#://[^@]*@#://***@#"'], 60000);
@@ -729,9 +736,13 @@ const ACTIONS = {
   'volume-verify': async () => {
     let r = await compose('fastapi', ['exec', '-T', 'db', 'sh', '-c', 'echo lab-marker > /var/lib/postgresql/data/lab-marker && cat /var/lib/postgresql/data/lab-marker'], 60000);
     if (!r.ok) return { ok: false, log: r.out.slice(-1000) };
-    await compose('fastapi', ['restart', 'db'], 120000); await sleep(3000);
-    r = await compose('fastapi', ['exec', '-T', 'db', 'cat', '/var/lib/postgresql/data/lab-marker'], 60000);
-    return { ok: r.ok && r.out.includes('lab-marker'), log: 'db 重启后标记仍在: ' + r.out.trim() }; },
+    // 删容器重建（不是 restart）：可写层随容器消失，只有命名卷里的数据能活下来
+    await compose('fastapi', ['rm', '-sf', 'db'], 120000);
+    const up = await compose('fastapi', ['up', '-d', 'db'], 180000);
+    if (!up.ok) return { ok: false, log: 'db 重建失败:\n' + up.out.slice(-1200) };
+    for (let i = 0; i < 30; i++) { r = await compose('fastapi', ['exec', '-T', 'db', 'cat', '/var/lib/postgresql/data/lab-marker'], 30000);
+      if (r.ok && r.out.includes('lab-marker')) break; await sleep(2000); }
+    return { ok: r.ok && r.out.includes('lab-marker'), log: 'db 容器已删除并重建，命名卷中标记仍在（证明持久化）: ' + r.out.trim() }; },
   'gateway': async () => {
     await run('docker', ['rm', '-f', 'lab-gateway'], { timeout: 30000 });
     const conf = "server{listen 80;location /{proxy_pass http://api:8000;proxy_connect_timeout 2s;proxy_read_timeout 5s;proxy_next_upstream error timeout;}}";
@@ -753,7 +764,10 @@ const ACTIONS = {
     if (!id) return { ok: false, log: 'api 容器未运行，先运行案例' };
     const u = await run('docker', ['update', '--memory', '512m', '--memory-swap', '512m', id], { timeout: 30000 });
     const st = await run('docker', ['stats', '--no-stream', '--format', '{{.Name}} CPU {{.CPUPerc}} MEM {{.MemUsage}}', id], { timeout: 60000 });
-    return { ok: u.ok, log: '已设内存上限 512m\n' + st.out.trim() }; },
+    const insp = await run('docker', ['inspect', '-f', '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}', id], { timeout: 30000 });
+    const [mem, swap] = insp.out.trim().split(/\s+/).map(Number);
+    const ok = u.ok && mem === 512 * 1024 * 1024 && swap === 512 * 1024 * 1024;
+    return { ok, log: `已设内存上限 512m，inspect 实际 Memory=${mem} MemorySwap=${swap}（预期 ${512 * 1024 * 1024}）\n` + st.out.trim() }; },
   'registry-cycle': async () => {
     await run('docker', ['rm', '-f', 'lab-registry'], { timeout: 30000 });
     let r = await run('docker', ['run', '-d', '--name', 'lab-registry', '-p', '127.0.0.1:5000:5000', 'registry:2'], { timeout: 180000 });
@@ -771,7 +785,11 @@ const ACTIONS = {
   'inspect-topology': async () => {
     const n = await run('docker', ['network', 'ls', '--format', '{{.Name}}'], { timeout: 30000 });
     const c = await run('docker', ['ps', '--format', '{{.Names}} {{.Status}}'], { timeout: 30000 });
-    return { ok: c.ok, log: '网络:\n' + n.out + '\n容器:\n' + c.out }; },
+    const hasNet = n.out.split('\n').some(x => x.trim() === 'case-fastapi_default');
+    const names = c.out;
+    const hasSvc = ['api', 'db', 'cache'].every(svc => new RegExp('case-fastapi[-_]' + svc + '[-_]').test(names));
+    return { ok: hasNet && hasSvc, reading: true,
+      log: `拓扑核对（阅读任务，不记练过）：案例网络 case-fastapi_default ${hasNet ? '✅' : '❌ 未找到，先运行案例'}；api/db/cache 三容器 ${hasSvc ? '✅' : '❌ 未齐'}\n网络:\n` + n.out + '\n容器:\n' + c.out }; },
 
   'code': async (ch, task) => {
     const lang = ch._subject;
@@ -855,7 +873,17 @@ function findExercise(id) {
 function scoreExercise(ex, text) {
   const t = String(text || ''); let score = 0; const items = [];
   for (const r of ex.rubric) {
-    const hit = r.keywords.some(k => t.toLowerCase().includes(String(k).toLowerCase()));
+    const low = t.toLowerCase();
+    const hit = r.keywords.some(k => {
+      const kw = String(k).toLowerCase(); let idx = low.indexOf(kw);
+      while (idx >= 0) {
+        const before = low.slice(Math.max(0, idx - 6), idx);
+        const negated = /(不要|禁止|不准|不得|别|勿|无需|不用|不)(用|写|加|做|要)?$/.test(before.trim());
+        if (!negated) return true;
+        idx = low.indexOf(kw, idx + kw.length);
+      }
+      return false;
+    });
     if (hit) score += r.points;
     items.push({ label: r.label, points: r.points, got: hit ? r.points : 0, hint: hit ? '达标' : r.missing });
   }
@@ -866,7 +894,11 @@ function scoreExercise(ex, text) {
     { label: '结果验收:无许愿式空话', ok: !/尽量|简单说说|看着办|随便/.test(t) },
   ];
   const resultScore = resultChecks.filter(c => c.ok).length;
-  return { score, total: ex.rubric.reduce((a, r) => a + r.points, 0), items, resultChecks, resultScore, resultTotal: resultChecks.length };
+  // 结果验收计入门槛：格式硬指标不过，关键词分再高也封顶（防关键词堆砌刷满）
+  let gated = score;
+  if (resultScore === 0) gated = Math.min(score, 39);
+  else if (resultScore === 1) gated = Math.min(score, 59);
+  return { score: gated, rawScore: score, gated: gated !== score, total: ex.rubric.reduce((a, r) => a + r.points, 0), items, resultChecks, resultScore, resultTotal: resultChecks.length };
 }
 
 
@@ -1038,9 +1070,23 @@ function scanProject(dir) {
   const hasCompose = files.some(f => /docker-compose\.ya?ml$/.test(f));
   const envKeys = [...new Set((read('.env.example') + read('.env.sample')).match(/^[A-Z][A-Z0-9_]+/gm) || [])].slice(0, 20);
   const admitted = routes.length >= 3 || convention.length >= 1;
+  // 入口/启动方式识别（导入就绪：识别不了就要求用户确认，禁止静态服务器/sleep 冒充）
+  const entry = { kind: 'unknown', module: null, file: null, startScript: null, hasRequirements: files.includes('requirements.txt'),
+    hasComposer: files.includes('composer.json'), hasPublic: files.includes('public/index.php'), hasManage: files.includes('manage.py') };
+  for (const f of ['main.py', 'app.py', 'server.py', 'manage.py', 'src/main.py', 'app/main.py']) {
+    if (!files.includes(f)) continue;
+    const text = read(f);
+    if (/FastAPI\s*\(/.test(text)) { entry.kind = 'fastapi'; entry.file = f; entry.module = f.replace(/\.py$/, '').replace(/\//g, '.'); break; }
+    if (/Flask\s*\(/.test(text)) { entry.kind = 'flask'; entry.file = f; entry.module = f.replace(/\.py$/, '').replace(/\//g, '.'); break; }
+  }
+  if (entry.kind === 'unknown' && entry.hasManage) entry.kind = 'django';
+  if (files.includes('package.json')) {
+    try { const pkg = JSON.parse(read('package.json')); if (pkg.scripts && pkg.scripts.start) entry.startScript = pkg.scripts.start; } catch {}
+    for (const f of ['index.js', 'server.js', 'app.js', 'src/index.js']) if (files.includes(f)) { entry.file = entry.file || f; break; }
+  }
   return { files: files.length, manifests, framework: fw ? fw.name : '未识别', doc: fw ? fw.doc : null, stack: fw ? fw.stack : 'unknown',
     routes: routes.slice(0, 30), routeCount: routes.length, conventionControllers: convention,
-    ports, hasDocker, hasCompose, envKeys, admitted,
+    ports, hasDocker, hasCompose, envKeys, admitted, entry,
     admissionNote: admitted ? '符合 RESTful 准入（有明确 HTTP 路由/约定式 API 控制器）'
       : '不符合准入：未扫到足够路由（无路由项目暂不管，先换 RESTful 项目）' };
 }
@@ -1051,7 +1097,7 @@ function safeImportDir(name) {
   const dir = path.resolve(base, name);
   return dir.startsWith(base + path.sep) ? dir : null;
 }
-async function importProject(source) {
+async function importProject(source, opts = {}) {
   source = String(source || '').trim();
   let name = null, cloneUrl = null;
   const m = source.match(/^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9][A-Za-z0-9_.-]{0,99}?)(?:\.git)?\/?$/);
@@ -1080,11 +1126,53 @@ async function importProject(source) {
     return { ok: false, log: '只支持 GitHub 地址，或先把项目放入数据卷 imports/<项目名> 再填项目名' };
   }
   const scan = scanProject(dir);
-  const portGuess = scan.stack === 'php' ? 8000 : scan.stack === 'python' ? 8000 : scan.stack === 'go' ? 8080 : 3000;
-  const dockerfile = { php: 'FROM php:8.2-fpm-alpine\nWORKDIR /var/www/html\nCOPY . .\nEXPOSE 9000\n',
-    python: 'FROM python:3.11-slim\nWORKDIR /app\nCOPY . .\nRUN pip install --no-cache-dir -r requirements.txt || true\nEXPOSE 8000\nCMD ["python","-m","http.server","8000"]\n',
-    go: 'FROM golang:1.22-alpine\nWORKDIR /src\nCOPY . .\nRUN go build -o /app . || true\nEXPOSE 8080\nCMD ["/app"]\n',
-    node: 'FROM node:20-alpine\nWORKDIR /app\nCOPY . .\nRUN npm install --omit=dev || true\nEXPOSE 3000\nCMD ["node","index.js"]\n' }[scan.stack] || 'FROM alpine:3.20\nCOPY . /app\nCMD ["sleep","3600"]\n';
+  const userCmd = String(opts.command || '').trim();
+  const userPort = Number(opts.port) || null;
+  if (userPort && (userPort < 80 || userPort > 65535)) return { ok: false, log: '端口不合法（80-65535）' };
+  // 生成草案：按框架给真启动命令；识别不了/未准入不生成可执行草案
+  let dockerfile = null, portGuess = userPort || 8000, needsConfirm = false, confirmReason = '';
+  const e = scan.entry || {};
+  if (!scan.admitted) { needsConfirm = true; confirmReason = '未通过 RESTful 准入（路由不足），不生成可执行草案。换有明确 HTTP 路由的项目，或确认这是 API 项目后填启动命令+端口强制生成。'; }
+  if (userCmd) {
+    const base = { php: 'php:8.2-alpine', python: 'python:3.11-slim', go: 'golang:1.22-alpine', node: 'node:20-alpine' }[scan.stack] || 'alpine:3.20';
+    const install = scan.stack === 'python' && e.hasRequirements ? 'RUN pip install --no-cache-dir -r requirements.txt\n'
+      : scan.stack === 'node' ? 'RUN npm install --omit=dev\n' : '';
+    dockerfile = `FROM ${base}\nWORKDIR /app\nCOPY . .\n${install}EXPOSE ${portGuess}\nCMD ["sh","-c",${JSON.stringify(userCmd)}]\n`;
+    needsConfirm = false;
+  } else if (scan.admitted) {
+    if (scan.stack === 'php') {
+      portGuess = userPort || 8000;
+      const docroot = e.hasPublic ? 'public' : '.';
+      dockerfile = 'FROM php:8.2-alpine\nWORKDIR /var/www/html\nCOPY . .\n'
+        + (e.hasComposer ? 'COPY --from=composer:2 /usr/bin/composer /usr/bin/composer\nRUN composer install --no-dev --no-interaction --ignore-platform-reqs\n' : '')
+        + `EXPOSE ${portGuess}\nCMD ["php","-S","0.0.0.0:${portGuess}","-t","${docroot}"]\n`;
+    } else if (e.kind === 'fastapi') {
+      portGuess = userPort || 8000;
+      dockerfile = 'FROM python:3.11-slim\nWORKDIR /app\nCOPY . .\n'
+        + (e.hasRequirements ? 'RUN pip install --no-cache-dir -r requirements.txt\n' : 'RUN pip install --no-cache-dir fastapi uvicorn\n')
+        + `EXPOSE ${portGuess}\nCMD ["uvicorn","${e.module}:app","--host","0.0.0.0","--port","${portGuess}"]\n`;
+    } else if (e.kind === 'flask') {
+      portGuess = userPort || 8000;
+      dockerfile = 'FROM python:3.11-slim\nWORKDIR /app\nCOPY . .\n'
+        + (e.hasRequirements ? 'RUN pip install --no-cache-dir -r requirements.txt\n' : 'RUN pip install --no-cache-dir flask\n')
+        + `EXPOSE ${portGuess}\nENV FLASK_APP=${e.module}\nCMD ["flask","run","--host=0.0.0.0","--port=${portGuess}"]\n`;
+    } else if (e.kind === 'django') {
+      portGuess = userPort || 8000;
+      dockerfile = 'FROM python:3.11-slim\nWORKDIR /app\nCOPY . .\n'
+        + (e.hasRequirements ? 'RUN pip install --no-cache-dir -r requirements.txt\n' : 'RUN pip install --no-cache-dir django\n')
+        + `EXPOSE ${portGuess}\nCMD ["python","manage.py","runserver","0.0.0.0:${portGuess}"]\n`;
+    } else if (scan.stack === 'go') {
+      portGuess = userPort || 8080;
+      dockerfile = `FROM golang:1.22-alpine\nWORKDIR /src\nCOPY . .\nRUN go build -o /app .\nEXPOSE ${portGuess}\nCMD ["/app"]\n`;
+    } else if (scan.stack === 'node' && (e.startScript || e.file)) {
+      portGuess = userPort || 3000;
+      dockerfile = 'FROM node:20-alpine\nWORKDIR /app\nCOPY . .\nRUN npm install --omit=dev\n'
+        + `EXPOSE ${portGuess}\nCMD ${e.startScript ? '["npm","start"]' : JSON.stringify(['node', e.file])}\n`;
+    } else {
+      needsConfirm = true;
+      confirmReason = `识别不了启动方式（框架=${scan.framework}，入口=${e.kind}）。请填启动命令和端口再扫描生成，禁止用静态文件服务器/sleep 冒充应用。例：uvicorn main:app --host 0.0.0.0 --port 8000`;
+    }
+  }
   const labDir = path.join(dir, '.lab');
   if (fs.existsSync(labDir) && fs.lstatSync(labDir).isSymbolicLink())
     return { ok: false, log: '拒绝：仓库预置了 .lab 符号链接，疑似指向外部目录，已中止（不覆盖任何文件）' };
@@ -1092,12 +1180,19 @@ async function importProject(source) {
   { const realLab = fs.realpathSync(labDir), realDir = fs.realpathSync(dir);
     if (!(realLab === realDir || realLab.startsWith(realDir + path.sep)))
       return { ok: false, log: '拒绝：.lab 真实路径在导入目录之外，已中止' };
-    for (const f of ['Dockerfile', 'docker-compose.yml']) { const fp = path.join(labDir, f);
+    for (const f of ['Dockerfile', 'docker-compose.yml', 'meta.json']) { const fp = path.join(labDir, f);
       if (fs.existsSync(fp) && fs.lstatSync(fp).isSymbolicLink())
         return { ok: false, log: `拒绝：.lab/${f} 是符号链接，疑似指向外部文件，已中止` }; } }
-  fs.writeFileSync(path.join(labDir, 'Dockerfile'), dockerfile);
-  fs.writeFileSync(path.join(labDir, 'docker-compose.yml'),
-    `services:\n  app:\n    build:\n      context: ..\n      dockerfile: .lab/Dockerfile\n    ports:\n      - "127.0.0.1:${portGuess}:${portGuess}"\n    restart: unless-stopped\n`);
+  const meta = { admitted: scan.admitted, needsConfirm, confirmReason, stack: scan.stack, framework: scan.framework, entryKind: e.kind, port: portGuess, probePath: '/' };
+  fs.writeFileSync(path.join(labDir, 'meta.json'), JSON.stringify(meta, null, 2));
+  if (dockerfile && !needsConfirm) {
+    fs.writeFileSync(path.join(labDir, 'Dockerfile'), dockerfile);
+    fs.writeFileSync(path.join(labDir, 'docker-compose.yml'),
+      `services:\n  app:\n    build:\n      context: ..\n      dockerfile: .lab/Dockerfile\n    ports:\n      - "127.0.0.1:${portGuess}:${portGuess}"\n    restart: unless-stopped\n`);
+  } else {
+    // 无可执行草案时删掉旧草案，防绕过确认直接执行旧编排
+    for (const f of ['Dockerfile', 'docker-compose.yml']) try { fs.rmSync(path.join(labDir, f), { force: true }); } catch {}
+  }
   const chapters = [
     `第1章 认识项目：${scan.framework} 技术栈卡与官方文档 ${scan.doc || '待核实'}`,
     `第2章 路由地图：${scan.routeCount} 条注册路由${scan.conventionControllers.length ? ' + ' + scan.conventionControllers.length + ' 个约定式 API 控制器' : ''}，逐个接口探活`,
@@ -1110,57 +1205,89 @@ async function importProject(source) {
     const r = await aiChatRetry([{ role: 'user', content: `用三句话拆解这个${scan.framework}项目的学习重点，路由数${scan.routeCount}，文件数${scan.files}。不要编造不存在的功能。` }]);
     if (r.ok) semantic = '模型语义拆解：' + r.content;
   }
-  return { ok: true, name, scan, chapters, semantic,
-    draft: '.lab/Dockerfile + .lab/docker-compose.yml 已生成（独立目录，未覆盖原项目，未执行）',
-    log: `扫描完成：${scan.framework}，文件${scan.files}，路由${scan.routeCount}，约定控制器${scan.conventionControllers.length}，准入=${scan.admitted}。确认后点「确认执行」才真跑验证。` };
+  return { ok: true, name, scan, chapters, semantic, needsConfirm, confirmReason, port: portGuess,
+    draft: needsConfirm ? '未生成可执行草案：' + confirmReason : '.lab/Dockerfile + .lab/docker-compose.yml 已生成（独立目录，未覆盖原项目，未执行）',
+    log: `扫描完成：${scan.framework}，文件${scan.files}，路由${scan.routeCount}，约定控制器${scan.conventionControllers.length}，准入=${scan.admitted}，入口=${e.kind}，端口=${portGuess}。` + (needsConfirm ? confirmReason : '确认后点「确认执行」才真跑验证（构建+启动+HTTP探活全过才算成功）。') };
 }
 
 const api = {
-  'GET /api/state': async () => ({ subjects: SUBJECTS.map(s => ({ ...s, chapters: s.chapters.map(c => ({ ...c,
+  'GET /api/state': async () => ({ subjects: SUBJECTS.map(s => ({ ...s,
+      reverseBank: (s.reverseBank || []).map(e => ({ id: e.id, scene: e.scene, output: e.output, level: e.level, title: e.title })),
+      chapters: s.chapters.map(c => ({ ...c,
       quiz: c.quiz.map(q => ({ q: q.q, options: q.options })),
       pitfalls: (c.pitfalls || []).map(p => ({ title: p.title, q: p.q, options: p.options })),
-      tasks: c.tasks.map(t => t.predict ? { ...t, predict: { q: t.predict.q, options: t.predict.options } } : t) })) })),
+      exercises: (c.exercises || []).map(e => ({ id: e.id, level: e.level, title: e.title, scenario: e.scenario, starter: e.starter })),
+      tasks: c.tasks.map(t => { const { answer, explanation, code, expect, ...rest } = t;
+        return { ...rest, hasAnswer: !!answer, predict: t.predict ? { q: t.predict.q, options: t.predict.options } : undefined }; }) })) })),
     state: loadState(), stateWarning: STATE_WARNING || (SECRETS.legacy ? '检测到旧版安装沿用已知弱口令（兼容旧数据库卷）。建议侧栏点「重置练习库/案例库（轮换密钥）」换随机密钥（练习/案例数据清空，学习进度保留）' : null), reviewDue: dueReviews(), mistakesSummary: mistakesSummary() }),
   'GET /api/diff': async (body, query) => { const name = query?.get('case') || 'fastapi';
     if (!['fastapi', 'laravel', 'thinkphp'].includes(name)) return { ok: false, error: '未知案例（只允许 fastapi/laravel/thinkphp）' };
     return { case: name, notes: DIFF_NOTES[name] || [],
       original: readCaseFiles(path.join(__dirname, 'cases', 'original', name)),
       teaching: readCaseFiles(path.join(__dirname, 'cases', name)) }; },
-  'POST /api/import': async (body) => importProject(body.source),
-  'POST /api/import/run': async (body) => { // 用户确认后才执行生成的编排
+  'POST /api/import': async (body) => importProject(body.source, { command: body.command, port: body.port }),
+  'POST /api/import/run': async (body) => { // 用户确认后才执行；构建+容器存活+HTTP探活全过才算成功
     if (!body.confirm) return { ok: false, log: '未确认，不执行。先看扫描报告与 .lab 草案，确认后再执行。' };
     const name = String(body.name || '');
     const dir = safeImportDir(name);
     if (!dir) return { ok: false, log: '拒绝：项目名不合法或越界' };
     const labDir = path.join(dir, '.lab');
     if (fs.existsSync(labDir) && fs.lstatSync(labDir).isSymbolicLink()) return { ok: false, log: '拒绝：.lab 是符号链接' };
+    let meta = null;
+    try { meta = JSON.parse(fs.readFileSync(path.join(labDir, 'meta.json'), 'utf8')); } catch {}
+    if (!meta) return { ok: false, log: '草案元数据不存在，先扫描项目' };
+    if (!meta.admitted && !body.command) return { ok: false, log: '拒绝执行：项目未通过 RESTful 准入。确认是 API 项目请填启动命令+端口重新扫描生成。' };
+    if (meta.needsConfirm) return { ok: false, log: '拒绝执行：启动方式未确认。' + (meta.confirmReason || '请填启动命令和端口重新扫描。') };
     if (!fs.existsSync(path.join(labDir, 'docker-compose.yml'))) return { ok: false, log: '草案不存在，先扫描项目' };
-    const r = await run('docker', ['compose', '-p', 'lab-import-' + name.toLowerCase(), 'up', '-d', '--build'], { cwd: labDir, timeout: 600000 });
-    if (!r.ok) return { ok: false, log: '真跑验证失败（生成编排需按日志修，这正是学习环节）:\n' + r.out.slice(-2500) };
-    const ps = await run('docker', ['compose', '-p', 'lab-import-' + name.toLowerCase(), 'ps'], { cwd: labDir, timeout: 60000 });
-    return { ok: true, log: '确认执行完成，容器状态:\n' + ps.out.slice(-1500) };
+    const proj = 'lab-import-' + name.toLowerCase();
+    const r = await run('docker', ['compose', '-p', proj, 'up', '-d', '--build'], { cwd: labDir, timeout: 600000 });
+    if (!r.ok) return { ok: false, log: '真跑验证失败【构建/启动环节】（生成编排需按日志修，这正是学习环节）:\n' + r.out.slice(-2500) };
+    const ps = await run('docker', ['compose', '-p', proj, 'ps', '-q', 'app'], { cwd: labDir, timeout: 60000 });
+    const cid = ps.out.trim().split('\n')[0];
+    if (!cid) return { ok: false, log: '真跑验证失败【容器环节】：app 容器不存在。\n' + ps.out.slice(-1000) };
+    let probe = { status: 0, body: '' }, running = false;
+    for (let i = 0; i < 30; i++) {
+      const insp = await run('docker', ['inspect', '-f', '{{.State.Running}} {{.State.ExitCode}}', cid], { timeout: 30000 });
+      running = insp.out.trim().startsWith('true');
+      if (!running) break;
+      probe = await probeViaContainer(cid, meta.port || 8000, meta.probePath || '/');
+      if (probe.status > 0 && probe.status < 500) break;
+      await sleep(2000);
+    }
+    if (!running) {
+      const lg = await run('docker', ['logs', '--tail=60', cid], { timeout: 30000 });
+      return { ok: false, log: '真跑验证失败【运行环节】：容器启动后退出。日志:\n' + lg.out.slice(-2000) };
+    }
+    if (!(probe.status > 0 && probe.status < 500)) {
+      const lg = await run('docker', ['logs', '--tail=60', cid], { timeout: 30000 });
+      return { ok: false, log: `真跑验证失败【探活环节】：HTTP :${meta.port}${meta.probePath || '/'} -> ${probe.status || '无响应'}（容器活着但应用没就绪/端口不对）。日志:\n` + lg.out.slice(-2000) };
+    }
+    return { ok: true, log: `真跑验证通过：构建✅ 容器存活✅ HTTP探活 :${meta.port}${meta.probePath || '/'} -> ${probe.status}（4xx 也算应用已响应，路由是否正确看接口清单）\n响应片段: ${(probe.body || '').slice(0, 300)}` };
   },
   'GET /api/glossary': async () => GLOSSARY,
   'GET /api/mistakes': async () => mistakesSummary(),
   'GET /api/review': async (body, query) => ({ due: dueReviews(Number(query?.get('daysAhead') || 0)) }),
   'POST /api/review': async (body) => { // 复测判分：对→推进 3/7 天阶梯，错→记错因本并 1 天后重出
     const home = NODE_HOME[body.node]; if (!home) return { ok: false, error: '未知节点' };
+    const s0 = loadState(); const existing = (s0.review || {})[body.node];
+    if (!existing || existing.stage >= 3 || (existing.nextAt && existing.nextAt > Date.now()))
+      return { ok: false, notDue: true, error: '复测未到期（或已完成），不推进进度。到期后再来，间隔记忆才有效。', nextAt: existing ? existing.nextAt : null };
     const v = reviewVariant(findChapter(home.subject, home.chapter));
     const ok = body.answer === v.answer; const s = loadState(); s.review = s.review || {};
-    const cur = s.review[body.node] || { stage: 0, nextAt: Date.now() };
+    const cur = s.review[body.node];
     if (ok) { cur.stage += 1; cur.nextAt = Date.now() + [1, 3, 7][Math.min(cur.stage, 2)] * 86400000; if (cur.stage >= 3) cur.nextAt = Infinity; }
     else cur.nextAt = Date.now() + 86400000;
     s.review[body.node] = cur; saveState(s);
     if (!ok) recordMistake(home.subject, home.chapter, 'review', body.node, '复测答错: ' + home.label);
     if (ok && cur.stage >= 3) mark(body.node, 'mastered');
-    return { ok, answer: v.answer, explain: v.explain, stage: cur.stage, nextAt: cur.nextAt === Infinity ? null : cur.nextAt, done: cur.stage >= 3 };
+    return { ok, explain: v.explain, stage: cur.stage, nextAt: cur.nextAt === Infinity ? null : cur.nextAt, done: cur.stage >= 3 };
   },
   'POST /api/pitfall': async (body) => {
     const ch = findChapter(body.subject, body.chapter); const p = ch && (ch.pitfalls || [])[body.index];
     if (!p) return { ok: false, error: '未知误区题' };
     const ok = body.answer === p.answer;
     if (!ok) recordMistake(body.subject, body.chapter, 'pitfall', p.title, '误区预测错: ' + p.title);
-    return { ok, answer: p.answer, explain: p.explain };
+    return { ok, explain: p.explain };
   },
   'GET /api/doctor': async () => {
     const v = await run('docker', ['version', '--format', '{{.Server.Version}}'], { timeout: 15000 });
@@ -1226,11 +1353,25 @@ const api = {
     s.aiSeen[body.exercise] = { at: Date.now(), retryAt: Date.now() + 3 * 24 * 3600 * 1000 };
     saveState(s); return { ok: true, retryAt: s.aiSeen[body.exercise].retryAt };
   },
-  'GET /api/coach': async () => ({ scenarios: COACH.map(c => ({ id: c.id, symptom: c.symptom, steps: c.steps.map((t, i) => ({ i, t })).sort(() => 0.5 - Math.random()) })) }),
+  'POST /api/ai/answer': async (body) => { // 标准答案提交/主动看时才下发，并标记看过
+    const ex = findExercise(body.exercise); if (!ex) return { ok: false, error: '未知练习' };
+    const s = loadState(); s.aiSeen = s.aiSeen || {};
+    if (!s.aiSeen[body.exercise]) { s.aiSeen[body.exercise] = { at: Date.now(), retryAt: Date.now() + 3 * 24 * 3600 * 1000 }; saveState(s); }
+    return { ok: true, answer: ex.answer, explanation: ex.explanation };
+  },
+  'POST /api/task/answer': async (body) => {
+    const ch = findChapter(body.subject, body.chapter);
+    const task = ch && ch.tasks.find(t => t.id === body.task);
+    if (!task || !task.answer) return { ok: false, error: '无参考实现' };
+    return { ok: true, answer: task.answer, explanation: task.explanation || '' };
+  },
+  'GET /api/coach': async () => ({ scenarios: COACH.map(c => ({ id: c.id, symptom: c.symptom, steps: [...c.steps].sort(() => 0.5 - Math.random()) })) }),
   'POST /api/coach/score': async (body) => {
     const c = COACH.find(x => x.id === body.id); if (!c) return { ok: false, error: '未知场景' };
-    const order = Array.isArray(body.order) ? body.order : [];
-    if (order.length !== c.steps.length || new Set(order).size !== c.steps.length) return { ok: false, error: '请把每一步都排进顺序' };
+    const rawOrder = Array.isArray(body.order) ? body.order : [];
+    // 前端只提交步骤文本，服务端映射回序号判分（接口不下发正确序号）
+    const order = rawOrder.map(x => typeof x === 'number' ? x : c.steps.indexOf(x));
+    if (order.length !== c.steps.length || new Set(order).size !== c.steps.length || order.some(i => i < 0)) return { ok: false, error: '请把每一步都排进顺序' };
     const score = coachScore(c, order);
     if (score < 100) recordMistake('coach', 0, 'coach', c.id, '排查顺序未满分: ' + c.symptom);
     return { ok: true, score, correctOrder: c.steps, explain: c.explain };
@@ -1292,12 +1433,12 @@ const api = {
     ch._subject = body.subject || 'docker';
     let predict = null;
     if (task.predict && body.predictAnswer != null) { // P1-7 先预测后验证
-      predict = { ok: body.predictAnswer === task.predict.answer, answer: task.predict.answer, explain: task.predict.explain };
+      predict = { ok: body.predictAnswer === task.predict.answer, explain: task.predict.explain };
       if (!predict.ok) recordMistake(body.subject, body.chapter, 'predict', task.id, '任务预测错: ' + task.label);
     }
     task._choice = body.predictAnswer;
     const r = await ACTIONS[task.action](ch, task);
-    if (r.ok) { const s = loadState(); s.tasks[task.id] = true; saveState(s); mark(task.node, 'practiced'); }
+    if (r.ok && !r.reading && !task.reading) { const s = loadState(); s.tasks[task.id] = true; saveState(s); mark(task.node, 'practiced'); }
     else recordMistake(body.subject, body.chapter, 'task', task.id, '任务未通过: ' + task.label);
     return { ...r, predict };
   },
@@ -1309,12 +1450,23 @@ const api = {
   'POST /api/quiz': async (body) => {
     const ch = findChapter(body.subject, body.chapter);
     if (!ch) return { correct: 0, total: 0 };
-    const s = loadState(); let correct = 0;
+    const s = loadState();
+    s.quizAttempts = s.quizAttempts || {};
+    const key = body.subject + '-' + ch.id;
+    const today = new Date().toDateString();
+    const prev = s.quizAttempts[key];
+    if (prev && prev.day === today)
+      return { ok: false, locked: true, correct: prev.correct, total: ch.quiz.length,
+        error: '本章小测试今天已提交过（首答计分，防看讲解刷第二轮）。明天可重测，先回看讲解。',
+        details: ch.quiz.map(q => ({ explain: q.explain || '回看本章讲解与速查。' })) };
+    let correct = 0;
     ch.quiz.forEach((q, i) => { const ok = body.answers && body.answers[i] === q.answer; s.quiz[`${body.subject}-${ch.id}-${i}`] = ok; if (ok) correct++;
       else { s.mistakes = s.mistakes || []; s.mistakes.push({ at: Date.now(), subject: body.subject, chapter: ch.id, kind: 'quiz', ref: `${ch.id}-${i}`, label: '小测试答错: ' + q.q }); } });
+    s.quizAttempts[key] = { day: today, correct, at: Date.now() };
     saveState(s);
     if (correct === ch.quiz.length) ch.nodes.forEach(n => { if (loadState().ledger[n.id]) mark(n.id, 'mastered'); });
-    return { correct, total: ch.quiz.length, details: ch.quiz.map((q, i) => ({ ok: body.answers && body.answers[i] === q.answer, answer: q.answer, explain: q.explain || '回看本章讲解与速查。' })) };
+    return { ok: true, correct, total: ch.quiz.length,
+      details: ch.quiz.map((q, i) => ({ ok: body.answers && body.answers[i] === q.answer, explain: q.explain || '回看本章讲解与速查。' })) };
   },
 };
 

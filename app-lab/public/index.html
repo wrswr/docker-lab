@@ -71,7 +71,7 @@ function render(){
  <div class="card"><h2>改动任务（程序自动验收）</h2>
  ${c.tasks.map(t=>`<div class="task"><span>${DATA.state.tasks[t.id]?'✅':'⬜'} <span class="badge">${t.tier||'动手改'}</span> ${t.label}${t.predict?`<br><span class="warn">先预测：${t.predict.q}</span>`+t.predict.options.map((o,j)=>`<label style="display:inline-block;margin-right:12px"><input type="radio" name="pred-${t.id}" value="${j}"> ${o}</label>`).join(''):''}</span><button class="ghost" onclick="runTask('${t.id}',this)">执行并验收</button></div>`).join('')}
  <pre id="task-log" style="display:none"></pre>
- ${c.tasks.map(t=>t.answer?`<details style="margin:6px 0"><summary style="cursor:pointer" onclick="seenAns('${t.id}')">看参考实现与讲解（${t.label}）</summary><pre>${esc(t.answer)}</pre><p class="muted">${t.explanation||''}</p></details>`:'').join('')}</div>
+ ${c.tasks.map(t=>t.hasAnswer?`<details style="margin:6px 0"><summary style="cursor:pointer" onclick="loadTaskAns('${t.id}',this)">看参考实现与讲解（${t.label}）</summary><div class="task-ans muted">加载中…</div></details>`:'').join('')}</div>
  ${SUB==='ai'?aiCards(c):''}
  <div class="card"><h2>🔧 ${subj().title} 排错案例库（真人踩过的坑）</h2>
  <input id="tsq" placeholder="搜症状，如 502 / 权限 / 乱码…" style="width:65%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="filterTS()">
@@ -88,13 +88,13 @@ async function caseAct(action){document.querySelectorAll('button').forEach(b=>b.
 }
 async function runTask(task,btn){if(btn){btn.disabled=true;btn.textContent='执行中…'} show('task-log','执行并验收中，首次拉镜像可能几分钟…');
  const pe=document.querySelector(`input[name=pred-${task}]:checked`);const r=await api('/api/task','POST',{subject:SUB,chapter:chapters()[CUR].id,task,predictAnswer:pe?+pe.value:null});
- const pl=r.predict?`预测${r.predict.ok?'✅对了':'❌错了（正确答案选项'+(r.predict.answer+1)+'）'}：${r.predict.explain}\n`:'';show('task-log',pl+(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||r.error||''));
+ const pl=r.predict?`预测${r.predict.ok?'✅对了':'❌错了'}：${r.predict.explain}\n`:'';show('task-log',pl+(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||r.error||''));
  await refresh(true); render(); show('task-log',pl+(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||''));
 }
 async function quiz(){
  const c=chapters()[CUR];const answers=c.quiz.map((q,i)=>{const el=document.querySelector(`input[name=q${i}]:checked`);return el?+el.value:-1});
  const r=await api('/api/quiz','POST',{subject:SUB,chapter:chapters()[CUR].id,answers});
- $('quiz-out').innerHTML=`答对 ${r.correct}/${r.total}。`+(r.details?r.details.map((d,i)=>`<br>${i+1}. ${d.ok?'✅':'❌ 正确答案选项'+(d.answer+1)} ${d.explain}`).join(''):'');
+ $('quiz-out').innerHTML=(r.locked?('🔒 '+r.error+'<br>'):'')+`答对 ${r.correct}/${r.total}。`+(r.details?r.details.map((d,i)=>`<br>${i+1}. ${d.ok===undefined?'':(d.ok?'✅':'❌')} ${d.explain}`).join(''):'');
  refresh(true);
 }
 
@@ -136,13 +136,13 @@ async function renderCoach(){$('home').style.display='block';$('main').style.dis
  if(!COACH)COACH=(await api('/api/coach')).scenarios;COACH_ORDER={};
  $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p><h2 style="font-size:22px">🧭 排查教练（${COACH.length} 个场景）</h2>
  <p class="muted">给症状，按你认为的排查顺序依次点步骤，提交后程序按顺序正确性评分并讲解为什么这个顺序。口诀：状态→日志→端口→配置→网络→依赖，由近到远、先证死活。</p>`+
- COACH.map(c=>`<div class="card"><h2>❌ ${c.symptom}</h2><div id="coach-steps-${c.id}">${c.steps.map(s=>`<button class="ghost" id="coach-btn-${c.id}-${s.i}" onclick="coachPick('${c.id}',${s.i},this)">${s.t}</button>`).join('')}</div>
+ COACH.map(c=>`<div class="card"><h2>❌ ${c.symptom}</h2><div id="coach-steps-${c.id}">${c.steps.map((t,i)=>`<button class="ghost" onclick="coachPick('${c.id}',${i},this)">${t}</button>`).join('')}</div>
  <p>你的顺序：<span id="coach-order-${c.id}" class="muted">（依次点击上方步骤）</span></p>
  <p><button onclick="coachSubmit('${c.id}')">提交评分</button><button class="ghost" onclick="renderCoach()">重排</button></p>
  <pre id="coach-out-${c.id}" style="display:none"></pre></div>`).join('');}
-function coachPick(id,i,btn){COACH_ORDER[id]=COACH_ORDER[id]||[];if(COACH_ORDER[id].includes(i))return;
- COACH_ORDER[id].push(i);btn.disabled=true;btn.textContent=(COACH_ORDER[id].length)+'. '+btn.textContent;
- const c=COACH.find(x=>x.id===id);$('coach-order-'+id).textContent=COACH_ORDER[id].map(v=>c.steps.find(s=>s.i===v).t).join(' → ');}
+function coachPick(id,i,btn){COACH_ORDER[id]=COACH_ORDER[id]||[];const t=COACH.find(x=>x.id===id).steps[i];if(COACH_ORDER[id].includes(t))return;
+ COACH_ORDER[id].push(t);btn.disabled=true;btn.textContent=(COACH_ORDER[id].length)+'. '+btn.textContent;
+ $('coach-order-'+id).textContent=COACH_ORDER[id].join(' → ');}
 async function coachSubmit(id){const r=await api('/api/coach/score','POST',{id,order:COACH_ORDER[id]||[]});
  if(!r.ok){show('coach-out-'+id,'❌ '+(r.error||''));return}
  show('coach-out-'+id,`得分 ${r.score}/100\n正确顺序：${r.correctOrder.map((s,i)=>(i+1)+'. '+s).join(' → ')}\n讲解：${r.explain}`);}
@@ -181,8 +181,8 @@ function exCard(e){const seen=(DATA.state.aiSeen||{})[e.id];const best=(DATA.sta
  <textarea id="ex-${e.id}" rows="7" style="width:100%;background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px">${esc(e.starter||'')}</textarea>
  <p><button onclick="scoreEx('${e.id}')">提交评分（规则+结果验收）</button></p>
  <pre id="ex-out-${e.id}" style="display:none"></pre>
- <details id="ex-ans-${e.id}"><summary style="cursor:pointer" onclick="seenAns('${e.id}')">看标准答案与讲解（标记看过，不记掌握）</summary>
- <pre>${esc(e.answer)}</pre><p class="muted">讲解：${e.explanation}</p></details></div>`;}
+ <details id="ex-ans-${e.id}"><summary style="cursor:pointer" onclick="loadExAns('${e.id}',this)">看标准答案与讲解（标记看过，不记掌握）</summary>
+ <div class="ex-ans muted">加载中…</div></details></div>`;}
 function aiCards(c){setTimeout(loadAiCfg,0);
  const mistakes=DATA.state.aiMistakes||{};const usage=DATA.state.aiUsage||{calls:0,tokens:0,costYuan:0};
  return `<div class="card"><h2>🧠 模型大脑（下拉选择）</h2>
@@ -223,7 +223,7 @@ function filterModels(){const kw=($('mq')?.value||'').trim().toLowerCase();const
 
 async function pitfall(i){const el=document.querySelector(`input[name=pf${i}]:checked`);if(!el){$('pf-out-'+i).textContent='先选一个预测';return}
  const r=await api('/api/pitfall','POST',{subject:SUB,chapter:chapters()[CUR].id,index:i,answer:+el.value});
- $('pf-out-'+i).innerHTML=(r.ok?'✅ 预测对了。':'❌ 正确答案选项'+(r.answer+1)+'。')+r.explain;refresh(true);}
+ $('pf-out-'+i).innerHTML=(r.ok?'✅ 预测对了。':'❌ 预测错了。')+r.explain;refresh(true);}
 function reviewCard(c){const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id&&d.type==='node');
  if(!due.length)return '';
  return `<div class="card"><h2>🔁 遗忘复测到期（${due.length} 项，1/3/7 天变式题）</h2>`+due.map((d,i)=>
@@ -231,7 +231,7 @@ function reviewCard(c){const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&
   `<button class="ghost" onclick="reviewAns('${d.node}',${i})">提交复测</button> <span id="rv-out-${i}" class="muted"></span>`).join('')+'</div>';}
 async function reviewAns(node,i){const el=document.querySelector(`input[name=rv${i}]:checked`);if(!el){$('rv-out-'+i).textContent='先选答案';return}
  const r=await api('/api/review','POST',{node,answer:+el.value});
- $('rv-out-'+i).innerHTML=(r.ok?'✅ 对了。':'❌ 正确答案选项'+(r.answer+1)+'，已记错因本，1天后重出。')+r.explain+(r.done?' 三轮复测完成，记掌握。':'');
+ $('rv-out-'+i).innerHTML=r.notDue?('⏳ '+r.error):((r.ok?'✅ 对了。':'❌ 错了，已记错因本，1天后重出。')+r.explain+(r.done?' 三轮复测完成，记掌握。':''));
  setTimeout(()=>refresh(),1500);}
 let GLOSSARY=null;
 async function renderGlossary(){$('home').style.display='block';$('main').style.display='none';
@@ -266,12 +266,13 @@ function renderImport(){$('home').style.display='block';$('main').style.display=
  <p class="muted">输入 GitHub 地址（只收 RESTful 有路由项目，含 ThinkPHP 约定式控制器）。先确定性扫描路由/框架/版本/端口，生成技术栈卡+官方文档+章节拆解+教学版编排草案（.lab 独立目录不覆盖原项目），你确认后才执行真跑。填 DeepSeek key 后附语义拆解，无 key 走模板。</p>
  <input id="imp-src" placeholder="https://github.com/owner/repo" style="width:70%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)">
  <button onclick="doImport()">扫描拆解</button>
+ <p class="muted">识别不了启动方式时填（可选）：<input id="imp-cmd" placeholder="启动命令，如 uvicorn main:app --host 0.0.0.0 --port 8000" style="width:55%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)"> <input id="imp-port" placeholder="端口" style="width:80px;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)"></p>
  <pre id="imp-out" style="display:none"></pre>
  <p><button id="imp-run" class="ghost" style="display:none" onclick="doImportRun()">确认执行生成的编排（真跑验证）</button></p>`;}
-async function doImport(){show('imp-out','克隆并扫描中…');const r=await api('/api/import','POST',{source:$('imp-src').value});
+async function doImport(){show('imp-out','克隆并扫描中…');const r=await api('/api/import','POST',{source:$('imp-src').value,command:$('imp-cmd').value,port:+$('imp-port').value||undefined});
  if(!r.ok){show('imp-out','❌ '+(r.log||r.error));return} IMPORTED=r;
  show('imp-out',r.log+'\n技术栈卡: '+r.scan.framework+' 官方文档 '+(r.scan.doc||'待核实')+'\n准入: '+r.scan.admissionNote+'\n路由样本: '+r.scan.routes.slice(0,10).map(x=>x.route).join(', ')+'\n章节拆解:\n'+r.chapters.join('\n')+'\n'+r.semantic+'\n草案: '+r.draft);
- $('imp-run').style.display='inline-block';}
+ $('imp-run').style.display=r.needsConfirm?'none':'inline-block';}
 async function doImportRun(){if(!confirm('确认执行 .lab 生成的编排？这会真跑该仓库的代码（容器内、端口只绑本机）。只对你信任的仓库执行。'))return;
  show('imp-out','构建启动中，首次拉镜像可能几分钟…');
  const r=await api('/api/import/run','POST',{name:IMPORTED.name,confirm:true});
@@ -279,5 +280,7 @@ async function doImportRun(){if(!confirm('确认执行 .lab 生成的编排？�
 async function clearWarn(){await api('/api/state-warning/clear','POST',{});if($('state-warn'))$('state-warn').innerHTML='';}
 async function restoreImportBackup(){const r=await api('/api/import-backups');if(!r.backups||!r.backups.length){alert('没有导入前备份');return}if(!confirm('恢复最近一份导入前备份 '+r.backups[0]+'？当前进度将被覆盖。'))return;const x=await api('/api/import-backups/restore','POST',{name:r.backups[0]});alert(x.log||x.error);refresh();}
 async function resetDatabases(){if(!confirm('删除练习库与案例数据库卷并轮换为随机密钥？学习进度保留，练习/案例数据清空。旧弱口令或密钥错位时用这个修复。'))return;const r=await api('/api/secrets/reset-databases','POST',{confirm:true});alert(r.log||r.error);refresh();}
+async function loadTaskAns(id,el){const box=el.parentElement.querySelector('.task-ans');if(box.dataset.done)return;const r=await api('/api/task/answer','POST',{subject:SUB,chapter:chapters()[CUR].id,task:id});box.dataset.done=1;box.innerHTML=r.ok?('<pre>'+esc(r.answer)+'</pre><p>'+esc(r.explanation||'')+'</p>'):esc(r.error||'无');}
+async function loadExAns(id,el){const box=el.parentElement.querySelector('.ex-ans');if(box.dataset.done)return;const r=await api('/api/ai/answer','POST',{exercise:id});box.dataset.done=1;box.innerHTML=r.ok?('<pre>'+esc(r.answer)+'</pre><p>讲解：'+esc(r.explanation||'')+'</p>'):esc(r.error||'无');}
 boot();
 </script></body></html>
