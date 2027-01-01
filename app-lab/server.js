@@ -232,14 +232,7 @@ function mistakesSummary() {
 }
 function run(cmd, args, opts = {}) {
   args = [...args];
-  if (cmd === 'docker' && args[0] === 'run') { // 95: 实验室拉起的容器统一限额+日志轮转
-    const inject = [];
-    if (!args.some(a => String(a).startsWith('--memory'))) inject.push('--memory=1g');
-    if (!args.some(a => String(a).startsWith('--cpus'))) inject.push('--cpus=1');
-    if (!args.some(a => String(a).startsWith('--pids-limit'))) inject.push('--pids-limit=256');
-    if (args.includes('-d') && !args.some(a => String(a).startsWith('--log-opt'))) inject.push('--log-opt', 'max-size=10m', '--log-opt', 'max-file=3');
-    args.splice(1, 0, ...inject);
-  }
+  // 95: 限额改由任务/编排显式声明，run() 不再注入（旧 docker-cli 对部分限额参数不兼容会整任务失败）
   return new Promise((resolve) => {
     const timeout = opts.timeout || 600000, maxBuffer = 8 * 1024 * 1024;
     let out = '', truncated = false, done = false, timer = null;
