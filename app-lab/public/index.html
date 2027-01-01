@@ -68,6 +68,7 @@ function render(){
  <button class="ghost" onclick="caseAct('logs')">看日志</button>
  <button class="ghost" onclick="caseAct('stop')">停止案例</button>
  <pre id="log" style="display:none"></pre></div>`:''}
+ <div class="card"><h2>本章节点入口</h2>${c.nodes.map(n=>{const hasTask=c.tasks.some(t=>t.node===n.id);const lv=DATA.state.ledger[n.id];return `<p>${n.label} <span class="badge ${lv||''}">${{seen:'见过',practiced:'练过',mastered:'掌握'}[lv]||'未接触'}</span> <span class="muted">${hasTask?'任务入口（下方任务）':'阅读入口：读完本章讲解点确认记「见过」，小测全对升级'}</span>${hasTask?'':` <button class="ghost" onclick="nodeRead('${n.id}',this)">阅读确认</button>`} <span id="nr-${n.id}" class="muted"></span></p>`}).join('')}</div>
  <div class="card"><h2>改动任务（程序自动验收）</h2>
  ${c.tasks.map(t=>`<div class="task"><span>${DATA.state.tasks[t.id]?'✅':'⬜'} <span class="badge">${t.tier||'动手改'}</span> ${t.label}${t.predict?`<br><span class="warn">先预测：${t.predict.q}</span>`+t.predict.options.map((o,j)=>`<label style="display:inline-block;margin-right:12px"><input type="radio" name="pred-${t.id}" value="${j}"> ${o}</label>`).join(''):''}</span><button class="ghost" onclick="runTask('${t.id}',this)">执行并验收</button></div>`).join('')}
  <pre id="task-log" style="display:none"></pre>
@@ -110,6 +111,7 @@ function renderHome(){
       <h2>${s.icon} ${s.title}</h2><p class="muted">${s.desc}</p>
       <div class="bar"><i style="width:${pct}%;background:${s.color}"></i></div>
       <p>${s.chapters.length} 章 · 任务 ${done}/${tasks.length}（${pct}%）· 已掌握节点 ${mastered}/${nodes.length}</p></div>`}).join('')+
+   `<p class="muted">知识节点 ${DATA.nodeCoverage?DATA.nodeCoverage.total:''} 个：${DATA.nodeCoverage?DATA.nodeCoverage.taskCovered:''} 个有任务入口，${DATA.nodeCoverage?DATA.nodeCoverage.readingEntry.length:''} 个走阅读确认+本章小测入口，未覆盖 ${DATA.nodeCoverage?DATA.nodeCoverage.uncovered.length:''} 个。</p>`+
    `<p><button onclick="renderModels()">🧠 模型介绍大全（最新模型/擅长/价格）</button><button class="ghost" onclick="renderDiff()">🔀 原版/教学版 diff</button><button class="ghost" onclick="renderImport()">📥 扔项目学（双模式）</button><button class="ghost" onclick="renderTSLib()">🔧 排错案例库</button><button class="ghost" onclick="renderCoach()">🧭 排查教练</button><button class="ghost" onclick="renderGlossary()">📖 术语表</button><button class="ghost" onclick="renderMistakes()">📕 错因本（${(DATA.mistakesSummary||{}).total||0}）</button>${(DATA.reviewDue||[]).length?`<span class="warn">🔁 有 ${DATA.reviewDue.length} 项复测到期，进对应章节完成</span>`:''}</p>`+
    (DATA.state.last?`<p><button onclick="enter('${DATA.state.last.subject}',${DATA.state.last.chapter})">▶ 继续上次学习</button></p>`:'');
 }
@@ -163,7 +165,7 @@ async function saveAiCfg(){const provider=$('ai-provider').value;const preset=AI
 async function deleteAiKey(){if(!confirm('删除已保存的 API key？删后走离线模拟，可重新填。'))return;const r=await api('/api/ai/config','POST',{deleteKey:true});$('ai-cfg-out').textContent=r.log||'已删除';loadAiCfg();}
 function aiProviderChange(){const preset=AICFG.providers[$('ai-provider').value];$('ai-base').value=preset.baseUrl;$('ai-model').value=preset.model;}
 async function aiChatTest(){show('ai-chat-out','调用中…');const r=await api('/api/ai/chat','POST',{prompt:'用一句话介绍你自己'});
- show('ai-chat-out',(r.ok?r.content:'❌ '+r.error)+`\n[用量 ${JSON.stringify(r.usage||{})} 费用约 ¥${(r.costYuan||0).toFixed(4)}${r.offline?' 离线模拟':''}]`);}
+ show('ai-chat-out',(r.ok?r.content:'❌ '+r.error)+`\n[用量 ${JSON.stringify(r.usage||{})} 费用${r.costYuan==null?'未配置单价（未计价，不记0元）':'约 ¥'+r.costYuan.toFixed(4)}${r.offline?' 离线模拟':''}]`);}
 async function aiReal(kind){show('ai-real-out','执行中…');const r=await api('/api/ai/real','POST',{kind});show('ai-real-out',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));}
 async function seenAns(id){await api('/api/ai/seen','POST',{exercise:id});}
 async function scoreEx(id){const text=$('ex-'+id).value;const r=await api('/api/ai/score','POST',{exercise:id,text});
@@ -186,7 +188,7 @@ function exCard(e){const seen=(DATA.state.aiSeen||{})[e.id];const best=(DATA.sta
 function aiCards(c){setTimeout(loadAiCfg,0);
  const mistakes=DATA.state.aiMistakes||{};const usage=DATA.state.aiUsage||{calls:0,tokens:0,costYuan:0};
  return `<div class="card"><h2>🧠 模型大脑（下拉选择）</h2>
- <p class="muted">默认 DeepSeek；通义/豆包/Kimi/Ollama/自定义均为 OpenAI 兼容接口。key 只存本机数据卷，不进代码。没填 key 走离线模拟，不卡学习。累计调用 ${usage.calls} 次 · ${usage.tokens} tokens · 约 ¥${(usage.costYuan||0).toFixed(4)}</p>
+ <p class="muted">默认 DeepSeek；通义/豆包/Kimi/Ollama/自定义均为 OpenAI 兼容接口。key 只存本机数据卷，不进代码。没填 key 走离线模拟，不卡学习。累计调用 ${usage.calls} 次 · ${usage.tokens} tokens · 已计价约 ¥${(usage.costYuan||0).toFixed(4)}${usage.unpricedCalls?' · 未配置单价调用 '+usage.unpricedCalls+' 次（未计入金额）':''}。通义/豆包/Kimi/自定义未配置单价时费用显示「未配置」，不记 0 元。</p>
  <select id="ai-provider" onchange="aiProviderChange()" style="padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"></select>
  <input id="ai-base" placeholder="接口地址 baseUrl" style="width:320px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
  <input id="ai-model" placeholder="模型名" style="width:180px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
@@ -224,11 +226,17 @@ function filterModels(){const kw=($('mq')?.value||'').trim().toLowerCase();const
 async function pitfall(i){const el=document.querySelector(`input[name=pf${i}]:checked`);if(!el){$('pf-out-'+i).textContent='先选一个预测';return}
  const r=await api('/api/pitfall','POST',{subject:SUB,chapter:chapters()[CUR].id,index:i,answer:+el.value});
  $('pf-out-'+i).innerHTML=(r.ok?'✅ 预测对了。':'❌ 预测错了。')+r.explain;refresh(true);}
-function reviewCard(c){const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id&&d.type==='node');
+function reviewCard(c){const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id);
  if(!due.length)return '';
- return `<div class="card"><h2>🔁 遗忘复测到期（${due.length} 项，1/3/7 天变式题）</h2>`+due.map((d,i)=>
+ return `<div class="card"><h2>🔁 复测到期（${due.length} 项）</h2>`+due.map((d,i)=>d.type==='ai-seen'?
+  `<p><b>${d.label}</b>（看过答案重做，≥80 分过）</p><p>${esc(d.q||'')}</p><textarea id="rv-ai-${i}" rows="6" style="width:100%;background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px">${esc(d.starter||'')}</textarea><button class="ghost" onclick="reviewAiAns('${d.exercise}',${i})">提交复测评分</button> <span id="rv-out-${i}" class="muted"></span>`:
   `<p><b>${d.label}</b>（第 ${d.stage+1} 轮）</p><p>${d.q}</p>`+d.options.map((o,j)=>`<label><input type="radio" name="rv${i}" value="${j}"> ${o}</label>`).join('')+
   `<button class="ghost" onclick="reviewAns('${d.node}',${i})">提交复测</button> <span id="rv-out-${i}" class="muted"></span>`).join('')+'</div>';}
+async function reviewAiAns(ex,i){const r=await api('/api/review','POST',{type:'ai-seen',exercise:ex,text:$('rv-ai-'+i).value});
+ $('rv-out-'+i).innerHTML=r.notDue?('⏳ '+r.error):((r.ok?'✅ ':'❌ ')+'得分 '+r.score+'/'+r.total+'。'+r.explain);
+ setTimeout(()=>refresh(),1800);}
+async function nodeRead(node,btn){const r=await api('/api/node/read','POST',{node});
+ if($('nr-'+node))$('nr-'+node).textContent=r.ok?r.log:('❌ '+(r.error||''));setTimeout(()=>refresh(true),600);}
 async function reviewAns(node,i){const el=document.querySelector(`input[name=rv${i}]:checked`);if(!el){$('rv-out-'+i).textContent='先选答案';return}
  const r=await api('/api/review','POST',{node,answer:+el.value});
  $('rv-out-'+i).innerHTML=r.notDue?('⏳ '+r.error):((r.ok?'✅ 对了。':'❌ 错了，已记错因本，1天后重出。')+r.explain+(r.done?' 三轮复测完成，记掌握。':''));

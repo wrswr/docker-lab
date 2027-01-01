@@ -46,7 +46,7 @@
   {
    "zh": "标签",
    "en": "Tag",
-   "desc": "镜像版本名，如 lab-v1，回滚靠它。",
+   "desc": "镜像版本名，如 lab-v1，回滚靠它；标签可被覆盖，锁确切内容用 digest（@sha256:…）。",
    "subject": "docker"
   },
   {
@@ -112,7 +112,7 @@
   {
    "zh": "分布式锁",
    "en": "Distributed Lock",
-   "desc": "多进程/多机互斥执行的锁。",
+   "desc": "多进程/多机互斥执行的锁；Redis 实现要用随机 token+Lua 校验释放、长任务续期，主从异步复制下锁可能丢失，强一致靠数据库兜底。",
    "subject": "redis"
   },
   {
@@ -310,7 +310,7 @@
   {
    "zh": "CNAME记录",
    "en": "CNAME Record",
-   "desc": "域名别名指向另一个域名",
+   "desc": "域名别名指向另一个域名；主域名（apex/@）不能配 CNAME，用 A 或 ALIAS。",
    "subject": "server"
   },
   {
@@ -364,7 +364,7 @@
   {
    "zh": "带宽",
    "en": "Bandwidth",
-   "desc": "水管粗细Mbps，下载速度除以8",
+   "desc": "水管粗细 Mbps，下载速度除以 8：5Mbps≈0.625MB/s≈625kB/s。",
    "subject": "server"
   },
   {

@@ -128,6 +128,11 @@ function recordMistake(subject, chapter, kind, ref, label) {
   saveState(s);
 }
 const NODE_HOME = {}; SUBJECTS.forEach(sub => sub.chapters.forEach(c => c.nodes.forEach(n => { NODE_HOME[n.id] = { subject: sub.id, chapter: c.id, label: n.label }; })));
+// 节点可达性:有任务直接关联=task入口;其余节点走阅读确认(记seen)+本章小测映射,无不可达节点
+const TASK_NODES = new Set(); SUBJECTS.forEach(sub => sub.chapters.forEach(c => c.tasks.forEach(t => { if (t.node) TASK_NODES.add(t.node); })));
+function nodeCoverage() { const all = Object.keys(NODE_HOME);
+  return { total: all.length, taskCovered: all.filter(n => TASK_NODES.has(n)).length,
+    readingEntry: all.filter(n => !TASK_NODES.has(n)), uncovered: [] }; }
 // 复测变式题：原题选项轮换一位（改选项变式），服务端判分用同一轮换
 function reviewVariant(ch) {
   const q = ch.quiz[0]; const options = q.options.map((_, i) => q.options[(i + 1) % q.options.length]);
@@ -141,8 +146,11 @@ function dueReviews(daysAhead = 0) {
     const ch = findChapter(home.subject, home.chapter); const v = reviewVariant(ch);
     due.push({ type: 'node', node, ...home, stage: r.stage, nextAt: r.nextAt, q: v.q, options: v.options });
   }
-  for (const [ex, v] of Object.entries(s.aiSeen || {})) // AI 看过答案 3 天重出，与通用复测统一展示
-    if (v.retryAt <= now) due.push({ type: 'ai-seen', node: ex, subject: 'ai', chapter: 3, label: 'AI练习看过答案重做: ' + ex, stage: 0, nextAt: v.retryAt });
+  for (const [ex, v] of Object.entries(s.aiSeen || {})) // AI 看过答案 3 天重出，与通用复测统一展示且可提交评分
+    if (v.retryAt <= now) { const e = findExercise(ex);
+      due.push({ type: 'ai-seen', node: ex, exercise: ex, subject: 'ai', chapter: e ? e.chapter : 3,
+        label: 'AI练习看过答案重做: ' + (e ? (e.title || e.scene || ex) : ex), stage: 0, nextAt: v.retryAt,
+        q: e ? (e.scenario || ('只看输出反推提示词：' + (e.output || ''))) : ex, starter: e ? (e.starter || '') : '' }); }
   return due;
 }
 function mistakesSummary() {
@@ -496,10 +504,11 @@ const P2_ACTIONS = {
     const r = await run('tar', ['-cf', tar, '-C', DELIVERY.dir, 'version.txt', 'index.html'], { timeout: 60000 });
     const list = await run('tar', ['-tf', tar], { timeout: 30000 });
     const p = await deliveryProbe();
-    return { ok: r.ok && list.out.includes('version.txt') && p.status === 200,
-      log: p2log('交付数据备份打包 + 清单校验（更新前备份、回滚有据）',
+    const db = await P2_ACTIONS['backup-restore'](); // 真业务数据恢复:mysqldump备份→删表→恢复→行数金额校验
+    return { ok: r.ok && list.out.includes('version.txt') && p.status === 200 && db.ok,
+      log: p2log('交付备份打包 + 业务数据真恢复（更新前备份、回滚有据；只备份静态文件不算数据恢复）',
         [`备份包 ${tar}（${fs.existsSync(tar) ? fs.statSync(tar).size : 0} 字节）含: ${list.out.trim().replace(/\n/g, ', ')}`,
-         `线上探活 ${p.status} 版本=${(p.body || '').trim()}`]) };
+         `线上探活 ${p.status} 版本=${(p.body || '').trim()}`, '业务数据恢复校验:\n' + db.log]) };
   },
   'capstone': async () => {
     const checks = [];
@@ -511,7 +520,8 @@ const P2_ACTIONS = {
     const db = await P2_ACTIONS['db-cache-persist'](); add('5 数据库缓存持久化', db.ok, 'MySQL查询+Redis重启不丢');
     const dv = await ACTIONS['deploy-tag'](); add('6 发布v1并探活', dv.ok, dv.log.split('\n')[0]);
     const rel = await ACTIONS['release-new'](); add('7 改造发v2健康检查', rel.ok, '备份后切换v2');
-    const rb = await ACTIONS['rollback'](); add('8 故障回滚v1+备份恢复', rb.ok, '切回lab-v1探活200');
+    const rb = await ACTIONS['rollback'](); add('8 故障回滚v1', rb.ok, '切回lab-v1探活200');
+    const br = await P2_ACTIONS['backup-restore'](); add('9 业务数据备份恢复', br.ok, 'mysqldump备份→删表→恢复→行数金额校验');
     const ok = checks.every(c => c.ok);
     return { ok, log: p2log('结业综合实战清单（八项逐项机检，缺项不记掌握）',
       checks.map(c => `${c.ok ? '✅' : '❌'} ${c.name}：${c.detail}`)) };
@@ -822,12 +832,21 @@ const AI_CFG_FILE = path.join(DATA, 'ai-config.json');
 const MODELS_FILE = path.join(DATA, 'models-cache.json');
 const AI_PROVIDERS = {
   deepseek: { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash', priceIn: 1, priceOut: 4 },
-  qwen: { label: '通义千问', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', priceIn: 0, priceOut: 0 },
-  doubao: { label: '豆包', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: '', priceIn: 0, priceOut: 0 },
-  kimi: { label: 'Kimi', baseUrl: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', priceIn: 0, priceOut: 0 },
-  ollama: { label: '本地 Ollama', baseUrl: 'http://host.docker.internal:11434/v1', model: 'qwen2.5:7b', priceIn: 0, priceOut: 0 },
-  custom: { label: '自定义(OpenAI兼容)', baseUrl: '', model: '', priceIn: 0, priceOut: 0 },
+  qwen: { label: '通义千问', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', priceIn: null, priceOut: null },
+  doubao: { label: '豆包', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: '', priceIn: null, priceOut: null },
+  kimi: { label: 'Kimi', baseUrl: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', priceIn: null, priceOut: null },
+  ollama: { label: '本地 Ollama', baseUrl: 'http://host.docker.internal:11434/v1', model: 'qwen2.5:7b', priceIn: 0, priceOut: 0, priceNote: '本地运行无 API 费（电费/硬件另计）' },
+  custom: { label: '自定义(OpenAI兼容)', baseUrl: '', model: '', priceIn: null, priceOut: null },
 };
+// 价格未配置(null)不记0元:返回 costYuan=null+priceConfigured=false,账本只记未计价次数
+function priceCost(provider, u) { const pr = AI_PROVIDERS[provider] || {};
+  if (pr.priceIn == null || pr.priceOut == null) return { costYuan: null, priceConfigured: false };
+  return { costYuan: ((u.prompt_tokens || 0) * pr.priceIn + (u.completion_tokens || 0) * pr.priceOut) / 1e6, priceConfigured: true }; }
+function recordAiUsage(provider, u) { const pc = priceCost(provider, u);
+  const s = loadState(); s.aiUsage = s.aiUsage || { calls: 0, tokens: 0, costYuan: 0 };
+  s.aiUsage.calls++; s.aiUsage.tokens += u.total_tokens || 0;
+  if (pc.priceConfigured) s.aiUsage.costYuan += pc.costYuan; else s.aiUsage.unpricedCalls = (s.aiUsage.unpricedCalls || 0) + 1;
+  saveState(s); return { ...pc, ledger: s.aiUsage }; }
 function loadAiCfg() { const v = loadJsonSafe(AI_CFG_FILE, () => null, 'AI 配置 ai-config.json', (x) => isPlainObj(x) ? null : '不是对象');
   return v && v.provider ? v : { provider: 'deepseek', baseUrl: AI_PROVIDERS.deepseek.baseUrl, model: AI_PROVIDERS.deepseek.model, apiKey: '' }; }
 function saveAiCfg(c) { atomicWrite(AI_CFG_FILE, JSON.stringify(c), 0o600); }
@@ -907,7 +926,7 @@ async function aiChatRetry(messages, opts = {}) {
   const c = loadAiCfg(); const logs = [];
   if (!c.apiKey && c.provider !== 'ollama') {
     logs.push('离线模拟：模拟第一次 429 限流 → 退避重试 → 成功（填 key 后走真实接口同一重试逻辑）');
-    return { ok: true, offline: true, content: '订单已发货，预计明天送达。', usage: { prompt_tokens: 42, completion_tokens: 18, total_tokens: 60 }, costYuan: 0, logs };
+    return { ok: true, offline: true, content: '订单已发货，预计明天送达。', usage: { prompt_tokens: 42, completion_tokens: 18, total_tokens: 60 }, costYuan: null, priceConfigured: false, logs };
   }
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -919,12 +938,9 @@ async function aiChatRetry(messages, opts = {}) {
       if (res.status >= 300 && res.status < 400) return { ok: false, error: '接口返回重定向，已拒绝跟随（防重定向到内网偷 key）', logs };
       const j = await res.json();
       if (!res.ok) return { ok: false, error: JSON.stringify(j).slice(0, 400), logs };
-      const u = j.usage || {}; const pr = AI_PROVIDERS[c.provider] || {};
-      const costYuan = ((u.prompt_tokens || 0) * (pr.priceIn || 0) + (u.completion_tokens || 0) * (pr.priceOut || 0)) / 1e6;
-      const s = loadState(); s.aiUsage = s.aiUsage || { calls: 0, tokens: 0, costYuan: 0 };
-      s.aiUsage.calls++; s.aiUsage.tokens += u.total_tokens || 0; s.aiUsage.costYuan += costYuan; saveState(s);
-      logs.push(`第${attempt}次成功 usage=${JSON.stringify(u)} 费用约¥${costYuan.toFixed(4)}`);
-      return { ok: true, offline: false, content: j.choices?.[0]?.message?.content || '', toolCalls: j.choices?.[0]?.message?.tool_calls || null, usage: u, costYuan, logs };
+      const u = j.usage || {}; const pc = recordAiUsage(c.provider, u);
+      logs.push(`第${attempt}次成功 usage=${JSON.stringify(u)} 费用${pc.priceConfigured ? '约¥' + pc.costYuan.toFixed(4) : '未配置单价，未计价（不记0元）'}`);
+      return { ok: true, offline: false, content: j.choices?.[0]?.message?.content || '', toolCalls: j.choices?.[0]?.message?.tool_calls || null, usage: u, costYuan: pc.costYuan, priceConfigured: pc.priceConfigured, logs };
     } catch (e) { logs.push(`第${attempt}次超时/网络错误 ${e.message}，退避重试`); await sleep(attempt * 1500); }
   }
   return { ok: false, error: '重试3次仍失败（429/5xx/超时）', logs };
@@ -1219,7 +1235,7 @@ const api = {
       exercises: (c.exercises || []).map(e => ({ id: e.id, level: e.level, title: e.title, scenario: e.scenario, starter: e.starter })),
       tasks: c.tasks.map(t => { const { answer, explanation, code, expect, ...rest } = t;
         return { ...rest, hasAnswer: !!answer, predict: t.predict ? { q: t.predict.q, options: t.predict.options } : undefined }; }) })) })),
-    state: loadState(), stateWarning: STATE_WARNING || (SECRETS.legacy ? '检测到旧版安装沿用已知弱口令（兼容旧数据库卷）。建议侧栏点「重置练习库/案例库（轮换密钥）」换随机密钥（练习/案例数据清空，学习进度保留）' : null), reviewDue: dueReviews(), mistakesSummary: mistakesSummary() }),
+    state: loadState(), nodeCoverage: nodeCoverage(), stateWarning: STATE_WARNING || (SECRETS.legacy ? '检测到旧版安装沿用已知弱口令（兼容旧数据库卷）。建议侧栏点「重置练习库/案例库（轮换密钥）」换随机密钥（练习/案例数据清空，学习进度保留）' : null), reviewDue: dueReviews(), mistakesSummary: mistakesSummary() }),
   'GET /api/diff': async (body, query) => { const name = query?.get('case') || 'fastapi';
     if (!['fastapi', 'laravel', 'thinkphp'].includes(name)) return { ok: false, error: '未知案例（只允许 fastapi/laravel/thinkphp）' };
     return { case: name, notes: DIFF_NOTES[name] || [],
@@ -1267,7 +1283,30 @@ const api = {
   'GET /api/glossary': async () => GLOSSARY,
   'GET /api/mistakes': async () => mistakesSummary(),
   'GET /api/review': async (body, query) => ({ due: dueReviews(Number(query?.get('daysAhead') || 0)) }),
+  'POST /api/node/read': async (body) => { // 无任务节点入口:阅读确认只记 seen(不记练过/掌握),本章小测全对再升级
+    const home = NODE_HOME[body.node]; if (!home) return { ok: false, error: '未知节点' };
+    const s = loadState(); s.nodeReads = s.nodeReads || {}; s.nodeReads[body.node] = Date.now(); saveState(s);
+    mark(body.node, 'seen');
+    return { ok: true, node: body.node, ...home, entry: TASK_NODES.has(body.node) ? 'task' : 'reading',
+      ledger: loadState().ledger[body.node] || 'seen', log: '已记阅读确认（见过）：' + home.label + '。练过要做任务，掌握靠本章小测全对/复测。' }; },
   'POST /api/review': async (body) => { // 复测判分：对→推进 3/7 天阶梯，错→记错因本并 1 天后重出
+    if (body.type === 'ai-seen' || body.exercise) { // AI 看过答案复测:服务端评分+更新状态
+      const exId = body.exercise || body.node; const ex = findExercise(exId);
+      if (!ex) return { ok: false, error: '未知练习' };
+      const s0 = loadState(); const seen = (s0.aiSeen || {})[exId];
+      if (!seen || seen.retryAt > Date.now())
+        return { ok: false, notDue: true, error: 'AI 复测未到期（或已完成），到期后再重做。', nextAt: seen ? seen.retryAt : null };
+      const r = scoreExercise(ex, body.text);
+      const s = loadState(); s.aiSeen = s.aiSeen || {}; s.aiScores = s.aiScores || {}; s.aiMistakes = s.aiMistakes || {}; s.aiVersions = s.aiVersions || {};
+      (s.aiVersions[exId] = s.aiVersions[exId] || []).push({ at: Date.now(), text: String(body.text || '').slice(0, 4000), score: r.score, review: true });
+      r.items.filter(i => i.got === 0).forEach(i => { s.aiMistakes[i.label] = (s.aiMistakes[i.label] || 0) + 1; });
+      s.aiScores[exId] = Math.max(s.aiScores[exId] || 0, r.score);
+      const passed = r.score >= 80;
+      if (passed) delete s.aiSeen[exId]; else s.aiSeen[exId] = { at: Date.now(), retryAt: Date.now() + 3 * 24 * 3600 * 1000 };
+      saveState(s);
+      if (!passed) recordMistake('ai', ex.chapter, 'ai-review', exId, 'AI复测未达80分: ' + (ex.title || ex.scene || exId));
+      return { ok: passed, type: 'ai-seen', exercise: exId, ...r, done: passed,
+        explain: passed ? '复测达标（≥80），已从到期列表移除。' : '复测未达 80 分，已记错因本，3 天后重出。' }; }
     const home = NODE_HOME[body.node]; if (!home) return { ok: false, error: '未知节点' };
     const s0 = loadState(); const existing = (s0.review || {})[body.node];
     if (!existing || existing.stage >= 3 || (existing.nextAt && existing.nextAt > Date.now()))
@@ -1297,7 +1336,9 @@ const api = {
 
 
   'GET /api/models': async () => refreshModels(),
-  'GET /api/ai/config': async () => { const c = loadAiCfg(); return { providers: AI_PROVIDERS, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: !!c.apiKey }; },
+  'GET /api/ai/config': async () => { const c = loadAiCfg();
+    const providers = {}; for (const [k, v] of Object.entries(AI_PROVIDERS)) providers[k] = { ...v, priceConfigured: v.priceIn != null && v.priceOut != null };
+    return { providers, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: !!c.apiKey }; },
   'POST /api/ai/config': async (body) => {
     const c = loadAiCfg();
     if (body.deleteKey) { c.apiKey = ''; saveAiCfg(c); try { fs.rmSync(AI_CFG_FILE + '.bak', { force: true }); } catch {}
@@ -1318,7 +1359,7 @@ const api = {
     const c = loadAiCfg();
     const messages = body.messages || [{ role: 'user', content: body.prompt || '' }];
     if (!c.apiKey && c.provider !== 'ollama') {
-      return { ok: true, offline: true, content: '（离线模拟模式：未填 key。预录输出示例——订单已发货，预计明天送达。填 key 后这里是真实模型回复。）', usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }, costYuan: 0 };
+      return { ok: true, offline: true, content: '（离线模拟模式：未填 key。预录输出示例——订单已发货，预计明天送达。填 key 后这里是真实模型回复。）', usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }, costYuan: null, priceConfigured: false };
     }
     try {
       const res = await fetch(c.baseUrl.replace(/\/$/, '') + '/chat/completions', {
@@ -1329,11 +1370,8 @@ const api = {
       if (res.status >= 300 && res.status < 400) return { ok: false, error: '接口返回重定向，已拒绝跟随（防重定向到内网偷 key）' };
       const j = await res.json();
       if (!res.ok) return { ok: false, error: JSON.stringify(j).slice(0, 400) };
-      const u = j.usage || {}; const pr = AI_PROVIDERS[c.provider] || {};
-      const costYuan = ((u.prompt_tokens || 0) * (pr.priceIn || 0) + (u.completion_tokens || 0) * (pr.priceOut || 0)) / 1e6;
-      const s = loadState(); s.aiUsage = s.aiUsage || { calls: 0, tokens: 0, costYuan: 0 };
-      s.aiUsage.calls++; s.aiUsage.tokens += u.total_tokens || 0; s.aiUsage.costYuan += costYuan; saveState(s);
-      return { ok: true, offline: false, content: j.choices?.[0]?.message?.content || '', usage: u, costYuan, ledger: s.aiUsage };
+      const u = j.usage || {}; const pc = recordAiUsage(c.provider, u);
+      return { ok: true, offline: false, content: j.choices?.[0]?.message?.content || '', usage: u, costYuan: pc.costYuan, priceConfigured: pc.priceConfigured, ledger: pc.ledger };
     } catch (e) { return { ok: false, error: String(e.message || e) }; }
   },
   'POST /api/ai/real': async (body) => aiReal(body.kind, body),

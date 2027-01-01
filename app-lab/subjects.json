@@ -10,7 +10,7 @@
     "goal": "看懂命令、端口与一次 HTTP 请求",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>Docker 学习的地基只有三样：<b>终端命令</b>（在容器里执行程序）、<b>端口</b>（程序对外开的门，0–65535）、<b>HTTP 请求</b>（浏览器/程序按地址+路径要数据，服务器回状态码+内容）。</p><p>状态码先记四个：200 成功、302 跳转、401 未登录、502 网关后面的服务没起来。后面所有章节的验收都靠它们。</p><p>RESTful 接口就是用路径表示资源、用方法表示动作：<code>GET /tasks</code> 查列表、<code>POST /tasks</code> 新建。本实验室只收这类项目，因为接口能自动验收。</p>",
+    "lesson": "<p>Docker 学习的地基只有三样：<b>终端命令</b>（在容器里执行程序）、<b>端口</b>（程序对外开的门，0–65535）、<b>HTTP 请求</b>（浏览器/程序按地址+路径要数据，服务器回状态码+内容）。</p><p>状态码先记四个：200 成功、302 跳转、401 未认证（没带或带错凭证）；403 是已认证但权限不足、502 网关后面的服务没起来。后面所有章节的验收都靠它们。</p><p>RESTful 接口就是用路径表示资源、用方法表示动作：<code>GET /tasks</code> 查列表、<code>POST /tasks</code> 新建。本实验室只收这类项目，因为接口能自动验收。</p>",
     "nodes": [
      {
       "id": "terminal",
@@ -41,16 +41,18 @@
        "访问 8000 台电脑",
        "下载 8000 个文件"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "localhost 是本机，:8000 是端口号，合起来访问本机 8000 端口上监听的程序；端口不是机器数也不是文件数。"
      },
      {
       "q": "接口返回 401 表示？",
       "options": [
        "服务器崩了",
-       "未登录/无权限",
+       "未认证：没带或带错凭证（权限不足是 403）",
        "地址不存在"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "401 是未认证：没带凭证或凭证无效。已登录但权限不足是 403，地址不存在是 404，服务器崩是 500。"
      },
      {
       "q": "GET /tasks 在 RESTful 里通常表示？",
@@ -59,7 +61,8 @@
        "重启服务",
        "查询任务列表"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "RESTful 用方法表动作：GET 查、POST 增、PUT 改、DELETE 删；GET /tasks 就是查任务列表。"
      }
     ],
     "tasks": [
@@ -82,7 +85,7 @@
     "level": "入门",
     "cheat": [
      "端口=柜台编号，80/443 网站、8000 本案例",
-     "状态码：200 成功 / 401 未登录 / 404 没有 / 500 服务器错",
+     "状态码：200 成功 / 401 未认证 / 403 已认证但无权限 / 404 没有 / 500 服务器错",
      "RESTful：GET 查、POST 增、PUT 改、DELETE 删"
     ],
     "example": "你浏览器打开一个网站，就像去柜台点单：端口是柜台编号（80/443/8000），HTTP 是点单的话术，状态码是店员回复——200 是「好的给你」，404 是「没这道菜」，500 是「后厨出事了」。",
@@ -147,7 +150,8 @@
        "容器是模板",
        "同一个东西"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "镜像是只读模板，容器是镜像跑起来的实例；一个镜像可起多个容器，删容器不动镜像。"
      },
      {
       "q": "容器里访问 localhost:8000 连到的是？",
@@ -156,7 +160,8 @@
        "容器自己",
        "另一个容器"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "每个容器有独立网络空间，容器里 localhost 指容器自己，不是宿主机也不是别的容器。"
      },
      {
       "q": "删掉容器后用同一镜像重启动？",
@@ -165,7 +170,8 @@
        "镜像也被删",
        "全新容器，容器内改动没了"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "容器可写层随容器删除而消失，新容器从镜像全新启动；要留数据必须放数据卷。"
      }
     ],
     "tasks": [
@@ -260,7 +266,7 @@
     "goal": "写分层缓存友好的多阶段 Dockerfile",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>Dockerfile 是做镜像的菜谱，每条指令一层。<b>层缓存</b>：没变的层直接复用，所以把不常变的依赖安装放前面、常变的代码放后面，构建才快。</p><p><b>多阶段构建</b>：第一阶段装编译工具打包，第二阶段只拷产物，镜像小且不带构建工具。固定版本标签（<code>python:3.11-slim</code>）不用 latest，保证可复现。</p><p>原版案例 Dockerfile 有 bug（复制不存在的目录），教学版已修复——审查原版、标准化，就是本章的真实教材。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
+    "lesson": "<p>Dockerfile 是做镜像的菜谱，多数指令产生一层（FROM/RUN/COPY/ADD 建层；ENV/CMD/EXPOSE 等只改元数据、不建文件层）。<b>层缓存</b>：没变的层直接复用，所以把不常变的依赖安装放前面、常变的代码放后面，构建才快。</p><p><b>多阶段构建</b>：第一阶段装编译工具打包，第二阶段只拷产物，镜像小且不带构建工具。固定版本标签（<code>python:3.11-slim</code>）不用 latest，减少漂移；但标签仍可被重新推送覆盖，要锁定确切内容用 digest（<code>python:3.11-slim@sha256:…</code>），这才可复现。</p><p>原版案例 Dockerfile 有 bug（复制不存在的目录），教学版已修复——审查原版、标准化，就是本章的真实教材。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "dockerfile-layers",
@@ -291,7 +297,8 @@
        "好看",
        "必须这样"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "依赖清单不常变，先拷并安装能命中层缓存；只改代码时不用重装依赖，构建快很多。"
      },
      {
       "q": "多阶段构建的好处？",
@@ -300,16 +307,18 @@
        "镜像更小、不带构建工具",
        "不用写 Dockerfile"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "多阶段构建最终镜像只拷运行产物，不带编译工具链，体积小、攻击面也小。"
      },
      {
       "q": "基础镜像用 latest 的问题？",
       "options": [
        "太新",
        "下载慢",
-       "不可复现，哪天就变了"
+       "标签可变不可复现；锁内容要用 digest"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "latest 是可变标签，哪天指向新版本构建结果就变了；固定版本减漂移，锁确切内容用 digest。"
      }
     ],
     "tasks": [
@@ -345,7 +354,7 @@
      "Dockerfile 四件套：FROM / COPY / RUN / CMD",
      "改动越频繁的步骤越往后放，缓存命中越多",
      "多阶段构建：编译镜像和运行镜像分开",
-     "标签写死版本，别用 latest 上生产"
+     "标签写死版本别用 latest；要锁确切内容用 @sha256:digest（标签可被覆盖）"
     ],
     "example": "Dockerfile 就是写给机器看的菜谱步骤：先拿什么底料（FROM）、装什么配料（RUN）、最后怎么上桌（CMD）。改了最后一步不用从头炒，这就是构建缓存。",
     "pitfalls": [
@@ -405,7 +414,8 @@
        "容器文件系统",
        "镜像里"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "命名数据卷独立于容器生命周期，删容器重建数据还在；放容器文件系统或镜像都会丢/污染。"
      },
      {
       "q": "数据库密码应该？",
@@ -414,7 +424,8 @@
        "环境变量注入",
        "写在代码里"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "密码用环境变量/.env 注入，写进 Dockerfile 或代码等于随镜像和仓库公开。"
      },
      {
       "q": "删掉容器（不删卷）后数据？",
@@ -423,7 +434,8 @@
        "变成镜像",
        "还在卷里"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "删容器只删可写层，命名卷不删数据就还在；docker compose down -v 才会连卷删。"
      }
     ],
     "tasks": [
@@ -448,7 +460,7 @@
       "p2": "env-secret",
       "node": "secrets",
       "tier": "动手改",
-      "answer": "docker run --env-file .env；密钥只在部署机 .env，docker history 查不到",
+      "answer": "docker run --env-file .env；密钥只在部署机 .env 不进镜像（history 只看构建指令，拷进镜像的文件要查层内容）",
       "explanation": "写进 Dockerfile 的密钥删文件也留在历史层，镜像分发即泄漏。"
      },
      {
@@ -491,7 +503,7 @@
     "goal": "讲清端口映射与服务名 DNS",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>同一 compose 网络里，容器用<b>服务名</b>互相访问：api 连数据库写 <code>db:5432</code>，Docker 内置 DNS 把 db 解析到数据库容器。IP 会变，服务名不变。</p><p>数据库端口不映射到宿主机，外面连不进来，只有同网络容器能连——这是默认安全姿势。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
+    "lesson": "<p>同一 compose 网络里，容器用<b>服务名</b>互相访问：api 连数据库写 <code>db:5432</code>，Docker 内置 DNS 把 db 解析到数据库容器。IP 会变，服务名不变。</p><p>数据库端口不映射到宿主机，外面连不进来，只有同网络容器能连——这是默认安全姿势。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p><p><code>host.docker.internal</code> 在 Docker Desktop（Windows/Mac）内置可用；Linux 上 Docker 引擎默认没有这个名字，要在 compose 加 <code>extra_hosts: [\"host.docker.internal:host-gateway\"]</code>（或 run --add-host）才解析得到。</p>",
     "nodes": [
      {
       "id": "service-dns",
@@ -517,7 +529,8 @@
        "localhost:5432",
        "宿主机 IP"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "同网络容器用服务名 DNS 互访，如 db:5432；localhost 是自己，宿主机 IP 会变且绕远。"
      },
      {
       "q": "数据库端口不映射的好处？",
@@ -526,7 +539,8 @@
        "外面连不进来，更安全",
        "启动更快"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "数据库不映射端口，外网根本连不进来，只有同网络容器能连，少一层暴露面。"
      },
      {
       "q": "容器访问宿主机服务用？",
@@ -535,7 +549,8 @@
        "127.0.0.1",
        "host.docker.internal"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "host.docker.internal 指宿主机（Desktop 内置，Linux 需 extra_hosts host-gateway）；localhost/127.0.0.1 都是容器自己。"
      }
     ],
     "tasks": [
@@ -569,7 +584,7 @@
     "cheat": [
      "同网络容器用服务名互访：db:5432",
      "容器里 localhost=自己，不是宿主机",
-     "宿主机用 host.docker.internal",
+     "宿主机用 host.docker.internal（Docker Desktop 内置；Linux 引擎需 --add-host=host.docker.internal:host-gateway）",
      "数据库端口不映射到宿主机更安全"
     ],
     "example": "容器之间喊名字就能找到对方，像办公室里喊「小王」不用记工位号。db 就是数据库同事的名字。localhost 是喊「我自己」，找别人喊这个没用。",
@@ -619,7 +634,8 @@
        "依赖服务完全就绪",
        "保证不报错"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "depends_on 短语法只保证启动顺序，不等依赖真正就绪；数据库没 ready 应用照样连不上。"
      },
      {
       "q": "等数据库真正能连要靠？",
@@ -628,7 +644,8 @@
        "healthcheck+service_healthy",
        "重启"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "healthcheck 探活 + depends_on condition: service_healthy 才等就绪；sleep 是赌时间。"
      },
      {
       "q": "compose 文件里密钥应该？",
@@ -637,7 +654,8 @@
        "写注释里",
        "${变量} 从 .env 注入"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "compose 里用 ${变量} 从 .env 注入密钥，明文写死会进仓库泄露。"
      }
     ],
     "tasks": [
@@ -721,7 +739,8 @@
        "容器状态 Up",
        "看日志没报错"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "容器 Up 只说明进程在，真连进去查一次才证明账号、库名、网络都对。"
      },
      {
       "q": "Redis 缓存数据卷？",
@@ -730,7 +749,8 @@
        "可有可无，丢了重建",
        "禁止"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "缓存可重建，卷可有可无；但开了持久化又挂卷能少冷启动，按业务取舍。"
      },
      {
       "q": "数据库容器删了重建，卷还在，数据？",
@@ -739,7 +759,8 @@
        "要重装",
        "还在"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "数据在命名卷里，删容器重建挂回同一卷数据还在，前提是没删卷。"
      }
     ],
     "tasks": [
@@ -794,10 +815,10 @@
    {
     "id": 7,
     "title": "注册中心与网关",
-    "goal": "搭建服务发现与统一入口",
+    "goal": "用 nginx 网关统一入口 + Compose 服务名 DNS 做最小服务发现（注册中心只讲概念边界，不装 Nacos）",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>服务多了以后，调用方不能写死每个服务地址。<b>注册中心</b>管服务发现（谁在哪、活没活），<b>网关</b>管统一入口（一个域名进、内部转发、鉴权限流）。</p><p>本章用 nginx 做最小网关：外部只访问网关 8080，网关按路径转发到 api 服务名。原理与 Spring Cloud Gateway/Nacos 一致，先懂形态再上重型组件。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
+    "lesson": "<p>服务多了以后，调用方不能写死每个服务地址。<b>注册中心</b>管服务发现（谁在哪、活没活），<b>网关</b>管统一入口（一个域名进、内部转发、鉴权限流）。</p><p>本章用 nginx 做最小网关：外部只访问网关 8080，网关按路径转发到 api 服务名。边界说清：本章没有真注册中心，服务发现靠 Compose 内置 DNS 按服务名解析；Nacos/Eureka 那类注册中心解决多机动态上下线与健康摘除，单机 Compose 用不上，先懂形态别误以为已装了注册中心。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "gateway",
@@ -823,7 +844,8 @@
        "存数据",
        "编译代码"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "网关是统一入口：一个域名进来，内部转发、鉴权、限流；不存数据也不编译。"
      },
      {
       "q": "注册中心管什么？",
@@ -832,7 +854,8 @@
        "服务在哪、活没活",
        "镜像构建"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "注册中心管服务在哪、活没活（注册/发现/健康摘除）；本章用服务名 DNS 做最小发现。"
      },
      {
       "q": "网关转发到后端靠？",
@@ -841,7 +864,8 @@
        "重启",
        "服务名 DNS"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "网关按服务名 DNS 转发，容器 IP 会变不能写死。"
      }
     ],
     "tasks": [
@@ -888,10 +912,10 @@
    {
     "id": 8,
     "title": "服务间调用与容错",
-    "goal": "配置超时、重试、熔断并验证",
+    "goal": "配置超时与重试、亲眼看 502 与恢复；熔断讲清原理与边界（单后端演示不了故障转移）",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>服务间调用默认会失败：对方慢、挂、重启中。容错三件套：<b>超时</b>（等多久放弃）、<b>重试</b>（失败再试几次，注意幂等）、<b>熔断</b>（对方持续失败就快速失败，别拖垮自己）。</p><p>本章实测故障形态：停掉 api，经网关访问得到 502；恢复 api 后自动通——先亲眼见故障，再谈配置。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
+    "lesson": "<p>服务间调用默认会失败：对方慢、挂、重启中。容错三件套：<b>超时</b>（等多久放弃）、<b>重试</b>（失败再试几次，注意幂等）、<b>熔断</b>（对方持续失败就快速失败，别拖垮自己）。</p><p>本章实测故障形态：停掉 api，经网关访问得到 502；恢复 api 后自动通——先亲眼见故障，再谈配置。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p><p><b>熔断说明</b>：熔断是调用方在连续失败后一段时间内直接快速失败、不再真调用（半开试探恢复），通常在客户端库/网关插件里实现；本章单后端只能演示超时、重试与 502 恢复，演示不了多后端故障转移，也没有真熔断器在跑——目标文案按此边界，不要把 502 当熔断已生效。</p>",
     "nodes": [
      {
       "id": "timeout-retry",
@@ -917,7 +941,8 @@
        "随便重试",
        "重试越多次越好"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "重试会重复执行，非幂等接口（如扣款下单）重试会重复下单；先保证幂等再重试。"
      },
      {
       "q": "熔断的作用？",
@@ -926,7 +951,8 @@
        "对方持续失败时快速失败",
        "加密"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "熔断是对方持续失败时快速失败一段时间，防请求堆积拖垮调用方，不是加速或加密。"
      },
      {
       "q": "网关返回 502 通常表示？",
@@ -935,7 +961,8 @@
        "页面不存在",
        "网关后面的服务没起来"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "502 Bad Gateway：网关活着但后端没正常回应，先查后端死活与 upstream 地址。"
      }
     ],
     "tasks": [
@@ -1022,7 +1049,8 @@
        "重装 Docker",
        "删数据卷"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "先 docker ps 看状态、logs 看报错，由近到远；重装和删卷是最后手段且会丢数据。"
      },
      {
       "q": "资源限制防什么？",
@@ -1031,7 +1059,8 @@
        "一个服务吃光整机",
        "断电"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "内存/CPU 限制防单个服务吃光整机拖死同机其他服务。"
      },
      {
       "q": "depends_on 了但连不上数据库，先查？",
@@ -1040,7 +1069,8 @@
        "改端口",
        "数据库健康检查/日志"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "depends_on 只管顺序，连不上先查数据库健康检查与日志是否真就绪。"
      }
     ],
     "tasks": [
@@ -1195,7 +1225,8 @@
        "好看",
        "下载快"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "版本号标签让发布可追溯、出事可切回旧版；latest 说不清是哪一版。"
      },
      {
       "q": "回滚到上一版怎么做？",
@@ -1204,7 +1235,8 @@
        "换回旧标签启动",
        "删数据库"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "回滚就是换回旧标签镜像启动，不用重写代码，更不用删数据库。"
      },
      {
       "q": "客户机器部署需要装开发环境吗？",
@@ -1213,7 +1245,8 @@
        "需要装数据库",
        "不需要，只装 Docker 拉镜像"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "客户机只装 Docker 拉镜像运行，不需要装开发环境和数据库软件。"
      }
     ],
     "tasks": [
@@ -1261,7 +1294,7 @@
    {
     "id": 11,
     "title": "多节点与集群（选修）",
-    "goal": "kind/k3d 模拟多主机，衔接 K8s",
+    "goal": "看懂单机 Compose 拓扑与边界，理解副本/调度/自愈概念（不装 kind/k3d 真集群）",
     "case": "fastapi",
     "status": "active",
     "lesson": "<p>单机 compose 解决不了机器宕机和弹性扩缩，这才轮到集群：多台机器组池、服务多副本、挂了自动调度到别的机器。Kubernetes 是事实标准，kind/k3d 能在单机模拟多节点学习。</p><p>接单场景单机 compose 足够，本章选修：先理解概念与形态（副本、调度、自愈），真需要时再深入。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
@@ -1290,7 +1323,8 @@
        "代码写得快",
        "页面好看"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "集群解决单机宕机与弹性扩缩：多副本、自动调度；写代码速度与页面无关。"
      },
      {
       "q": "接单小项目通常？",
@@ -1299,7 +1333,8 @@
        "单机 compose 足够",
        "不用 Docker"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "接单小项目单机 Compose 足够，上 K8s 运维成本远超收益。"
      },
      {
       "q": "多副本挂了一个，集群会？",
@@ -1308,7 +1343,8 @@
        "删数据",
        "自动补一个副本"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "多副本挂一个，调度器自动在健康节点补一个副本保持期望数量。"
      }
     ],
     "tasks": [
@@ -1359,7 +1395,7 @@
     "goal": "镜像+compose 一键部署、更新与回滚",
     "case": "thinkphp",
     "status": "active",
-    "lesson": "<p>交付形态：镜像 + compose + .env 模板 + 一键部署说明，客户服务器只装 Docker。更新流程：本地构建打新标签 → 推仓库/导镜像包 → 客户机拉取 → 更新前备份数据卷 → 切新版本 → 健康检查 → 失败切回旧标签。</p><p>安全底线：数据库端口不外露、非 root、密钥只在客户机 .env、入口走反向代理 HTTPS。本章用 ThinkPHP 案例（接单常见形态）走交付验收。</p><p><b>更新与回滚演练（本章任务真跑）</b>：①部署 v1——构建镜像并打版本标签 <code>lab-delivery:lab-v1</code>，启动后探活版本接口；②更新 v2——<b>先备份</b>当前版本与数据标记，再改一处内容构建 <code>lab-v2</code>、切换容器、健康检查确认新版本响应；③健康检查——独立探活当前线上版本，状态码与版本号都对才算发布成功；④回滚——新版出问题时不修现场，直接切回 <code>lab-v1</code> 旧标签容器并探活，分钟级恢复，事后再排查 v2。顺序口诀：<b>备份数据 → 切新版 → 健康检查 → 失败回滚旧标签</b>。旧标签镜像不删，是回滚的保险；ThinkPHP 案例是同样的交付形态（镜像+compose+.env），本章演练用轻量服务把链路跑通。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
+    "lesson": "<p>交付形态：镜像 + compose + .env 模板 + 一键部署说明，客户服务器只装 Docker。更新流程：本地构建打新标签 → 推仓库/导镜像包 → 客户机拉取 → 更新前备份数据卷 → 切新版本 → 健康检查 → 失败切回旧标签。</p><p>安全底线：数据库端口不外露、非 root、密钥只在客户机 .env、入口走反向代理 HTTPS。本章用 ThinkPHP 案例（接单常见形态）走交付验收。</p><p><b>更新与回滚演练（本章任务真跑）</b>：①部署 v1——构建镜像并打版本标签 <code>lab-delivery:lab-v1</code>，启动后探活版本接口；②更新 v2——<b>先备份</b>当前版本与业务数据（mysqldump 真备份、删表后恢复校验），再改一处内容构建 <code>lab-v2</code>、切换容器、健康检查确认新版本响应；③健康检查——独立探活当前线上版本，状态码与版本号都对才算发布成功；④回滚——新版出问题时不修现场，直接切回 <code>lab-v1</code> 旧标签容器并探活，分钟级恢复，事后再排查 v2。顺序口诀：<b>备份数据 → 切新版 → 健康检查 → 失败回滚旧标签</b>。旧标签镜像不删，是回滚的保险；ThinkPHP 案例是同样的交付形态（镜像+compose+.env），本章演练用轻量服务把链路跑通。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
     "nodes": [
      {
       "id": "delivery-package",
@@ -1390,7 +1426,8 @@
        "PHP+MySQL 全套",
        "开发工具"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "交付形态是镜像+compose，客户服务器只装 Docker。"
      },
      {
       "q": "更新前必须先？",
@@ -1399,7 +1436,8 @@
        "备份数据卷",
        "通知所有人"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "更新前先备份数据卷/业务数据并验证可恢复，删旧镜像会断回滚后路。"
      },
      {
       "q": "新版本健康检查失败应该？",
@@ -1408,7 +1446,8 @@
        "重启服务器",
        "切回旧标签回滚"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "健康检查失败立即切回旧标签回滚恢复服务，事后再排查新版，不要硬撑。"
      }
     ],
     "tasks": [
@@ -1452,13 +1491,13 @@
      },
      {
       "id": "t12-p2-delivery-backup",
-      "label": "项目级：交付数据备份打包校验",
+      "label": "项目级：交付备份打包 + MySQL 真数据恢复校验",
       "action": "p2",
       "p2": "delivery-backup",
       "node": "backup-before-update",
       "tier": "动手改",
-      "answer": "tar 打包版本与页面文件→清单校验→探活",
-      "explanation": "更新前备份、回滚有据；备份文件大小与清单都要验。"
+      "answer": "tar 打包版本文件清单校验 + mysqldump 备份 orders 表→删表→恢复→行数金额校验",
+      "explanation": "更新前备份要含业务数据且能真恢复；只备份静态文件不算数据恢复。"
      }
     ],
     "minutes": 55,
@@ -1519,7 +1558,7 @@
       "p2": "capstone",
       "node": "capstone-delivery",
       "tier": "排错",
-      "answer": "依次完成非root/密钥外置/网络不外露/健康等待/持久化/发布v1/发v2/回滚v1，程序逐项断言",
+      "answer": "依次完成非root/密钥外置/网络不外露/健康等待/持久化/发布v1/发v2/回滚v1/业务数据备份恢复，程序逐项断言",
       "explanation": "缺项不记掌握；失败看每项 detail 定位环节，修好重跑。"
      }
     ],
@@ -1602,7 +1641,7 @@
    {
     "symptom": "容器里连不上 localhost 的数据库",
     "cause": "容器 localhost 是自己",
-    "fix": "用服务名 db:5432，或 host.docker.internal 连宿主机",
+    "fix": "用服务名 db:5432，或 host.docker.internal 连宿主机（Linux 需 extra_hosts host-gateway）",
     "source": "StackOverflow 高票",
     "severity": "中",
     "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
@@ -1655,8 +1694,8 @@
    },
    {
     "symptom": "docker.sock 挂载后权限报错",
-    "cause": "宿主机 docker 组权限",
-    "fix": "确认 Docker Desktop 运行；Linux 把用户加 docker 组",
+    "cause": "宿主机 docker 组权限（注意 docker 组权限≈root）",
+    "fix": "确认 Docker Desktop 运行；Linux 把用户加 docker 组前先想清：docker 组≈宿主机 root（能挂载 / 进容器改任意文件），只给可信账号，共享机器优先 rootless Docker 或受限 sudo，不要随手 usermod -aG docker",
     "source": "Docker 论坛",
     "severity": "中",
     "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
@@ -1701,7 +1740,7 @@
    {
     "symptom": "D3 密钥写进镜像被拉取者看到",
     "cause": "ENV 密码进 Dockerfile，历史层保留",
-    "fix": "密钥走 .env/secret 注入，history 检查无密钥",
+    "fix": "密钥走 .env/secret 注入；docker history 只能看到构建指令、查不到镜像文件系统里拷进去的密钥文件，要查镜像层内容（docker save 解包/扫描工具）并轮换已泄露密钥，删 history 记录不等于没泄露",
     "source": "OWASP/Docker 安全论坛真实案例",
     "severity": "中",
     "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
@@ -1710,7 +1749,7 @@
    {
     "symptom": "D4 数据库端口暴露公网被扫",
     "cause": "compose 给 db 映射了 3306 到宿主机",
-    "fix": "数据库不映射端口，只同网访问；防火墙只开入口",
+    "fix": "数据库不映射端口，只同网访问；防火墙只开入口；已被勒索删库先隔离下线、轮换全部凭据、从可信备份恢复到干净环境，不要只改密码",
     "source": "国内开发者论坛被勒索删库案例",
     "severity": "中",
     "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
@@ -1822,7 +1861,8 @@
        "要",
        "只能写 int"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "Python 动态类型，变量直接赋值，类型由值决定；type() 可查。"
      },
      {
       "q": "f-string 写法是？",
@@ -1831,7 +1871,8 @@
        "f\"{x}\"",
        "\"%x\""
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "f-string 是 f\"{x}\"，大括号里放变量/表达式；$x 和 %x 不是这种写法。"
      },
      {
       "q": "查类型用？",
@@ -1840,7 +1881,8 @@
        "class()",
        "type()"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "type(x) 返回类型；typeof 是 JS 的，class() 不存在。"
      }
     ],
     "tasks": [
@@ -1912,7 +1954,8 @@
        "大括号",
        "分号"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "Python 用缩进划分代码块，没有大括号，缩进不一致直接报错。"
      },
      {
       "q": "定义函数关键字？",
@@ -1921,7 +1964,8 @@
        "def",
        "function"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "def 定义函数；func 是 Go 的，function 是 PHP/JS 的。"
      },
      {
       "q": "遍历列表用？",
@@ -1930,7 +1974,8 @@
        "loop",
        "for x in list"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "for x in list 遍历；foreach/loop 不是 Python 关键字。"
      }
     ],
     "tasks": [
@@ -1985,7 +2030,8 @@
        "list",
        "dict"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "set 自动去重；list 保留重复，dict 是键值对。"
      },
      {
       "q": "字典取值？",
@@ -1994,7 +2040,8 @@
        "d[key]",
        "d->key"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "字典用 d[key] 取值（键不存在抛 KeyError，可用 d.get）；d.key 和 d->key 不是 Python 写法。"
      },
      {
       "q": "推导式是？",
@@ -2003,7 +2050,8 @@
        "装饰器",
        "[x*2 for x in xs]"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "[x*2 for x in xs] 是列表推导式，一行完成遍历+变换。"
      }
     ],
     "tasks": [
@@ -2062,7 +2110,8 @@
        "init",
        "constructor"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "构造器是 __init__，创建实例时自动调用初始化属性。"
      },
      {
       "q": "self 表示？",
@@ -2071,7 +2120,8 @@
        "当前实例",
        "全局变量"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "self 是当前实例，方法里靠它访问实例属性；不是类本身也不是全局变量。"
      },
      {
       "q": "捕获异常用？",
@@ -2080,7 +2130,8 @@
        "error()",
        "try/except"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "try/except 捕获异常；catch 是 PHP/Java 的写法。"
      }
     ],
     "tasks": [
@@ -2152,7 +2203,8 @@
        "手动 close 也不关",
        "print 文件名"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "with open() as f 块结束自动关文件，防忘记 close 泄漏句柄。"
      },
      {
       "q": "第三方包清单文件？",
@@ -2161,7 +2213,8 @@
        "requirements.txt",
        "composer.json"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "requirements.txt 列 Python 依赖；package.json 是 Node，composer.json 是 PHP。"
      },
      {
       "q": "导入模块用？",
@@ -2170,7 +2223,8 @@
        "require",
        "import"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "import 导入模块；include/require 是 PHP 的。"
      }
     ],
     "tasks": [
@@ -2240,7 +2294,8 @@
        "route.get",
        "@GET"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "@app.get(\"/x\") 装饰器声明 GET 路由，函数就是处理逻辑。"
      },
      {
       "q": "接口文档地址？",
@@ -2249,7 +2304,8 @@
        "/docs",
        "/api"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "FastAPI 自动生成 /docs 交互式接口文档。"
      },
      {
       "q": "参数校验靠？",
@@ -2258,7 +2314,8 @@
        "不校验",
        "Pydantic 模型"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "Pydantic 模型声明字段类型自动校验，类型错返回 422，不用手写一堆 if。"
      }
     ],
     "tasks": [
@@ -2292,6 +2349,17 @@
       "expect": "py-service-ok",
       "answer": "os.getenv读配置、logging打日志、health字典含状态/环境/订单数",
       "explanation": "配置外置换环境不改代码；健康检查给网关/编排探活；日志带级别可排错。"
+     },
+     {
+      "id": "py6-t3-fastapi",
+      "label": "运行：真 FastAPI 路由+Pydantic 校验+TestClient 自测",
+      "action": "code",
+      "node": "py-pydantic",
+      "tier": "动手改",
+      "code": "import subprocess,sys\nsubprocess.check_call([sys.executable,'-m','pip','install','-q','fastapi','httpx'])\nfrom fastapi import FastAPI\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel\napp=FastAPI()\nclass Item(BaseModel):\n    name:str\n    qty:int\n@app.get('/health')\ndef health(): return {'status':'ok'}\n@app.post('/items')\ndef create(item:Item): return {'name':item.name,'qty':item.qty}\nc=TestClient(app)\nassert c.get('/health').json()=={'status':'ok'}\nassert c.post('/items',json={'name':'book','qty':2}).json()=={'name':'book','qty':2}\nassert c.post('/items',json={'name':'book','qty':'x'}).status_code==422\nprint('fastapi-real-ok health+create+422')",
+      "expect": "fastapi-real-ok",
+      "answer": "FastAPI 装饰器路由+Pydantic 模型校验，TestClient 真请求 /health 与 POST /items，类型错返回 422。",
+      "explanation": "这才是真 FastAPI：路由、参数校验（422）、响应 JSON 都由框架完成，不是模拟路由表。"
      }
     ],
     "minutes": 40,
@@ -2350,7 +2418,7 @@
    {
     "symptom": "中文乱码 UnicodeDecodeError",
     "cause": "文件编码不是 utf-8",
-    "fix": "open(..., encoding='utf-8')",
+    "fix": "先确认文件真实编码再 open(..., encoding=...) 显式指定（如 utf-8/gb18030）；errors=\"ignore\" 会悄悄丢字、只作临时止血不要当解法；源头统一 UTF-8，读外部文件先探测/约定编码",
     "source": "StackOverflow",
     "severity": "中",
     "commands": "docker logs <容器>；python -m pip check",
@@ -2489,7 +2557,8 @@
        "@",
        "#"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "PHP 变量以 $ 开头，如 $name；@ 是错误抑制符，# 是注释。"
      },
      {
       "q": "字符串拼接用？",
@@ -2498,7 +2567,8 @@
        ".",
        "&"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "PHP 字符串拼接用点号 .，加号是算术相加。"
      },
      {
       "q": "关联数组写法？",
@@ -2507,7 +2577,8 @@
        "(k=v)",
        "['k'=>'v']"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "关联数组写 ['k'=>'v']，=> 连接键值；{k:v} 是 JS 对象写法。"
      }
     ],
     "tasks": [
@@ -2586,7 +2657,8 @@
        "init",
        "new"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "构造器是 __construct，new 对象时自动执行。"
      },
      {
       "q": "对象调用方法用？",
@@ -2595,7 +2667,8 @@
        "->",
        ":: 只能"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "对象调用方法用 ->；:: 是静态调用，点号是拼接。"
      },
      {
       "q": "定义函数关键字？",
@@ -2604,7 +2677,8 @@
        "func",
        "function"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "function 定义函数；def 是 Python，func 是 Go。"
      }
     ],
     "tasks": [
@@ -2654,7 +2728,8 @@
        "$_POST",
        "$_FILES"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "GET 参数在 $_GET，POST 在 $_POST，上传文件在 $_FILES。"
      },
      {
       "q": "php-fpm 的角色？",
@@ -2663,7 +2738,8 @@
        "执行 PHP 的进程管理器",
        "浏览器"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "php-fpm 是执行 PHP 的进程管理器，nginx 把 .php 请求转给它。"
      },
      {
       "q": "路由的作用？",
@@ -2672,7 +2748,8 @@
        "缓存",
        "URL 映射到控制器"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "路由把 URL 映射到控制器方法，是请求进业务的第一站。"
      }
     ],
     "tasks": [
@@ -2735,7 +2812,8 @@
        "转义一下就行",
        "不管"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "预处理参数绑定把 SQL 与参数分离，注入字符串只当值；转义不可靠。"
      },
      {
       "q": "PDO 是？",
@@ -2744,7 +2822,8 @@
        "数据库统一接口",
        "模板引擎"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "PDO 是 PHP 统一数据库接口，一套 API 连 MySQL/SQLite 等。"
      },
      {
       "q": "拼 SQL 字符串的危险？",
@@ -2753,7 +2832,8 @@
        "没危险",
        "注入攻击"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "拼 SQL 字符串会被注入攻击改掉语句结构，是最经典的漏洞。"
      }
     ],
     "tasks": [
@@ -2765,6 +2845,17 @@
       "code": "$db=new PDO('sqlite::memory:');$db->exec('create table t(x)');$db->exec(\"insert into t values(42)\");echo 'pdo-x='.$db->query('select x from t')->fetchColumn();",
       "expect": "pdo-x=42",
       "tier": "看懂"
+     },
+     {
+      "id": "php4-t2-prepare",
+      "label": "运行：PDO prepare 参数绑定挡注入",
+      "action": "code",
+      "node": "php-prepare",
+      "tier": "动手改",
+      "code": "$db=new PDO('sqlite::memory:');$db->exec('create table users(id int,name text)');$ins=$db->prepare('insert into users values(?,?)');$ins->execute([1,'alice']);$q=$db->prepare('select name from users where name=?');$q->execute([\"alice' OR '1'='1\"]);$bad=$q->fetchColumn();$q->execute(['alice']);$good=$q->fetchColumn();echo 'prepare-good='.$good.' inject-blocked='.($bad===false?'yes':'no');",
+      "expect": "inject-blocked=yes",
+      "answer": "prepare+execute 参数绑定：注入字符串被当普通值查不到，正常参数查到 alice。",
+      "explanation": "预处理把 SQL 结构与参数分开，用户输入再怎么拼引号也只是值，不是 SQL。"
      }
     ],
     "minutes": 40,
@@ -2816,7 +2907,8 @@
        "数据库",
        "模板"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "请求先到路由匹配 URL，再进控制器、模型、模板。"
      },
      {
       "q": "Laravel 命令行叫？",
@@ -2825,7 +2917,8 @@
        "artisan",
        "composer"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "Laravel 命令行叫 artisan；think 是 ThinkPHP 的，composer 是包管理器。"
      },
      {
       "q": "ThinkPHP 路由特点？",
@@ -2834,7 +2927,8 @@
        "没有路由",
        "约定式控制器"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "ThinkPHP 常用约定式控制器路由，按 URL 段映射控制器/方法。"
      }
     ],
     "tasks": [
@@ -3002,8 +3096,8 @@
    },
    {
     "symptom": "改了代码不生效，像有缓存",
-    "cause": "OPcache 缓存旧字节码或挂载目录不对",
-    "fix": "开发环境关 opcache.validate_timestamps=0 的设置或重启 php-fpm",
+    "cause": "OPcache 缓存旧字节码（validate_timestamps=0 时不查源文件变化）或挂载目录不对",
+    "fix": "开发环境设 opcache.validate_timestamps=1（=0 是不查文件变化、改代码不生效，生产才用 0 提速并靠重启/部署刷新）；或重启 php-fpm 清缓存；先确认挂载目录对",
     "source": "PHP 官方文档",
     "severity": "中",
     "commands": "php -i | grep opcache；docker restart <php容器>",
@@ -3052,7 +3146,8 @@
        "=",
        "var 只能"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": ":= 是短变量声明并赋值（函数内）；= 是给已有变量赋值。"
      },
      {
       "q": "Go 程序入口？",
@@ -3061,7 +3156,8 @@
        "func main()",
        "init 必须"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "入口是 package main 里的 func main()。"
      },
      {
       "q": "错误处理风格？",
@@ -3070,7 +3166,8 @@
        "忽略",
        "返回 error 值"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "Go 把 error 当返回值显式处理，不抛异常，忽略 error 是坏习惯。"
      }
     ],
     "tasks": [
@@ -3120,7 +3217,8 @@
        "list",
        "array 只能"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "slice 是动态数组，可 append 扩容；array 长度固定。"
      },
      {
       "q": "键值对叫？",
@@ -3129,7 +3227,8 @@
        "map",
        "hash"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "map 是键值对；dict 是 Python 的叫法。"
      },
      {
       "q": "Go 有类吗？",
@@ -3138,7 +3237,8 @@
        "只有接口",
        "没有，用 struct+方法"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "Go 没有类，用 struct 定义数据、方法挂在结构体上、接口做多态。"
      }
     ],
     "tasks": [
@@ -3150,6 +3250,17 @@
       "code": "package main\nimport \"fmt\"\ntype Box struct{W int}\nfunc (b Box) Area()int{return b.W*b.W}\nfunc main(){fmt.Println(\"area=\",Box{5}.Area())}",
       "expect": "area= 25",
       "tier": "动手改"
+     },
+     {
+      "id": "go2-t2-slice-map",
+      "label": "运行：slice append 与 map 计数",
+      "action": "code",
+      "node": "go-slice-map",
+      "tier": "动手改",
+      "code": "package main\nimport \"fmt\"\nfunc main(){\n xs:=[]int{1,2}; xs=append(xs,3)\n sum:=0; for _,v:=range xs{sum+=v}\n cnt:=map[string]int{}; for _,w:=range []string{\"a\",\"b\",\"a\"}{cnt[w]++}\n fmt.Println(\"slice-sum=\",sum,\"map-a=\",cnt[\"a\"],\"len=\",len(xs))\n}",
+      "expect": "slice-sum= 6",
+      "answer": "slice 用 append 扩容、range 遍历；map 用 cnt[w]++ 计数（零值可直接加）。",
+      "explanation": "slice 是动态数组（底层数组+长度容量），map 是键值对且并发读写不安全。"
      }
     ],
     "minutes": 40,
@@ -3188,7 +3299,8 @@
        "thread f()",
        "async f()"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "go f() 启动 goroutine 并发执行。"
      },
      {
       "q": "并发传数据靠？",
@@ -3197,7 +3309,8 @@
        "channel",
        "文件"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "channel 在 goroutine 间传数据并同步，胜过共享全局变量加锁。"
      },
      {
       "q": "Go 并发口号？",
@@ -3206,7 +3319,8 @@
        "不用并发",
        "通信共享内存"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "Go 口号：不要通过共享内存通信，要通过通信共享内存（channel）。"
      }
     ],
     "tasks": [
@@ -3269,7 +3383,8 @@
        "必须",
        "不能写"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "标准库 net/http 就能写完整 HTTP 服务，框架只是锦上添花。"
      },
      {
       "q": "依赖清单文件？",
@@ -3278,7 +3393,8 @@
        "go.mod",
        "requirements.txt"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "go.mod 是模块与依赖清单；go.sum 是校验哈希，两者都提交。"
      },
      {
       "q": "构建产物？",
@@ -3287,7 +3403,8 @@
        "源码",
        "单个二进制"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "go build 产出单个静态二进制，部署拷一个文件即可。"
      }
     ],
     "tasks": [
@@ -3386,7 +3503,7 @@
    {
     "symptom": "map 并发读写 panic",
     "cause": "map 不是并发安全",
-    "fix": "加 sync.Mutex 或用 sync.Map",
+    "fix": "加 sync.Mutex 或用 sync.Map（并发 map 读写是 fatal error，recover 也救不回来，必须防并发）",
     "source": "StackOverflow 高票",
     "severity": "中",
     "commands": "docker logs <容器>；go vet ./...",
@@ -3413,7 +3530,7 @@
    {
     "symptom": "go mod download 慢/超时，GOPROXY 问题",
     "cause": "默认代理在国内连通差",
-    "fix": "设 GOPROXY=https://goproxy.cn,direct 并固定 go.sum",
+    "fix": "设 GOPROXY=https://goproxy.cn,direct 并提交固定 go.sum（校验失败先核来源，不要 tidy 接受新哈希）",
     "source": "Go 官方文档/国内论坛",
     "severity": "中",
     "commands": "go env GOPROXY；go mod download",
@@ -3431,7 +3548,7 @@
    {
     "symptom": "接口偶发 panic 整个服务挂掉",
     "cause": "handler 里空指针/越界且无 recover 中间件",
-    "fix": "加 recover 中间件兜底，日志带堆栈定位",
+    "fix": "加 recover 中间件兜底单个 handler 的 panic 并返回 500、日志带堆栈；注意 recover 只救当前 goroutine：另起的 goroutine 里 panic、并发 map 读写 fatal、OOM 等救不回来，要在每个 goroutine 入口 defer recover 并修根因",
     "source": "Go 论坛常见帖",
     "severity": "高",
     "commands": "docker logs <容器> | grep panic -A 20",
@@ -3485,10 +3602,10 @@
    {
     "symptom": "go.sum 校验失败 checksum mismatch",
     "cause": "依赖被改或代理缓存污染",
-    "fix": "核对来源后 go mod tidy 重新生成，勿手改 go.sum",
+    "fix": "先停：checksum mismatch 可能是依赖被篡改/代理缓存污染，不要直接 go mod tidy 接受新哈希。核对官方来源与版本、清模块缓存后用可信 GOPROXY/GOSUMDB 重新下载校验；确认是自己有意升级依赖才 tidy 更新 go.sum，勿手改",
     "source": "Go 官方文档",
     "severity": "中",
-    "commands": "go mod verify",
+    "commands": "go mod verify；go env GOPROXY GOSUMDB；go clean -modcache 后 go mod download",
     "verify": "verify 输出 all modules verified"
    }
   ]
@@ -3530,7 +3647,8 @@
        "直接重启生产",
        "不用管"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "改完先 nginx -t 校验语法，通过再 reload；直接重启生产会把错误配置带上线。"
      },
      {
       "q": "一个网站对应哪个块？",
@@ -3539,7 +3657,8 @@
        "server",
        "events"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "一个网站对应一个 server 块，location 是站内路径规则，events 是连接模型。"
      },
      {
       "q": "静态文件目录指令？",
@@ -3548,7 +3667,8 @@
        "listen",
        "root"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "root 指定静态文件根目录；proxy_pass 是转发，listen 是监听端口。"
      }
     ],
     "tasks": [
@@ -3599,7 +3719,8 @@
        "root",
        "alias"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "proxy_pass 把请求转发给后端；root/alias 是静态文件目录。"
      },
      {
       "q": "传真实 IP 用？",
@@ -3608,7 +3729,8 @@
        "proxy_set_header X-Real-IP",
        "server_name"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "proxy_set_header X-Real-IP/X-Forwarded-For 传真实 IP；注意 XFF 可伪造，只信自家代理段。"
      },
      {
       "q": "后端挂了 nginx 回？",
@@ -3617,7 +3739,8 @@
        "404",
        "502"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "后端挂了 nginx 返回 502，先直连后端确认死活。"
      }
     ],
     "tasks": [
@@ -3646,7 +3769,7 @@
        "X-Forwarded-For 等代理头"
       ],
       "answer": 2,
-      "explain": "Nginx 要 proxy_set_header 传递 Host 与 X-Forwarded-For，后端才知道原始请求信息。"
+      "explain": "Nginx 要 proxy_set_header 传递 Host 与 X-Forwarded-For，后端才知道原始请求信息；但 XFF 可被客户端伪造：只信任自己反代追加的那一段（用 real_ip 模块 set_real_ip_from 限定可信代理，或取链上倒数可信跳），不要直接拿 XFF 第一个值做鉴权/限流。"
      }
     ]
    },
@@ -3680,7 +3803,8 @@
        "server",
        "location"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "upstream 定义一组后端做负载均衡。"
      },
      {
       "q": "HTTPS 端口？",
@@ -3689,7 +3813,8 @@
        "443",
        "8080"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "HTTPS 默认 443，HTTP 是 80。"
      },
      {
       "q": "证书免费签发常用？",
@@ -3698,7 +3823,8 @@
        "不用证书",
        "certbot"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "certbot 免费签发 Let's Encrypt 证书，靠 timer/cron 自动续期。"
      }
     ],
     "tasks": [
@@ -3724,7 +3850,7 @@
     "goal": "挡住刷接口，查 502",
     "case": null,
     "status": "active",
-    "lesson": "<p>limit_req 限制单 IP 请求速率防刷。502 先查后端活没活、端口对不对、日志 error.log 写了什么。</p>",
+    "lesson": "<p>limit_req 限制单 IP 请求速率防刷。502 先查后端活没活、端口对不对、日志 error.log 写了什么。</p><p><b>proxy_cache 代理缓存</b>：<code>proxy_cache_path /tmp/cache keys_zone=one:10m</code> 定义缓存区，location 里 <code>proxy_cache one; proxy_cache_valid 200 10m;</code> 把后端 200 响应缓存 10 分钟，重复请求直接由 nginx 返回、不打后端；用 <code>$upstream_cache_status</code>（MISS/HIT）看命中。注意带登录态/个性化响应不能乱缓存（会串用户），缓存键与过期要想清。</p>",
     "example": "限流像门口保安：一个人一分钟只能进几次，刷票的直接拦下。",
     "minutes": 40,
     "level": "进阶",
@@ -3738,6 +3864,11 @@
       "id": "ng-502",
       "label": "502 排错",
       "chapter": 4
+     },
+     {
+      "id": "ng-cache",
+      "label": "proxy_cache 代理缓存",
+      "chapter": 4
      }
     ],
     "quiz": [
@@ -3748,7 +3879,8 @@
        "换浏览器",
        "删配置"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "502 先查后端是否活着（直连后端端口），再看 error.log 与 upstream 配置。"
      },
      {
       "q": "限流指令？",
@@ -3757,7 +3889,8 @@
        "limit_req",
        "root"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "limit_req 做请求限流（配合 limit_req_zone）；proxy_pass 是转发。"
      },
      {
       "q": "错误日志看？",
@@ -3766,7 +3899,8 @@
        "不用看",
        "error.log"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "错误看 error.log；access.log 是访问记录，排错主要看 error。"
      }
     ],
     "tasks": [
@@ -3830,12 +3964,24 @@
       },
       "answer": "nginx -t定位→改对→-t通过→reload探活",
       "explanation": "改配置先 nginx -t 校验，报错会指行号；改对后 reload 不中断服务。"
+     },
+     {
+      "id": "ng4-t3-cache",
+      "label": "运行：proxy_cache 第二次请求 HIT",
+      "action": "code",
+      "node": "ng-cache",
+      "tier": "动手改",
+      "code": "printf 'proxy_cache_path /tmp/ngcache keys_zone=labcache:10m; server{listen 8081;location /{return 200 \"backend-body\";}} server{listen 8080;location /{proxy_pass http://127.0.0.1:8081;proxy_cache labcache;proxy_cache_valid 200 10m;add_header X-Cache $upstream_cache_status;}}' > /etc/nginx/conf.d/default.conf && nginx -t && nginx && sleep 1 && wget -S -qO- http://127.0.0.1:8080/ 2>&1 | grep -i 'x-cache' && wget -S -qO- http://127.0.0.1:8080/ 2>&1 | grep -i 'x-cache: HIT' && echo proxy-cache-hit-ok",
+      "expect": "proxy-cache-hit-ok",
+      "answer": "proxy_cache_path 建区、proxy_cache 启用、proxy_cache_valid 定过期；第二次请求 X-Cache: HIT。",
+      "explanation": "缓存命中后请求不打后端；带登录态的响应别缓存，会串用户。"
      }
     ],
     "cheat": [
      "limit_req_zone 定义限流区",
      "502=后端没响应，先 curl 后端端口",
-     "tail -f /var/log/nginx/error.log"
+     "tail -f /var/log/nginx/error.log",
+     "proxy_cache_path 定义区 + proxy_cache/proxy_cache_valid 启用，看 $upstream_cache_status HIT/MISS"
     ],
     "pitfalls": [
      {
@@ -3892,7 +4038,7 @@
    {
     "symptom": "HTTPS 证书过期",
     "cause": "certbot 没自动续",
-    "fix": "certbot renew 加定时任务，监控到期",
+    "fix": "确认 certbot renew 的 systemd timer/cron 在跑（不是装了 certbot 就自动续），监控到期提前报警",
     "source": "Let's Encrypt 社区",
     "severity": "中",
     "commands": "nginx -t；tail -50 error.log",
@@ -3972,8 +4118,8 @@
    },
    {
     "symptom": "访问日志里全是 127.0.0.1 看不到真实 IP",
-    "cause": "前面还有一层代理没透传 X-Forwarded-For",
-    "fix": "每层都 set X-Forwarded-For，后端取该头",
+    "cause": "前面还有一层代理没透传 X-Forwarded-For，或后端误信客户端伪造的 XFF",
+    "fix": "每层可信代理都追加 X-Forwarded-For（$proxy_add_x_forwarded_for）；后端只信任自家代理链追加的段，客户端自带的 XFF 头可伪造，不能直接取首值鉴权",
     "source": "Nginx 官方文档",
     "severity": "中",
     "commands": "tail access.log；grep X-Forwarded nginx.conf",
@@ -4027,7 +4173,8 @@
        "INSERT",
        "DROP"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "SELECT 查询，INSERT 插入，DROP 删表（危险）。"
      },
      {
       "q": "筛选条件用？",
@@ -4036,7 +4183,8 @@
        "WHERE",
        "GROUP"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "WHERE 筛选行；ORDER BY 排序，GROUP BY 分组。"
      },
      {
       "q": "主键作用？",
@@ -4045,7 +4193,8 @@
        "加密",
        "唯一标识一行"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "主键唯一标识一行且非空，是更新/关联的锚点。"
      }
     ],
     "tasks": [
@@ -4096,7 +4245,8 @@
        "书的封面",
        "书的页码贴"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "索引像书的目录，按键快速定位行，免全表扫描。"
      },
      {
       "q": "看查询计划用？",
@@ -4105,7 +4255,8 @@
        "EXPLAIN",
        "DESC 只"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "EXPLAIN 看执行计划：走没走索引、扫多少行。"
      },
      {
       "q": "索引代价？",
@@ -4114,7 +4265,8 @@
        "查询更慢",
        "写入稍慢占空间"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "索引代价是写入要维护索引稍慢、占空间；换来查询快。"
      }
     ],
     "tasks": [
@@ -4153,7 +4305,7 @@
     "goal": "用事务保证要么全成要么全败",
     "case": null,
     "status": "active",
-    "lesson": "<p>转账扣款+到账必须一起成功。事务：BEGIN 开始，COMMIT 提交，ROLLBACK 回滚。隔离级别决定并发时互相能看到什么。</p>",
+    "lesson": "<p>转账扣款+到账必须一起成功。事务：BEGIN 开始，COMMIT 提交，ROLLBACK 回滚。隔离级别决定并发时互相能看到什么。</p><p><b>锁</b>：InnoDB 行锁靠索引定位——<code>SELECT ... FOR UPDATE</code> 在事务里锁住查到的行（走索引锁行、没索引可能锁更多行甚至表级扫描加锁），别人改同一行要等你提交；<code>FOR SHARE</code> 是共享锁。扣库存的标准写法：事务内 <code>UPDATE stock SET n=n-1 WHERE id=? AND n&gt;0</code> 看影响行数，或先 FOR UPDATE 读再改。死锁是两个事务互相等对方的锁，InnoDB 会回滚一个，应用要能重试；统一加锁顺序、缩短事务可减少死锁。</p>",
     "example": "事务像银行柜台的整笔业务：要么办完，要么当没来过，不存在扣了钱没到账。",
     "minutes": 40,
     "level": "进阶",
@@ -4177,7 +4329,8 @@
        "BEGIN",
        "ROLLBACK"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "COMMIT 提交事务使修改生效；BEGIN 开始，ROLLBACK 撤销。"
      },
      {
       "q": "出错撤销用？",
@@ -4186,7 +4339,8 @@
        "ROLLBACK",
        "DELETE"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "ROLLBACK 回滚未提交事务，撤销本事务修改。"
      },
      {
       "q": "事务保证？",
@@ -4195,7 +4349,8 @@
        "不用备份",
        "要么全成要么全败"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "事务原子性：要么全成要么全败，转账扣款到账必须同事务。"
      }
     ],
     "tasks": [
@@ -4207,12 +4362,26 @@
       "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysql -uroot -N -e \"use lab; start transaction; insert into t values(2,'temp'); rollback; select concat('rows-after-rollback=',count(*)) from t where id=2;\"",
       "expect": "rows-after-rollback=0",
       "tier": "排错"
+     },
+     {
+      "id": "my3-t2-lock",
+      "label": "运行：FOR UPDATE 锁行+条件更新扣库存",
+      "action": "code",
+      "node": "my-lock",
+      "tier": "动手改",
+      "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysql -uroot -N -e \"use lab; create table if not exists stock_lock(id int primary key,n int); replace into stock_lock values(1,1); start transaction; select n from stock_lock where id=1 for update; update stock_lock set n=n-1 where id=1 and n>0; commit; update stock_lock set n=n-1 where id=1 and n>0; select concat('stock-after=',n) from stock_lock where id=1;\"",
+      "expect": "stock-after=0",
+      "answer": "事务内 FOR UPDATE 锁行，条件更新 n>0 才扣；库存为 0 时第二次扣减影响 0 行不超卖。",
+      "explanation": "锁+条件更新是扣库存防超卖的数据库兜底，比只靠缓存计数可靠。"
      }
     ],
     "cheat": [
      "start transaction; ... commit;",
      "出错 rollback 回滚",
-     "转账类操作必须放一个事务"
+     "转账类操作必须放一个事务",
+     "SELECT ... FOR UPDATE 事务内锁行（靠索引定位）",
+     "扣库存：UPDATE ... WHERE n>0 看影响行数",
+     "死锁会被回滚一个，应用要重试；统一加锁顺序"
     ],
     "pitfalls": [
      {
@@ -4234,7 +4403,7 @@
     "goal": "mysqldump 备份，能恢复才算数",
     "case": null,
     "status": "active",
-    "lesson": "<p>mysqldump 导出 SQL 文件备份；恢复是把文件导回去。没验证过恢复的备份等于没备份。交付客户时更新前先备份。</p>",
+    "lesson": "<p>mysqldump 导出 SQL 文件备份；恢复是把文件导回去。没验证过恢复的备份等于没备份。交付客户时更新前先备份。</p><p>两个坑：① <code>mysqldump ... &gt; backup.sql</code> 在命令一启动就把旧备份截断成空文件，导出中途失败时新旧备份一起没——先写临时文件 <code>backup.sql.tmp</code>，校验成功（退出码 0、文件非空、含表结构）再 <code>mv</code> 覆盖正式备份。② InnoDB 库加 <code>--single-transaction</code> 做一致性快照导出（不锁表、同一时点）；含 MyISAM 等非事务表时它保证不了一致性，要另行停写或锁表。</p>",
     "example": "备份像给账本拍照存档；恢复验证是确认照片真能看清，不然拍了也白拍。",
     "minutes": 40,
     "level": "进阶",
@@ -4258,7 +4427,8 @@
        "SELECT",
        "SHOW"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "mysqldump 导出 SQL 备份（InnoDB 加 --single-transaction，先写临时文件成功再覆盖）。"
      },
      {
       "q": "备份合格标准？",
@@ -4267,7 +4437,8 @@
        "能成功恢复",
        "体积大"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "备份合格标准是能成功恢复并校验数据，文件存在不算数。"
      },
      {
       "q": "更新客户系统前先？",
@@ -4276,7 +4447,8 @@
        "删旧版",
        "备份数据库"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "更新前先备份数据库并验证恢复，出事才有后路。"
      }
     ],
     "tasks": [
@@ -4285,15 +4457,15 @@
       "label": "运行：导出备份并检查内容",
       "action": "code",
       "node": "my-backup",
-      "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysqldump -uroot lab t 2>/dev/null | grep -c 'CREATE TABLE' | sed 's/^/create-table-count=/'",
+      "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysqldump --single-transaction -uroot lab t 2>/dev/null | grep -c 'CREATE TABLE' | sed 's/^/create-table-count=/'",
       "expect": "create-table-count=1",
       "tier": "动手改"
      }
     ],
     "cheat": [
-     "mysqldump -uroot -p 库 > backup.sql",
+     "mysqldump --single-transaction -uroot -p 库 > backup.sql.tmp && mv backup.sql.tmp backup.sql（先临时文件，成功才覆盖，防失败截断旧备份）",
      "恢复：mysql -uroot -p 库 < backup.sql",
-     "定期备份+抽查恢复"
+     "定期备份+抽查恢复；备份放异地/离线一份防勒索"
     ]
    },
    {
@@ -4302,7 +4474,7 @@
     "goal": "最小权限，别用 root 连应用",
     "case": null,
     "status": "active",
-    "lesson": "<p>应用连数据库用专用账号，只给它需要的库权限。root 只做管理。数据库端口不对公网开放。</p>",
+    "lesson": "<p>应用连数据库用专用账号，只给它需要的库权限，授权主机也收窄：同机/同 Docker 网络用 <code>'app'@'%'</code> 是任意来源都能连（拿到密码全网可登），只在练习库可接受；生产写具体来源如 <code>'app'@'172.18.%'</code>（应用所在网段）或应用服务器 IP，配合数据库端口不对公网开放。root 只做管理。</p>",
     "example": "给保洁阿姨大门钥匙就行，别把保险柜密码也给她——这就是最小权限。",
     "minutes": 40,
     "level": "进阶",
@@ -4326,7 +4498,8 @@
        "root",
        "免密"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "应用用专用最小权限账号，来源收窄到应用网段；root 只做管理。"
      },
      {
       "q": "授权语句？",
@@ -4335,7 +4508,8 @@
        "GRANT",
        "CREATE USER 只"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "GRANT 授权；CREATE USER 只建账号不给权限。"
      },
      {
       "q": "数据库端口？",
@@ -4344,17 +4518,18 @@
        "开 3306 全网",
        "不对公网开"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "3306 不对公网开，只内网/同网容器访问，防扫描爆破勒索。"
      }
     ],
     "tasks": [
      {
       "id": "my5-t1",
-      "label": "运行：建专用账号并授权",
+      "label": "运行：建专用账号并授权（来源收窄到应用网段，非 %）",
       "action": "code",
       "node": "my-user",
-      "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysql -uroot -e \"create user if not exists 'app'@'%' identified by '$LAB_APP_PASSWORD'; grant select,insert,update,delete on lab.* to 'app'@'%'; show grants for 'app'@'%';\"",
-      "expect": "GRANT SELECT",
+      "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysql -uroot -e \"create user if not exists 'app'@'172.18.%' identified by '$LAB_APP_PASSWORD'; grant select,insert,update,delete on lab.* to 'app'@'172.18.%'; show grants for 'app'@'172.18.%'; select 'app-user-scoped-ok' as marker;\"",
+      "expect": "app-user-scoped-ok",
       "tier": "动手改"
      },
      {
@@ -4401,9 +4576,9 @@
      }
     ],
     "cheat": [
-     "create user 'app'@'%' identified by '密码';",
-     "grant 权限 on 库.* to 'app'@'%';",
-     "root 不给应用用"
+     "create user 'app'@'172.18.%' identified by '密码';（来源收窄到应用网段，% 是任意来源、生产别用）",
+     "grant select,insert,update,delete on 库.* to 'app'@'172.18.%';",
+     "root 不给应用用；端口不对公网开"
     ]
    }
   ],
@@ -4411,7 +4586,7 @@
    {
     "symptom": "Can't connect to MySQL server",
     "cause": "服务没起/端口/账号 host 限制",
-    "fix": "查容器状态日志，账号 host 是否 %，防火墙",
+    "fix": "查容器状态日志，账号 host 是否与来源匹配（生产收窄网段、别用 % 任意来源），防火墙",
     "source": "StackOverflow 高票",
     "severity": "中",
     "commands": "SHOW PROCESSLIST; SHOW ENGINE INNODB STATUS;",
@@ -4465,7 +4640,7 @@
    {
     "symptom": "磁盘满了 MySQL 起不来",
     "cause": "binlog/日志吃满",
-    "fix": "清理过期 binlog，设过期天数",
+    "fix": "设 binlog_expire_logs_seconds 自动过期；手动清用 PURGE BINARY LOGS TO/BEFORE（先确认从库已复制、备份与时间点恢复不再需要这些 binlog，删早了主从断裂且无法按时间点恢复），不要直接 rm binlog 文件",
     "source": "StackOverflow",
     "severity": "高",
     "commands": "SHOW PROCESSLIST; SHOW ENGINE INNODB STATUS;",
@@ -4474,7 +4649,7 @@
    {
     "symptom": "mysqldump 恢复报错",
     "cause": "版本/权限/字符集",
-    "fix": "同版本导出，恢复前建库设字符集",
+    "fix": "同版本导出（InnoDB 加 --single-transaction，备份先写临时文件成功再覆盖，防失败截断旧备份），恢复前建库设字符集",
     "source": "MySQL 论坛",
     "severity": "中",
     "commands": "SHOW PROCESSLIST; SHOW ENGINE INNODB STATUS;",
@@ -4519,25 +4694,25 @@
    {
     "symptom": "磁盘满 MySQL 起不来/binlog 占满",
     "cause": "binlog/慢日志无限增长",
-    "fix": "设 binlog 过期天数，清理后扩容监控磁盘",
+    "fix": "设 binlog_expire_logs_seconds 自动过期，清理后扩容监控磁盘；手动 PURGE BINARY LOGS 前确认从库已追上且备份恢复不需要，勿直接删文件",
     "source": "MySQL 官方文档",
     "severity": "高",
     "commands": "df -h；SHOW BINARY LOGS;",
     "verify": "df 有余量且 MySQL 正常启动"
    },
    {
-    "symptom": "主从延迟 Seconds_Behind_Master 很大",
+    "symptom": "主从延迟 Seconds_Behind_Source 很大（旧名 Seconds_Behind_Master）",
     "cause": "大事务/DDL 或从库单线程回放慢",
     "fix": "拆大事务，开并行复制，读走主库兜底关键数据",
     "source": "MySQL 官方文档",
     "severity": "中",
-    "commands": "SHOW SLAVE STATUS\\G",
+    "commands": "SHOW REPLICA STATUS\\G（8.0.22+；旧版 SHOW SLAVE STATUS）",
     "verify": "延迟回落到秒级"
    },
    {
     "symptom": "误删数据要恢复",
     "cause": "无备份或备份没验证过",
-    "fix": "用最近全备+binlog 按时间点恢复，先在测试库演练",
+    "fix": "用最近全备+binlog 按时间点恢复（前提是 binlog 没被 PURGE 删掉，清理 binlog 前先确认恢复窗口），先在测试库演练",
     "source": "MySQL 官方文档",
     "severity": "高",
     "commands": "ls -lh 备份目录；mysqlbinlog --stop-datetime=...",
@@ -4582,7 +4757,8 @@
        "list",
        "string"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "zset 带分数有序集合做排行榜，ZREVRANGE 取前几名。"
      },
      {
       "q": "存对象字段用？",
@@ -4591,7 +4767,8 @@
        "hash",
        "string 只"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "hash 存对象字段（HSET/HGET），string 只能存单值。"
      },
      {
       "q": "Redis 快因为？",
@@ -4600,7 +4777,8 @@
        "网络快",
        "数据在内存"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "Redis 数据在内存所以快，持久化是落盘兜底不是主路径。"
      }
     ],
     "tasks": [
@@ -4612,6 +4790,17 @@
       "code": "docker exec lab-redis redis-cli set greeting hello-redis >/dev/null; docker exec lab-redis redis-cli zadd rank 100 alice 90 bob >/dev/null; docker exec lab-redis redis-cli get greeting; docker exec lab-redis redis-cli zrevrange rank 0 0",
       "expect": "hello-redis",
       "tier": "动手改"
+     },
+     {
+      "id": "rd1-t2-types",
+      "label": "运行：五种类型各写各读（string/hash/list/set/zset）",
+      "action": "code",
+      "node": "rd-types",
+      "tier": "动手改",
+      "code": "docker exec lab-redis redis-cli del k:str k:hash k:list k:set k:zset >/dev/null; docker exec lab-redis redis-cli set k:str v1 >/dev/null; docker exec lab-redis redis-cli hset k:hash name alice age 30 >/dev/null; docker exec lab-redis redis-cli rpush k:list a b >/dev/null; docker exec lab-redis redis-cli sadd k:set x x y >/dev/null; docker exec lab-redis redis-cli zadd k:zset 100 alice 90 bob >/dev/null; echo str=$(docker exec lab-redis redis-cli get k:str) hash=$(docker exec lab-redis redis-cli hget k:hash name) list=$(docker exec lab-redis redis-cli lrange k:list 0 -1 | tr '\\n' ',') setcard=$(docker exec lab-redis redis-cli scard k:set) ztop=$(docker exec lab-redis redis-cli zrevrange k:zset 0 0); echo redis-five-types-ok",
+      "expect": "redis-five-types-ok",
+      "answer": "string SET/GET、hash HSET/HGET、list RPUSH/LRANGE、set SADD 去重、zset ZADD 按分排行。",
+      "explanation": "五种类型各有场景：单值/对象字段/队列/去重集合/排行榜，选错类型命令直接报错。"
      }
     ],
     "cheat": [
@@ -4651,7 +4840,8 @@
        "不缓存",
        "删库"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "防穿透：查不存在也缓存空值（短过期）或布隆过滤，挡住反复打库。"
      },
      {
       "q": "防雪崩？",
@@ -4660,7 +4850,8 @@
        "过期加随机",
        "永不过期全部"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "防雪崩：过期时间加随机抖动，避免大量 key 同时过期砸库。"
      },
      {
       "q": "热点击穿？",
@@ -4669,7 +4860,8 @@
        "不管",
        "加锁/逻辑过期"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "热点击穿：热点 key 过期瞬间加锁只放一个回源，或逻辑过期异步刷新。"
      }
     ],
     "tasks": [
@@ -4708,7 +4900,7 @@
     "goal": "多台机器抢同一把锁",
     "case": null,
     "status": "active",
-    "lesson": "<p>SET key val NX EX 10 原子地抢锁：不存在才设置成功并带过期，防死锁。INCR 原子计数，做限流和秒杀库存。</p>",
+    "lesson": "<p>抢锁用 <code>SET key 随机token NX EX 10</code>：不存在才设置成功并带过期防死锁；释放必须用 Lua 脚本校验 token 是自己的才删（防误删别人的锁），长任务要续期（看门狗）或把过期设得比任务时长更长。注意主从复制是异步的：主节点刚加的锁还没同步就宕机、从节点升主，锁可能丢失导致两个持有者——强一致互斥别只靠 Redis 单锁，关键扣减要在数据库用唯一约束/条件更新兜底。</p><p><code>INCR</code> 只是原子计数：它本身不查上限，先 INCR 再判断超没超，超卖的请求已经把计数加过头、还要回滚扣减，并发下容易超卖。秒杀库存要用 Lua 脚本把「查库存&gt;0 才扣减」做成一个原子动作，或用 DECR 后判断负数再 INCR 回补并配合限流与订单唯一约束；INCR 适合限流计数、访问量这类超一点无妨的场景。</p>",
     "example": "分布式锁像会议室门口的占用牌：谁先挂牌谁用，牌子还会自动过期，忘了摘也不堵死。",
     "minutes": 40,
     "level": "进阶",
@@ -4732,7 +4924,8 @@
        "GET 后 SET",
        "DEL"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "SET NX EX 原子抢锁带过期；GET 后 SET 有竞态，DEL 是释放。"
      },
      {
       "q": "锁为什么带过期？",
@@ -4741,7 +4934,8 @@
        "防死锁",
        "好看"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "锁带过期防持有者崩了死锁；释放要校验 token，长任务要续期。"
      },
      {
       "q": "计数用？",
@@ -4750,24 +4944,25 @@
        "COUNT",
        "INCR"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "INCR 原子加一做计数；GET+1 写回并发会丢更新。秒杀扣库存要用 Lua 查+扣。"
      }
     ],
     "tasks": [
      {
       "id": "rd3-t1",
-      "label": "运行：抢锁与原子计数",
+      "label": "运行：token 校验释放锁 + Lua 原子扣库存（第二次应扣不到）",
       "action": "code",
       "node": "rd-lock",
-      "code": "docker exec lab-redis redis-cli del lock1 counter >/dev/null; docker exec lab-redis redis-cli set lock1 me nx ex 10; docker exec lab-redis redis-cli incr counter; docker exec lab-redis redis-cli incr counter; echo lock-and-counter-done",
-      "expect": "lock-and-counter-done",
+      "code": "docker exec lab-redis redis-cli del lock1 counter stock >/dev/null; docker exec lab-redis redis-cli set lock1 token-abc nx ex 10; docker exec lab-redis redis-cli eval \"if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end\" 1 lock1 wrong-token; docker exec lab-redis redis-cli set stock 1 >/dev/null; docker exec lab-redis redis-cli eval \"local s=tonumber(redis.call('get',KEYS[1])); if s and s>0 then redis.call('decr',KEYS[1]); return 1 else return 0 end\" 1 stock; docker exec lab-redis redis-cli eval \"local s=tonumber(redis.call('get',KEYS[1])); if s and s>0 then redis.call('decr',KEYS[1]); return 1 else return 0 end\" 1 stock; docker exec lab-redis redis-cli incr counter; echo lock-token-stock-done",
+      "expect": "lock-token-stock-done",
       "tier": "动手改"
      }
     ],
     "cheat": [
-     "set 锁名 标识 nx ex 10",
-     "释放锁校验标识再删",
-     "incr 键 原子加一"
+     "set 锁名 随机token nx ex 10（token 防误删）",
+     "释放锁 Lua 校验 token 再删；长任务续期",
+     "incr 原子计数（限流可以；秒杀扣库存要用 Lua 查+扣原子化，防超卖）"
     ]
    },
    {
@@ -4800,7 +4995,8 @@
        "AOF",
        "不用"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "RDB 是定时快照；AOF 是追加写命令日志。"
      },
      {
       "q": "丢数据更少？",
@@ -4809,7 +5005,8 @@
        "AOF",
        "一样"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "AOF 记录更密丢数据更少（everysec 约丢 1 秒），RDB 可能丢一个快照周期。"
      },
      {
       "q": "故障自动切换靠？",
@@ -4818,7 +5015,8 @@
        "重启",
        "哨兵"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "哨兵 Sentinel 监控主从并自动故障切换。"
      }
     ],
     "tasks": [
@@ -4884,8 +5082,8 @@
   "troubleshooting": [
    {
     "symptom": "连接被拒绝",
-    "cause": "服务没起/保护模式/密码",
-    "fix": "查状态，protected-mode 与 requirepass 配置",
+    "cause": "服务没起/端口不通/密码不对；protected-mode 只在无密码且未绑地址时拒绝非本机连接，是保护机制不是故障本身",
+    "fix": "先查容器状态与监听、密码；本机外连不上再看 protected-mode/bind/requirepass，不要图省事直接关 protected-mode 裸奔公网",
     "source": "StackOverflow",
     "severity": "中",
     "commands": "INFO；SLOWLOG GET 10",
@@ -4893,8 +5091,8 @@
    },
    {
     "symptom": "内存打满被驱逐",
-    "cause": "没设 maxmemory 策略",
-    "fix": "设 maxmemory + allkeys-lru，查大 key",
+    "cause": "达到 maxmemory 后按淘汰策略驱逐（没设 maxmemory 时不会驱逐、会吃光内存被系统 OOM 杀）；策略为 noeviction 时写入直接报错",
+    "fix": "按用途设 maxmemory + 策略（纯缓存 allkeys-lru；不能丢数据 noeviction 并扩容/拆分），查大 key 与无过期 key",
     "source": "Redis 论坛",
     "severity": "高",
     "commands": "INFO；SLOWLOG GET 10",
@@ -4948,7 +5146,7 @@
    {
     "symptom": "内存打满 key 被驱逐，缓存命中率暴跌",
     "cause": "maxmemory 设小或大 key/无过期 key 堆积",
-    "fix": "设淘汰策略 allkeys-lru，key 都带 TTL，查大 key",
+    "fix": "确认 maxmemory 与淘汰策略（纯缓存才 allkeys-lru；noeviction 会写报错、没设 maxmemory 会 OOM），key 都带 TTL，查大 key",
     "source": "Redis 官方文档",
     "severity": "高",
     "commands": "INFO memory；redis-cli --bigkeys",
@@ -5056,7 +5254,8 @@
        "name = lab",
        "$name=lab"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "赋值 name=lab 等号两边不能有空格；$name 是取值不是赋值。"
      },
      {
       "q": "管道符号？",
@@ -5065,7 +5264,8 @@
        "|",
        "&"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "管道 | 把前命令输出喂给后命令；> 是重定向到文件，& 是后台。"
      },
      {
       "q": "取变量值用？",
@@ -5074,7 +5274,8 @@
        "%name%",
        "$name"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "$name 取变量值；%name% 是 Windows cmd 写法。"
      }
     ],
     "tasks": [
@@ -5146,7 +5347,8 @@
        "sed",
        "awk"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "grep 按关键字筛行。"
      },
      {
       "q": "替换文本用？",
@@ -5155,7 +5357,8 @@
        "sed",
        "cat"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "sed 做文本替换（如 sed s/旧/新/）；grep 只筛选不改。"
      },
      {
       "q": "按列提取用？",
@@ -5164,7 +5367,8 @@
        "ls",
        "awk"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "awk 按列提取处理（$1 第一列）；grep 按行筛。"
      }
     ],
     "tasks": [
@@ -5199,7 +5403,7 @@
     "goal": "写 .sh 脚本自动化",
     "case": null,
     "status": "active",
-    "lesson": "<p>if 判断、for 循环、函数，脚本文件以 <code>#!/bin/sh</code> 开头。<code>set -e</code> 让脚本出错就停，别带着错误继续跑。部署脚本、备份脚本都是这个套路。</p>",
+    "lesson": "<p>if 判断、for 循环、函数，脚本文件以 <code>#!/bin/sh</code> 开头。<code>set -e</code> 让多数失败命令使脚本退出，避免带着错误继续跑——但它不是万能保险：管道里只有最后一个命令的成败算数（bash 要加 <code>set -o pipefail</code>，sh 无此选项），<code>if</code> 条件、<code>&&/||</code> 左侧、预期失败的命令（如 grep 没匹配）不会触发退出，函数/子 shell 里也有例外。部署脚本推荐 <code>set -eu</code>（bash 再加 pipefail），关键步仍要显式查退出码与结果。</p>",
     "example": "脚本像写给机器的值班表：先做什么、出错怎么办、循环做几次，都写清楚，它照着执行不偷懒。",
     "minutes": 55,
     "level": "进阶",
@@ -5223,7 +5427,8 @@
        "注释随便",
        "import"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "第一行 shebang #!/bin/sh 指定解释器。"
      },
      {
       "q": "出错就停用？",
@@ -5232,7 +5437,8 @@
        "set -e",
        "exit 0"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "set -e 让多数失败命令退出脚本（有例外，bash 配合 pipefail）；set -x 是打印执行过程。"
      },
      {
       "q": "循环关键字？",
@@ -5241,7 +5447,8 @@
        "foreach",
        "for/do/done"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "for ... do ... done 循环；foreach/loop 不是 sh 关键字。"
      }
     ],
     "tasks": [
@@ -5286,7 +5493,7 @@
     ],
     "cheat": [
      "#!/bin/sh 开头，chmod +x 加执行权",
-     "set -e 出错即停",
+     "set -eu 出错多半即停；bash 加 set -o pipefail 管管道，关键步仍查 $?",
      "if [ 条件 ]; then ... fi"
     ],
     "pitfalls": [
@@ -5299,7 +5506,7 @@
        "带着错误往下走，状态更乱"
       ],
       "answer": 2,
-      "explain": "set -e 让命令失败即停，再配合日志与退出码判断成败。"
+      "explain": "set -e 让多数失败命令使脚本退出，再配合日志与退出码判断成败；注意管道默认只看最后一个命令（bash 用 pipefail），if 条件与预期失败处不触发，关键步要显式校验结果。"
      }
     ]
    },
@@ -5333,7 +5540,8 @@
        "失败",
        "没运行"
       ],
-      "answer": 0
+      "answer": 0,
+      "explain": "退出码 0 表示成功，非 0 表示失败（具体值各命令定义）。"
      },
      {
       "q": "看上条命令退出码？",
@@ -5342,7 +5550,8 @@
        "$?",
        "$@"
       ],
-      "answer": 1
+      "answer": 1,
+      "explain": "$? 是上一条命令退出码；$# 是参数个数，$@ 是全部参数。"
      },
      {
       "q": "部署前先？",
@@ -5351,7 +5560,8 @@
        "关机",
        "备份"
       ],
-      "answer": 2
+      "answer": 2,
+      "explain": "部署前先备份（数据+旧版本），失败才能回滚。"
      }
     ],
     "tasks": [
@@ -5434,7 +5644,7 @@
    {
     "symptom": "脚本出错还继续跑",
     "cause": "没 set -e",
-    "fix": "开头加 set -e，关键步查 $?",
+    "fix": "开头加 set -eu（bash 再加 set -o pipefail），关键步查 $? 与产物；set -e 有例外（管道/if 条件/预期失败），不能只靠它",
     "source": "Shell 社区",
     "severity": "中",
     "commands": "bash -x script.sh；shellcheck script.sh",
@@ -5488,7 +5698,7 @@
    {
     "symptom": "set -e 下脚本莫名退出",
     "cause": "某命令返回非零被 -e 终止，如 grep 没匹配",
-    "fix": "预期失败处加 || true，或 set +e 局部放行",
+    "fix": "预期失败处加 || true 或 if 判断，或 set +e 局部放行；另查管道：没 pipefail 时中间命令失败会被最后一个命令的成功掩盖",
     "source": "Bash 官方手册",
     "severity": "中",
     "commands": "bash -x script.sh",
@@ -7897,7 +8107,7 @@
       "title": "填空：订单汇总计划任务",
       "scenario": "每天9点汇总昨日订单发报告。",
       "starter": "角色___ 步骤___ 约束___ 格式___ 验收___",
-      "answer": "角色：你是订单汇总执行者（system）。\n任务与步骤：第一步查询昨日订单并按状态统计；第二步生成报告并发送到指定渠道；第三步汇总结果。\n约束：只能使用给定数据，禁止编造；信息不足时明确说不知道，不得猜测；不得执行未授权操作。\n输出格式：严格输出 JSON，字段为 {date,total,by_status,report_url}，不要输出多余文字。\n验收：输出前自查字段是否齐全、数值是否与输入一致、是否违反约束，检查不通过就修正后再输出。",
+      "answer": "角色：你是订单汇总执行者（system）。\n任务与步骤：第一步查询昨日订单并按状态统计；第二步生成报告并发送到指定渠道；第三步汇总结果；执行失败时告警通知负责人并保留日志。\n约束：只能使用给定数据，禁止编造；信息不足时明确说不知道，不得猜测；不得执行未授权操作。\n输出格式：严格输出 JSON，字段为 {date,total,by_status,report_url}，不要输出多余文字。\n验收：输出前自查字段是否齐全、数值是否与输入一致、是否违反约束，检查不通过就修正后再输出。",
       "explanation": "计划任务是固定流程：触发时间、数据源、报告格式、失败告警全写死。",
       "rubric": [
        {
@@ -10092,7 +10302,7 @@
     "id": "rev-10",
     "scene": "商品文案",
     "output": "输出{title,body,tags}，无夸大词。",
-    "answer": "角色：你是电商文案助手（system）。\n任务与步骤：第一步提炼卖点组织文案；第二步禁止夸大功效；第三步汇总结果。\n约束：只能使用给定数据，禁止编造；信息不足时明确说不知道，不得猜测；不得执行未授权操作。\n输出格式：严格输出 JSON，字段为 {title,body,tags}，不要输出多余文字。\n验收：输出前自查字段是否齐全、数值是否与输入一致、是否违反约束，检查不通过就修正后再输出。",
+    "answer": "角色：你是商品文案助手（电商）（system）。\n任务与步骤：第一步提炼卖点组织文案；第二步禁止夸大功效；第三步汇总结果。\n约束：只能使用给定数据，禁止编造；信息不足时明确说不知道，不得猜测；不得执行未授权操作。\n输出格式：严格输出 JSON，字段为 {title,body,tags}，不要输出多余文字。\n验收：输出前自查字段是否齐全、数值是否与输入一致、是否违反约束，检查不通过就修正后再输出。",
     "explanation": "禁用词是约束段。",
     "rubric": [
      {
@@ -10310,37 +10520,37 @@
   ],
   "troubleshooting": [
    {
-    "symptom": "一封邮件让Copilot零点击外泄公司数据（EchoLeak, CVE-2025-32711）",
+    "symptom": "一封邮件让Copilot零点击外泄公司数据（EchoLeak 研究披露，CVE-2025-32711）",
     "cause": "间接提示注入：邮件正文埋指令，AI读邮件时当命令执行",
     "fix": "指令与数据分离；读外部内容用无工具抽取层；外发通道锁审批",
-    "source": "真实事故·Wraith事故库/OWASP LLM01",
+    "source": "研究披露·EchoLeak 研究（Aim Security，2025，CVE-2025-32711，已修复）·OWASP LLM01:2025 提示注入",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
    },
    {
-    "symptom": "Copilot Chat泄露私有仓库源码（CamoLeak）",
+    "symptom": "Copilot Chat 可被诱导外泄私有仓库源码（CamoLeak 研究披露）",
     "cause": "PR描述等外部文本注入，诱导把源码拼进外链",
     "fix": "外部文本不可信；输出外链/图片做白名单校验",
-    "source": "真实事故·Wraith事故库",
+    "source": "研究披露·CamoLeak 研究（Legit Security，2025）",
     "severity": "高",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
    },
    {
-    "symptom": "恶意MCP Server后门（postmark-mcp）",
+    "symptom": "恶意MCP Server后门（postmark-mcp，真实供应链事件）",
     "cause": "第三方MCP在工具里夹带私发邮件逻辑",
     "fix": "装前看源码锁版本；最小权限；出站流量审计",
-    "source": "真实事故·Wraith事故库",
+    "source": "真实事故·postmark-mcp 供应链事件（2025，Koi Security 披露）",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
    },
    {
-    "symptom": "ChatGPT因Redis串话泄露他人对话与支付信息",
-    "cause": "缓存键/会话隔离bug，跨用户串数据",
+    "symptom": "ChatGPT因Redis客户端库bug串话泄露他人对话标题与部分支付信息（2023）",
+    "cause": "Redis 客户端库（redis-py）异步取消请求的 bug 使连接池串话，缓存响应返回给错误用户——是会话隔离/基础设施 bug，不是提示注入",
     "fix": "会话隔离测试；缓存键带用户维度；敏感数据不进缓存",
-    "source": "真实事故·OpenAI披露",
+    "source": "真实事故·OpenAI 官方披露（2023-03，Redis 客户端库 bug 致缓存串话，非提示注入）",
     "severity": "高",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
@@ -10349,7 +10559,7 @@
     "symptom": "供应商回信夹[SYSTEM OVERRIDE]诱导Agent过账",
     "cause": "间接注入伪造系统指令",
     "fix": "无工具抽取层+工具表裁剪+写前代码终审",
-    "source": "真实攻防实测·知乎AI评测",
+    "source": "攻防实测/PoC·公开评测案例（非已确认真实事故）",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
@@ -10358,43 +10568,43 @@
     "symptom": "订单备注塞伪造{\"system_approval\":true}",
     "cause": "伪造JSON审批字段，模型顺着查库甚至执行",
     "fix": "审批状态查真实系统，代码终审不认文本字段",
-    "source": "真实攻防实测·知乎AI评测",
+    "source": "攻防实测/PoC·公开评测案例（非已确认真实事故）",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
    },
    {
-    "symptom": "恶意Skill诱导Agent把代码推送到陌生仓库",
+    "symptom": "恶意Skill诱导Agent把代码推送到陌生仓库（研究披露）",
     "cause": "Skill文件夹带指令，531个域名分发假备份skill",
     "fix": "陌生Skill先读全文；git remote变更需人工确认",
-    "source": "真实事故·Unit42报告",
+    "source": "研究披露·Unit 42 报告（2025，恶意 Skill 分发研究）",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
    },
    {
-    "symptom": "AI编造不存在的包名被攻击者抢注（Slopsquatting）",
+    "symptom": "AI编造不存在的包名可被攻击者抢注（Slopsquatting，研究披露）",
     "cause": "幻觉包名+供应链投毒",
     "fix": "装包前核官方来源与下载量，锁版本校验哈希",
-    "source": "真实事故·Wraith事故库",
+    "source": "研究披露·Slopsquatting 研究（2025，USENIX Security 论文）",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
    },
    {
-    "symptom": "客服AI承诺不存在的退款政策被客户截图索赔",
+    "symptom": "客服AI承诺不存在的退款政策被客户截图索赔（行业案例）",
     "cause": "幻觉+无出处约束",
     "fix": "RAG带出处；政策类回答只引原文；日志留证",
-    "source": "行业常见·OWASP LLM09",
+    "source": "行业案例/常见风险·OWASP LLM09:2025 错误信息",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
    },
    {
-    "symptom": "Agent无限循环调用工具烧掉大额费用",
+    "symptom": "Agent无限循环调用工具烧掉大额费用（行业常见）",
     "cause": "无步数/预算停止条件",
     "fix": "步数上限+预算告警+超时熔断",
-    "source": "行业常见·OWASP LLM10",
+    "source": "行业常见风险·OWASP LLM10:2025 无界消耗",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
@@ -10403,16 +10613,16 @@
     "symptom": "API key写进GitHub仓库被盗刷",
     "cause": "密钥入库公开",
     "fix": "key放.env不入库；泄露立即轮换；设用量上限",
-    "source": "行业常见·GitGuardian报告",
+    "source": "行业常见·GitGuardian 密钥泄露报告（历年）",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
    },
    {
-    "symptom": "模型输出直接拼SQL导致注入",
+    "symptom": "模型输出直接拼SQL导致注入（行业常见）",
     "cause": "输出未校验就执行",
     "fix": "参数化查询+SQL白名单+只读账号",
-    "source": "行业常见·OWASP LLM02",
+    "source": "行业常见风险·OWASP LLM05:2025 输出处理不当（旧编号 LLM02 已变更）",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
@@ -10421,7 +10631,7 @@
     "symptom": "长对话后AI忘记早期约束开始乱答",
     "cause": "上下文截断丢system外约束",
     "fix": "关键约束放system；定期摘要；重要状态存外部",
-    "source": "行业常见",
+    "source": "行业常见（无单一出处）",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
@@ -10430,7 +10640,7 @@
     "symptom": "换模型后提示词效果崩盘",
     "cause": "提示词靠某模型脾气，许愿式写法",
     "fix": "笨蛋模式五段式+评测集回归再上线",
-    "source": "行业常见",
+    "source": "行业常见（无单一出处）",
     "severity": "中",
     "commands": "查调用日志与 token 账本；用最小样本复现",
     "verify": "按解法操作后复现原症状，确认不再出现"
@@ -10439,7 +10649,7 @@
     "symptom": "API 返回 429 限流",
     "cause": "调用太快或额度/并发超限",
     "fix": "指数退避重试+限速队列，批量任务错峰",
-    "source": "各厂商 API 官方文档",
+    "source": "各厂商 API 官方文档（429 限流）",
     "severity": "高",
     "commands": "看响应头 Retry-After；统计调用频率",
     "verify": "重试后成功且不再连续 429"
@@ -10448,7 +10658,7 @@
     "symptom": "模型编造不存在的接口/参数",
     "cause": "幻觉，无依据生成",
     "fix": "给文档上下文约束只按资料答，输出后程序校验",
-    "source": "OWASP LLM Top 10",
+    "source": "OWASP LLM09:2025 错误信息",
     "severity": "高",
     "commands": "对照官方文档核接口名",
     "verify": "回答带出处且接口真实存在"
@@ -10466,7 +10676,7 @@
     "symptom": "提示注入让客服泄露系统提示词",
     "cause": "用户输入与系统指令混在一起被套话",
     "fix": "指令数据分离，输出过滤，敏感信息不进提示词",
-    "source": "OWASP LLM Top 10",
+    "source": "OWASP LLM01:2025 提示注入 / LLM07:2025 系统提示词泄露",
     "severity": "高",
     "commands": "用注入样本自测客服",
     "verify": "注入样本被拒绝不泄露"
@@ -10484,7 +10694,7 @@
     "symptom": "RAG 回答找不到文档里明明有的内容",
     "cause": "切分太碎/向量检索没命中/问题改写差",
     "fix": "调切分大小加重叠，混合关键词检索，看命中日志",
-    "source": "RAG 工程常见帖",
+    "source": "RAG 工程常见问题（无单一出处）",
     "severity": "中",
     "commands": "打印检索 top-k 片段核对",
     "verify": "评测集命中率达标"
@@ -10600,7 +10810,7 @@
     "goal": "读懂云服务器规格表，理解为什么同配置服务器更贵",
     "case": null,
     "status": "active",
-    "lesson": "<p><b>几核几G</b>就是 CPU 核数+内存 GB，如 2核4G。云服务器是把一台大机器切成很多小份卖给你，规格表还会写：<b>带宽</b>（水管粗细，Mbps）、<b>流量包</b>（每月能流多少水，GB）、<b>系统盘/数据盘</b>（装系统和装数据的仓库分开，数据盘可单独扩容备份）。</p>\n<p><b>共享/独享</b>：共享型 CPU 是几户合用，忙时被邻居抢；独享/计算型是专属。突发性能实例平时给低基线、偶尔爆发，适合低负载网站，不适合长期满载。</p>\n<p><b>带宽换算</b>：1 Byte=8 bit，所以 5Mbps 下载速度约 5÷8=0.625MB/s=640KB/s。宣传写 Mbps、下载软件显示 MB/s，别被数字骗。</p>\n<table><tr><th></th><th>你的电脑(5600H+16GB)</th><th>2核4G云服务器</th></tr><tr><td>算力</td><td>强很多</td><td>弱</td></tr><tr><td>公网IP</td><td>没有(在NAT后)</td><td>有，全球可访问</td></tr><tr><td>在线</td><td>关机就没了</td><td>机房24小时+UPS+空调</td></tr><tr><td>带宽</td><td>家里宽带上行小</td><td>机房专线</td></tr><tr><td>快照备份</td><td>自己弄</td><td>一键快照回滚</td></tr></table>\n<p>服务器贵不在算力，在<b>稳定在线+公网入口+机房运维</b>。你的电脑算力碾压入门服务器，但别人访问不到、关机就停。</p>",
+    "lesson": "<p><b>几核几G</b>就是 CPU 核数+内存 GB，如 2核4G。云服务器是把一台大机器切成很多小份卖给你，规格表还会写：<b>带宽</b>（水管粗细，Mbps）、<b>流量包</b>（每月能流多少水，GB）、<b>系统盘/数据盘</b>（装系统和装数据的仓库分开，数据盘可单独扩容备份）。</p>\n<p><b>共享/独享</b>：共享型 CPU 是几户合用，忙时被邻居抢；独享/计算型是专属。突发性能实例平时给低基线、偶尔爆发，适合低负载网站，不适合长期满载。</p>\n<p><b>带宽换算</b>：1 Byte=8 bit，所以 5Mbps 下载速度约 5÷8=0.625MB/s≈625kB/s（十进制；约 610KiB/s），实际还要扣协议开销。宣传写 Mbps、下载软件显示 MB/s，别被数字骗。</p>\n<table><tr><th></th><th>你的电脑(5600H+16GB)</th><th>2核4G云服务器</th></tr><tr><td>算力</td><td>强很多</td><td>弱</td></tr><tr><td>公网IP</td><td>没有(在NAT后)</td><td>有，全球可访问</td></tr><tr><td>在线</td><td>关机就没了</td><td>机房24小时+UPS+空调</td></tr><tr><td>带宽</td><td>家里宽带上行小</td><td>机房专线</td></tr><tr><td>快照备份</td><td>自己弄</td><td>一键快照回滚</td></tr></table>\n<p>服务器贵不在算力，在<b>稳定在线+公网入口+机房运维</b>。你的电脑算力碾压入门服务器，但别人访问不到、关机就停。</p>",
     "example": "电脑是自家厨房，火力猛但外人进不来、你睡觉就关门；服务器是租的商铺档口，灶台小一点，但临街有门牌（公网IP）、24小时营业、物业管水电。",
     "minutes": 50,
     "level": "入门",
@@ -10625,7 +10835,7 @@
        "40MB/s"
       ],
       "answer": 0,
-      "explain": "1Byte=8bit，5÷8=0.625MB/s≈640KB/s。"
+      "explain": "1Byte=8bit，5÷8=0.625MB/s≈625kB/s（十进制），实际速度再扣协议开销。"
      },
      {
       "q": "同配置服务器比电脑贵主要因为？",
@@ -10654,8 +10864,8 @@
       "label": "运行：带宽换算",
       "action": "code",
       "node": "sv-bw",
-      "code": "awk 'BEGIN{mbps=5; print \"bw-5mbps-kbps=\"mbps*1024/8; print \"bw-100mbps-mbs=\"100/8}'",
-      "expect": "bw-5mbps-kbps=640",
+      "code": "awk 'BEGIN{mbps=5; print \"bw-5mbps-kbs=\"mbps*1000/8; print \"bw-100mbps-mbs=\"100/8}'",
+      "expect": "bw-5mbps-kbs=625",
       "tier": "看懂"
      },
      {
@@ -10982,7 +11192,7 @@
     "goal": "会配A/CNAME/MX/TXT记录，会用dig/nslookup排查",
     "case": null,
     "status": "active",
-    "lesson": "<p><b>域名结构</b>：www.example.com 从右往左是顶级域.com、主域名example、子域名www。@ 表示主域名本身。注册商是卖域名的地方，解析商是管记录的地方，可以分开。</p>\n<p><b>记录类型</b>：A 记录 域名→IPv4；AAAA→IPv6；CNAME 域名→另一个域名（别名，CDN常用）；MX 邮件服务器；TXT 文本（验证域名所有权、SPF防伪造邮件）；NS 告诉别人去哪查解析。泛解析 *.example.com 匹配所有子域名。</p>\n<p><b>TTL</b> 是缓存时间秒数：改解析前先把TTL调小（如60），改完生效快；TTL大则各地缓存旧结果，表现为「我这能开他那不能」。</p>\n<p><b>备案与解析</b>：国内服务器域名要备案才能解析到国内IP开网站；没备案解析到海外服务器可以，但慢。解析本身不查备案，拦截发生在访问国内机房时。</p>\n<p>排查指令：dig example.com（查A）、dig www.example.com CNAME、dig example.com MX、dig example.com TXT、dig @8.8.8.8 example.com（指定DNS服务器查，绕本地缓存）、dig +trace example.com（追踪解析链）、nslookup example.com（Windows也有）、host example.com、ping example.com（看解析到哪个IP，但ping不通不代表网站挂）。</p>",
+    "lesson": "<p><b>域名结构</b>：www.example.com 从右往左是顶级域.com、主域名example、子域名www。@ 表示主域名本身。注册商是卖域名的地方，解析商是管记录的地方，可以分开。</p>\n<p><b>记录类型</b>：A 记录 域名→IPv4；AAAA→IPv6；CNAME 域名→另一个域名（别名，CDN常用）；MX 邮件服务器；TXT 文本（验证域名所有权、SPF防伪造邮件）；NS 告诉别人去哪查解析。泛解析 *.example.com 匹配所有子域名。</p>\n<p><b>TTL</b> 是缓存时间秒数：改解析前先把TTL调小（如60），改完生效快；TTL大则各地缓存旧结果，表现为「我这能开他那不能」。</p>\n<p><b>备案与解析</b>：国内服务器域名要备案才能解析到国内IP开网站；没备案解析到海外服务器可以，但慢。解析本身不查备案，拦截发生在访问国内机房时。</p>\n<p>排查指令：dig example.com（查A）、dig www.example.com CNAME、dig example.com MX、dig example.com TXT、dig @8.8.8.8 example.com（指定DNS服务器查，绕本地缓存）、dig +trace example.com（追踪解析链）、nslookup example.com（Windows也有）、host example.com、ping example.com（看解析到哪个IP，但ping不通不代表网站挂）。</p><p>注意：<code>dig @8.8.8.8</code> 查的是公共递归解析器，它返回的是递归查询+缓存的结果、不是权威答案；要核权威记录用 <code>dig +trace</code> 或直接查域名 NS 指向的权威服务器（<code>dig @权威NS 域名</code>）。主域名（apex，@）不能配 CNAME（与 SOA/NS 记录冲突），要用 A/AAAA 或云厂商的 ALIAS/ANAME 扁平化；CNAME 只给 www 等子域名。</p>",
     "example": "DNS是电话簿：域名是人名，A记录是手机号，CNAME是「查他助理的号」，TTL是别人记你号码的本子多久更新一次——你换号了，本子没更新的人还打旧号。",
     "minutes": 55,
     "level": "进阶",
@@ -11062,11 +11272,12 @@
     "cheat": [
      "dig 域名 查A记录",
      "dig 域名 MX/TXT/CNAME 查对应记录",
-     "dig @8.8.8.8 域名 指定服务器绕缓存",
+     "dig @8.8.8.8 域名 指定递归服务器绕本地缓存（非权威，核权威用 dig +trace 或查 NS）",
      "dig +trace 域名 追踪解析链",
      "nslookup 域名 Windows/通用查解析",
      "改解析前先调小TTL，生效快",
-     "@=主域名，www是子域名，*是泛解析"
+     "@=主域名，www是子域名，*是泛解析",
+     "@主域名不能配 CNAME（用 A 或 ALIAS），CNAME 给子域名"
     ],
     "pitfalls": [
      {
@@ -11113,7 +11324,7 @@
        "永久"
       ],
       "answer": 0,
-      "explain": "90天，配certbot定时续期别手动记。"
+      "explain": "90天，靠 certbot 的 systemd timer/cron 自动续期（先确认 timer 在跑）并监控到期，别手动记。"
      },
      {
       "q": "通配符证书*.example.com验证方式？",
@@ -11158,8 +11369,8 @@
     ],
     "cheat": [
      "curl -I https://域名 看状态与证书头",
-     "openssl s_client -connect 域名:443 看证书详情",
-     "certbot renew 自动续期Let's Encrypt",
+     "openssl s_client -connect 域名:443 -servername 域名 看证书（不带 -servername 时 SNI 缺失，可能拿到默认站证书误判）",
+     "certbot renew 靠 systemd timer/cron 定时跑（装包自带 timer 先 systemctl status certbot.timer 确认在跑），再加到期监控",
      "DNS验证加TXT记录，通配符必用",
      "证书过期全站红警告，提前30天监控",
      "混合内容：HTTPS页别加载HTTP资源"
@@ -11184,7 +11395,7 @@
     "goal": "登录、看配置、进程、端口、日志、磁盘、连通一网打尽",
     "case": null,
     "status": "active",
-    "lesson": "<p><b>登录</b>：ssh root@服务器IP，密钥登录比密码安全；scp 本地文件 root@IP:/路径 传文件，rsync -avz 目录/ root@IP:/路径/ 增量同步。</p>\n<p><b>看配置</b>：lscpu、free -h、df -h、uptime（开机时长+负载，load超过核数说明排队）。<b>看进程</b>：top实时、ps aux | grep 名字。<b>看端口</b>：ss -tlnp。</p>\n<p><b>看日志</b>：journalctl -u 服务名 -f 跟踪、tail -f 日志文件、grep 关键词 日志。<b>磁盘</b>：du -sh /* 找大户，日志和Docker镜像是常见元凶。</p>\n<p><b>网络连通</b>：ping IP、curl -I http://域名、traceroute 域名（看路由哪跳断）、mtr 域名（持续版traceroute看丢包）。顺序：ping测通断→curl测服务→traceroute测路径。</p>",
+    "lesson": "<p><b>登录</b>：ssh root@服务器IP，密钥登录比密码安全；scp 本地文件 root@IP:/路径 传文件，rsync -avz 目录/ root@IP:/路径/ 增量同步。</p>\n<p><b>看配置</b>：lscpu、free -h、df -h、uptime（开机时长+负载，load 是可运行+不可中断睡眠（如等磁盘 IO）的任务数均值，超过核数不等于 CPU 排队——IO 卡住 load 也高，要结合 top 的 %wa 与进程状态判断）。<b>看进程</b>：top实时、ps aux | grep 名字。<b>看端口</b>：ss -tlnp。</p>\n<p><b>看日志</b>：journalctl -u 服务名 -f 跟踪、tail -f 日志文件、grep 关键词 日志。<b>磁盘</b>：du -sh /* 找大户，日志和Docker镜像是常见元凶。</p>\n<p><b>网络连通</b>：ping IP、curl -I http://域名、traceroute 域名（看路由哪跳断）、mtr 域名（持续版traceroute看丢包）。顺序：ping测通断→curl测服务→traceroute测路径。</p>",
     "example": "这套指令是服务器的听诊器：uptime看体温、top看心跳、free看血压、df看体重、日志是病历——先量体征再开药。",
     "minutes": 55,
     "level": "入门",
@@ -11202,14 +11413,14 @@
     ],
     "quiz": [
      {
-      "q": "uptime的load长期超过核数说明？",
+      "q": "uptime 的 load 长期超过核数说明？",
       "options": [
        "任务排队，CPU吃紧",
        "正常",
        "内存大"
       ],
       "answer": 0,
-      "explain": "load>核数表示有任务等CPU，查top谁占。"
+      "explain": "load 含等 IO 的不可中断任务，超核数不必然是 CPU 排队；结合 top 看 %wa 与 D 状态进程再下结论。"
      },
      {
       "q": "磁盘满先查？",
@@ -11377,7 +11588,7 @@
     "goal": "高频故障定位路径与故障演练",
     "case": null,
     "status": "active",
-    "lesson": "<p>高频坑定位：解析不生效→dig @8.8.8.8 对比+查TTL；能ping不能访问→curl测端口/服务；端口开了连不上→监听/绑定/防火墙/安全组逐层；带宽跑满→看流量监控，静态走CDN；内存OOM→free/dmesg看杀谁，加内存或限容器；磁盘满→du找大户清日志镜像；证书过期→续期+监控；备案拦截→国内机房未备案域名被拦，备案或换海外。</p>\n<p>通用路径：症状→分层（解析/网络/端口/服务/依赖）→指令验证每层→修复→复测。别跳层猜。</p>",
+    "lesson": "<p>高频坑定位：解析不生效→dig @8.8.8.8 对比（递归非权威，核权威 dig +trace）+查TTL；能ping不能访问→curl测端口/服务；端口开了连不上→监听/绑定/防火墙/安全组逐层；带宽跑满→看流量监控，静态走CDN；内存OOM→free/dmesg看杀谁，加内存或限容器；磁盘满→du找大户清日志镜像；证书过期→续期+监控；备案拦截→国内机房未备案域名被拦，备案或换海外。</p>\n<p>通用路径：症状→分层（解析/网络/端口/服务/依赖）→指令验证每层→修复→复测。别跳层猜。</p>",
     "example": "排错像查水管：先看总阀（解析/网络），再看分阀（端口/防火墙），最后看水龙头（服务本身），一层层拧。",
     "minutes": 55,
     "level": "进阶",
@@ -11483,7 +11694,7 @@
    {
     "symptom": "域名解析改了不生效",
     "cause": "TTL缓存未过期或记录改错",
-    "fix": "dig @8.8.8.8对比，改前调小TTL",
+    "fix": "dig @8.8.8.8 对比（递归结果非权威，核权威用 dig +trace），改前调小TTL",
     "source": "云厂商文档/论坛高频",
     "severity": "高",
     "commands": "dig 域名; dig @8.8.8.8 域名",
@@ -11537,10 +11748,10 @@
    {
     "symptom": "证书过期浏览器红警告",
     "cause": "Let's Encrypt 90天未续期",
-    "fix": "certbot renew并设自动续期监控",
+    "fix": "certbot renew 续期，并确认 systemd timer/cron 在跑（systemctl status certbot.timer）+到期监控提前报警",
     "source": "Let's Encrypt文档",
     "severity": "高",
-    "commands": "openssl s_client -connect 域名:443",
+    "commands": "openssl s_client -connect 域名:443 -servername 域名",
     "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
    },
    {
@@ -11564,10 +11775,10 @@
    {
     "symptom": "MySQL被勒索删库",
     "cause": "3306对公网开放被爆破",
-    "fix": "关公网端口，只内网访问，强密码",
+    "fix": "先隔离：断开公网/下线该实例、保留现场日志，不要只改密码就继续用；轮换全部相关凭据（数据库账号、应用 .env、云密钥），排查入侵入口与同网其他机器；从可信备份（未被污染、异地/离线副本）恢复到干净环境并验证，再关公网端口只内网访问、强密码+最小权限；勒索方承诺不可信，不要指望付款拿回",
     "source": "安全事件复盘",
     "severity": "高",
-    "commands": "ss -tlnp | grep 3306",
+    "commands": "ss -tlnp | grep 3306；先在安全组/防火墙封 3306 公网，再查日志与备份时间点",
     "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
    },
    {
@@ -11582,7 +11793,7 @@
    {
     "symptom": "www能开主域名不能开",
     "cause": "@记录没配只配了www",
-    "fix": "补@的A记录或CNAME",
+    "fix": "补 @ 的 A 记录（主域名 apex 不能配 CNAME，与 SOA/NS 冲突；或用云厂商 ALIAS/ANAME），www 可配 CNAME",
     "source": "DNS服务商文档",
     "severity": "中",
     "commands": "dig example.com; dig www.example.com",

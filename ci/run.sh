@@ -205,6 +205,56 @@ PYEOF
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/review -H 'Content-Type: application/json' -d '{"node":"image-vs-container","answer":0}' | grep -q '"notDue":true' || fail review-not-due
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/quiz -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":2,"answers":[9,9,9]}' >/dev/null || fail quiz-first
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/quiz -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":2,"answers":[0,0,0]}' | grep -q '"locked":true' || fail quiz-locked
+    # 内容批-1:讲练考对齐新任务真跑(FastAPI/PDO预处理/proxy_cache/MySQL锁/Redis五类型/Go slice-map)+改动任务复跑
+    for t in "python 6 py6-t3-fastapi" "php 4 php4-t2-prepare" "nginx 4 ng4-t3-cache" "mysql 3 my3-t2-lock" "mysql 5 my5-t1" "mysql 4 my4-t1" "redis 1 rd1-t2-types" "redis 3 rd3-t1" "go 2 go2-t2-slice-map" "server 2 sv2-t1"; do
+      set -- $t
+      resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\"}"); echo "$resp" | head -c 600; echo; echo "$resp" | check_ok || fail "content1-task-$3 $(echo "$resp" | head -c 800)"
+    done
+    # 内容批-1:讲解全覆盖/节点可达/危险单点文案/AI事故口径/rubric自洽
+    python3 - <<'PYEOF' || fail content1-content-checks
+import json
+subs=json.load(open('app-lab/subjects.json'))
+assert all(q.get('explain') for s in subs for c in s['chapters'] for q in c['quiz']), 'quiz explain missing'
+nodes={n['id'] for s in subs for c in s['chapters'] for n in c['nodes']}
+tn={t['node'] for s in subs for c in s['chapters'] for t in c['tasks']}
+print('nodes',len(nodes),'task-covered',len(nodes&tn),'reading-entry',len(nodes-tn))
+blob=json.dumps(subs,ensure_ascii=False)
+for must in ['opcache.validate_timestamps=1','不要直接 go mod tidy 接受新哈希','pipefail','Lua','docker 组≈宿主机 root','--single-transaction','SHOW REPLICA STATUS','PURGE BINARY LOGS','625kB/s','host-gateway','-servername','certbot.timer','proxy_cache','FOR UPDATE','研究披露','OWASP LLM05:2025','Redis 客户端库']:
+    assert must in blob, must
+for bad in ["'app'@'%' identified","grant select,insert,update,delete on lab.* to 'app'@'%'",'640KB/s','关 opcache.validate_timestamps=0 的设置']:
+    assert bad not in blob, bad
+ai=[s for s in subs if s['id']=='ai'][0]
+for e in [e for c in ai['chapters'] for e in c.get('exercises',[])]+ai['reverseBank']:
+    for r in e['rubric']:
+        assert any(k.lower() in e['answer'].lower() for k in r['keywords']), (e['id'],r['label'])
+print('content1-content-ok')
+PYEOF
+    # 内容批-1:节点阅读确认记账+覆盖未覆盖为0
+    curl -fs -H "$AUTH" http://localhost:7071/api/state > /tmp/state.json || fail content1-state
+    python3 - <<'PYEOF' || fail content1-node-coverage
+import json
+d=json.load(open('/tmp/state.json')); cov=d['nodeCoverage']
+assert cov['uncovered']==[] and cov['taskCovered']+len(cov['readingEntry'])==cov['total'], cov
+print('node-coverage-ok',cov['total'],cov['taskCovered'],len(cov['readingEntry']))
+PYEOF
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/node/read -H 'Content-Type: application/json' -d '{"node":"port"}' | grep -q '"ledger":"seen"' || fail content1-node-read
+    # 内容批-1:价格未配置不记0
+    curl -fs -H "$AUTH" http://localhost:7071/api/ai/config > /tmp/aicfg.json || fail content1-ai-config
+    python3 - <<'PYEOF' || fail content1-price-unconfigured
+import json
+d=json.load(open('/tmp/aicfg.json')); p=d['providers']
+assert p['qwen']['priceIn'] is None and p['qwen']['priceConfigured'] is False
+assert p['deepseek']['priceConfigured'] is True
+print('price-unconfigured-ok')
+PYEOF
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/ai/chat -H 'Content-Type: application/json' -d '{"prompt":"hi"}' | grep -q '"costYuan":null' || fail content1-price-null-cost
+    # 内容批-1:AI ai-seen复测可提交(未到期拒绝->到期显示->提交达标清零)
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/ai/seen -H 'Content-Type: application/json' -d '{"exercise":"ai8-e1"}' | check_ok || fail content1-ai-seen-mark
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/review -H 'Content-Type: application/json' -d '{"type":"ai-seen","exercise":"ai8-e1","text":"x"}' | grep -q '"notDue":true' || fail content1-ai-seen-notdue
+    curl -fs -H "$AUTH" -X POST http://localhost:7071/api/import-state -H 'Content-Type: application/json' -d '{"state":{"ledger":{},"tasks":{},"aiSeen":{"ai8-e1":{"at":1,"retryAt":1}}}}' | check_ok || fail content1-ai-seen-seed
+    curl -fs -H "$AUTH" http://localhost:7071/api/review | grep -q '"type":"ai-seen"' || fail content1-ai-seen-due-listed
+    resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/review -H 'Content-Type: application/json' -d '{"type":"ai-seen","exercise":"ai8-e1","text":"角色：你是订单汇总执行者。步骤：第一步查询昨日订单统计，第二步生成报告发送，失败告警。约束：禁止编造，只能用给定数据。输出格式：严格JSON {date,total,by_status,report_url}。验收：检查字段齐全数值一致。"}'); echo "$resp" | head -c 600; echo; echo "$resp" | check_ok || fail "content1-ai-seen-submit $(echo "$resp" | head -c 600)"
+    curl -fs -H "$AUTH" http://localhost:7071/api/review | grep -q 'ai-seen' && fail content1-ai-seen-not-cleared || true
     # Laravel 案例经实验室 API 真跑（先停 fastapi 腾 8000 端口）
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     for t in "5 t5-start" "5 t5-probe"; do
