@@ -418,7 +418,7 @@ async function p2Nginx(name, port, conf, network) {
 }
 const P2_ACTIONS = {
   'nonroot-size': async () => {
-    const id = await run('docker', ['run', '--rm', '--user', 'nobody', '--entrypoint', 'sh', 'nginx:alpine', '-c', 'id; grep ^Uid: /proc/1/status'], { timeout: 180000 });
+    const id = await run('docker', ['run', '--rm', '--user', 'nobody', '--entrypoint', 'sh', 'nginx:alpine', '-c', 'id; echo Uid: $(id -u); grep ^Uid: /proc/1/status || true'], { timeout: 180000 });
     const a = await imageSize('nginx:alpine'); const b = await imageSize('python:3.11-slim');
     const uidLine = (id.out.match(/^Uid:\s*(\d+)/m) || [])[1]; const ok = id.ok && !/uid=0\b/.test(id.out) && Number(uidLine) > 0 && a > 0 && b > 0; // 断言 PID1 真实 Uid 非0，不只看 id 输出
     return { ok, log: p2log('非 root 校验 + 镜像体积对比（为什么：容器被攻破时非 root 限制破坏面；基础镜像选型直接决定拉取速度与攻击面）',
