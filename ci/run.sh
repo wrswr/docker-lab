@@ -255,6 +255,55 @@ PYEOF
     curl -fs -H "$AUTH" http://localhost:7071/api/review | grep -q '"type":"ai-seen"' || fail content1-ai-seen-due-listed
     resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/review -H 'Content-Type: application/json' -d '{"type":"ai-seen","exercise":"ai8-e1","text":"角色：你是订单汇总执行者。步骤：第一步查询昨日订单统计，第二步生成报告发送，失败告警。约束：禁止编造，只能用给定数据。输出格式：严格JSON {date,total,by_status,report_url}。验收：检查字段齐全数值一致。"}'); echo "$resp" | head -c 600; echo; echo "$resp" | check_ok || fail "content1-ai-seen-submit $(echo "$resp" | head -c 600)"
     curl -fs -H "$AUTH" http://localhost:7071/api/review | grep -q 'ai-seen' && fail content1-ai-seen-not-cleared || true
+    # 内容批-2:排错库逐条真命令(commands/verify模板重复率上限+条目数下限+字段完整)+文档同步断言
+    python3 - <<'PYEOF2' || fail content2-ts-quality
+import json,collections
+subs=json.load(open('app-lab/subjects.json'))
+ts=[t for s in subs for t in s['troubleshooting']]
+assert len(subs)==10 and sum(len(s['chapters']) for s in subs)==68, 'subjects/chapters'
+assert len(ts)>=165, len(ts)
+for t in ts:
+    for f in ('symptom','cause','fix','source','severity','commands','verify'):
+        assert t.get(f) and len(str(t[f]).strip())>=4, (f,t.get('symptom'))
+for field in ('commands','verify'):
+    vals=[t[field].strip() for t in ts]
+    c=collections.Counter(vals)
+    dup=sum(n for n in c.values() if n>1)
+    print(field,'unique',len(c),'/',len(vals),'dup',dup)
+    assert dup<=4, (field,c.most_common(2))  # 模板重复率上限:重复条目<=4
+    assert not any('按解法操作后复现原症状' in v for v in vals), field
+sym=[t['symptom'] for t in ts]
+assert len(set(sym))==len(sym), 'duplicate symptom'
+print('content2-ts-ok',len(ts))
+PYEOF2
+    for f in README.md app-lab/README.md docs/启动与使用.md app-lab/docs/启动与使用.md docs/技术方案.md app-lab/docs/技术方案.md; do
+      for kw in 7071 8000 8001 8080 5000 18080 18081 18082 127.0.0.1 docker-lab-data; do
+        grep -q "$kw" "$f" || fail "content2-doc-$f-$kw"
+      done
+    done
+    for kw in '十科' '68 章' '159' '165' 'PowerShell' '${PWD}' '%cd%' 'down -v' '先停' 'docker volume ls' 'docker system df' '未配置' '每百万 token' '导出进度' '停止案例'; do
+      grep -qF "$kw" docs/启动与使用.md || fail "content2-doc-start-$kw"
+      grep -qF "$kw" app-lab/docs/启动与使用.md || fail "content2-doc-app-start-$kw"
+    done
+    grep -q '待核实' app-lab/models.json || fail content2-models-pending
+    python3 - <<'PYEOF2' || fail content2-models-glossary
+import json,collections
+m=json.load(open('app-lab/models.json')); assert m['updated'] and len(m['models'])>=48
+bare=[x['model'] for x in m['models'] if x['price'].strip().startswith(('$','¥')) and '/' in x['price']]
+assert not bare, bare  # 价格必须写清输入/输出顺序
+by=collections.defaultdict(list)
+for x in m['models']: by[x['model']].append(x)
+for name,xs in by.items():
+    if len(xs)>1: assert all('跨分类' in x['strength'] for x in xs), name
+g={t['zh']:t for t in json.load(open('app-lab/glossary.json'))['terms']}
+assert '输入 token' in g['Token']['desc'] and '输出 token' in g['Token']['desc']
+assert '不完全等同' in g['函数调用']['desc']
+assert 'Embedding 是' in g['向量']['desc']
+assert '应用层' in g['RAG']['desc']
+assert '直接注入' in g['提示注入']['desc'] and '间接注入' in g['提示注入']['desc']
+assert '不是编排的同义词' in g['编排']['desc']
+print('content2-models-glossary-ok')
+PYEOF2
     # Laravel 案例经实验室 API 真跑（先停 fastapi 腾 8000 端口）
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/case -H 'Content-Type: application/json' -d '{"subject":"docker","chapter":1,"action":"stop"}' >/dev/null || true
     for t in "5 t5-start" "5 t5-probe"; do

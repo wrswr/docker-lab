@@ -1615,217 +1615,217 @@
     "symptom": "容器启动立刻退出，exit code 0",
     "cause": "主进程跑完就结束，容器没有前台进程",
     "fix": "CMD 用前台命令，如 nginx -g 'daemon off;'；先 docker logs 看输出",
-    "source": "Docker 论坛常见帖",
+    "source": "docs.docker.com 官方文档《Dockerfile reference》CMD 前台进程说明 / Docker 论坛高频帖",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker ps -a（看 STATUS 是 Exited (0)）；docker logs <容器> --tail=50；docker inspect <容器> --format '{{.Config.Cmd}} {{.State.ExitCode}}'",
+    "verify": "改前台 CMD 后 docker ps 显示 Up 不再秒退，curl 业务端口有响应"
    },
    {
     "symptom": "端口已被占用 address already in use",
     "cause": "宿主机该端口被别的程序/旧容器占了",
     "fix": "docker ps 查占用，换宿主机端口 -p 8081:80 或停旧容器",
-    "source": "StackOverflow 高票",
+    "source": "docs.docker.com《Networking》端口映射章节 / StackOverflow 高票主题 address already in use",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "ss -lntp | grep :<端口>（Linux）或 netstat -ano | findstr :<端口>（Windows）；docker ps --format '{{.Names}} {{.Ports}}'",
+    "verify": "换端口或停占用者后 docker compose up 不再报 bind 失败，curl -I 127.0.0.1:<新端口> 有响应"
    },
    {
     "symptom": "拉镜像 EOF / short read / timeout",
     "cause": "网络到 Docker Hub 不通或不稳定",
     "fix": "配国内镜像加速源；重试；离线导入 docker load",
-    "source": "国内开发者论坛",
+    "source": "docs.docker.com《Registry mirror》镜像加速章节 / 国内开发者论坛高频帖（EOF/short read）",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker pull hello-world（最小镜像测通路）；docker info | grep -A3 'Registry Mirrors'；curl -v https://registry-1.docker.io/v2/（401 也算通）",
+    "verify": "docker pull 目标镜像完整下完无 EOF，docker images 能看到该镜像"
    },
    {
     "symptom": "容器里连不上 localhost 的数据库",
     "cause": "容器 localhost 是自己",
     "fix": "用服务名 db:5432，或 host.docker.internal 连宿主机（Linux 需 extra_hosts host-gateway）",
-    "source": "StackOverflow 高票",
+    "source": "docs.docker.com《Networking》容器 DNS 与服务名章节 / StackOverflow 高票主题 localhost in container",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker exec <应用容器> getent hosts db（查服务名解析）；docker network inspect <网络名>（看 db 在不在同一网络）；docker ps 看 db 是否 Up",
+    "verify": "应用日志不再报 connection refused，接口能查到数据库数据"
    },
    {
     "symptom": "改了代码容器里没生效",
     "cause": "镜像是构建时拷贝的，改源码要重建",
     "fix": "docker compose up -d --build；开发期挂载卷同步代码",
-    "source": "Docker 论坛",
+    "source": "docs.docker.com《Build cache》与 bind mount 章节 / Docker 论坛高频帖",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker images <镜像>（看 CREATED 时间是否旧）；docker exec <容器> ls -l <代码路径>（核对文件时间）；docker compose config | grep -A2 volumes",
+    "verify": "重建或挂载后改一行可见输出，页面/接口立即显示新内容"
    },
    {
     "symptom": "depends_on 了数据库还是连不上",
     "cause": "只保证启动顺序不保证就绪",
     "fix": "加 healthcheck + condition: service_healthy，应用层重试连接",
-    "source": "GitHub compose issues",
+    "source": "docs.docker.com《Compose》depends_on 与 healthcheck 章节 / docker/compose GitHub issues",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker ps（看 db 的 health 状态）；docker inspect <db容器> --format '{{.State.Health.Status}}'；docker logs <应用容器> --tail=50 | grep -i connect",
+    "verify": "冷启动全栈一次成功，应用日志无连接拒绝重试风暴"
    },
    {
     "symptom": "数据重启后没了",
     "cause": "数据写在容器可写层，删容器就没",
     "fix": "数据库目录挂命名卷 volumes",
-    "source": "Docker 论坛",
+    "source": "docs.docker.com《Volumes》数据卷章节 / Docker 论坛高频帖",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker inspect <容器> --format '{{json .Mounts}}'（看数据目录有没有挂卷）；docker volume ls；docker compose config | grep -A3 volumes",
+    "verify": "写入一条数据后 docker compose down 再 up（不带 -v），数据还在"
    },
    {
     "symptom": "镜像体积几个 G",
     "cause": "基础镜像大+构建垃圾进运行镜像",
     "fix": "多阶段构建、alpine 基础、.dockerignore 排除 node_modules",
-    "source": "StackOverflow",
+    "source": "docs.docker.com《Multi-stage builds》多阶段构建章节 / StackOverflow 高票主题 reduce image size",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker images <镜像>；docker history <镜像>（看哪层最大）；docker system df -v",
+    "verify": "瘦身后 docker images 体积明显下降且容器功能/探活正常"
    },
    {
     "symptom": "permission denied 写文件",
     "cause": "容器用户与宿主机文件权限不一致",
     "fix": "调整用户 uid 或目录权限，别无脑 chmod 777",
-    "source": "GitHub issues",
+    "source": "docs.docker.com《Dockerfile》USER 与文件权限章节 / docker/for-linux GitHub issues",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker exec <容器> id；ls -ln <宿主机目录>（看 uid/gid 数字）；docker logs <容器> --tail=50 | grep -i permission",
+    "verify": "应用能正常写文件且目录权限不是 777，id 显示的 uid 与目录属主一致"
    },
    {
     "symptom": "docker.sock 挂载后权限报错",
     "cause": "宿主机 docker 组权限（注意 docker 组权限≈root）",
     "fix": "确认 Docker Desktop 运行；Linux 把用户加 docker 组前先想清：docker 组≈宿主机 root（能挂载 / 进容器改任意文件），只给可信账号，共享机器优先 rootless Docker 或受限 sudo，不要随手 usermod -aG docker",
-    "source": "Docker 论坛",
+    "source": "docs.docker.com《Rootless mode》与 docker 组权限警告章节 / Docker 论坛高频帖",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "ls -l /var/run/docker.sock（Linux 看属组）；id（看自己在不在 docker 组）；docker version（客户端与服务端是否都通）",
+    "verify": "docker ps 能执行；且已确认该账号可信（docker 组≈root），共享机器改 rootless/受限 sudo 后仍可控"
    },
    {
     "symptom": "Compose 改了配置不生效",
     "cause": "旧容器还在跑旧配置",
     "fix": "docker compose up -d 会重建变更服务；必要 down 后再 up",
-    "source": "StackOverflow",
+    "source": "docs.docker.com《Compose》up 重建变更服务章节 / StackOverflow 高票主题 compose config not applied",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker compose config（看渲染后的最终配置）；docker ps（看容器创建时间）；docker inspect <容器> --format '{{.Created}}'",
+    "verify": "改配置后 up -d 重建了该服务，容器内 env/端口与新配置一致"
    },
    {
     "symptom": "容器时间与宿主机差 8 小时",
     "cause": "容器默认 UTC",
     "fix": "设 TZ=Asia/Shanghai 环境变量",
-    "source": "国内论坛常见",
+    "source": "docs.docker.com《Dockerfile》ENV/TZ 说明 / 国内开发者论坛高频帖（容器时区）",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker exec <容器> date；date（宿主机对比）；docker exec <容器> sh -c 'echo $TZ; ls /usr/share/zoneinfo/Asia/Shanghai'",
+    "verify": "容器 date 显示 CST 且与宿主机时间一致，日志时间不再差 8 小时"
    },
    {
     "symptom": "D1 容器以 root 运行被漏洞利用",
     "cause": "应用默认 root，镜像漏洞被利用后权限过大",
     "fix": "Dockerfile 加 USER 非 root，验收 exec id 非 uid=0",
-    "source": "Docker 官方安全最佳实践/社区事故复盘",
+    "source": "docs.docker.com《Docker security》/ OWASP Docker Security Cheat Sheet",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker exec <容器> id（看 uid 是否 0）；docker inspect <容器> --format '{{.Config.User}}'；grep -n USER Dockerfile",
+    "verify": "exec id 显示非 root uid，应用探活与写数据目录仍正常"
    },
    {
     "symptom": "D2 改一行代码镜像全层重建、构建十分钟",
     "cause": "COPY . . 在依赖安装之前，缓存全失效",
     "fix": "依赖文件先 COPY 先装，代码后 COPY；多阶段瘦身",
-    "source": "Docker 官方构建缓存文档/GitHub issues",
+    "source": "docs.docker.com《Build cache》缓存失效章节 / docker/buildx GitHub issues",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker build --progress=plain .（看哪层起 CACHED 失效）；docker history <镜像>；head -30 Dockerfile（看 COPY 顺序）",
+    "verify": "只改业务代码重构建时依赖层显示 CACHED，构建时间从分钟级降到秒级"
    },
    {
     "symptom": "D3 密钥写进镜像被拉取者看到",
     "cause": "ENV 密码进 Dockerfile，历史层保留",
     "fix": "密钥走 .env/secret 注入；docker history 只能看到构建指令、查不到镜像文件系统里拷进去的密钥文件，要查镜像层内容（docker save 解包/扫描工具）并轮换已泄露密钥，删 history 记录不等于没泄露",
-    "source": "OWASP/Docker 安全论坛真实案例",
+    "source": "OWASP Docker Security Cheat Sheet / docs.docker.com《Build secrets》章节",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker history --no-trunc <镜像> | grep -iE 'password|secret|token'；grep -rnE 'PASSWORD|SECRET' Dockerfile .env.example；docker save <镜像> | tar -tv | head（查层内文件）",
+    "verify": "新镜像 history 与层内查不到密钥，旧密钥已轮换（旧值调用 API 返回 401）"
    },
    {
     "symptom": "D4 数据库端口暴露公网被扫",
     "cause": "compose 给 db 映射了 3306 到宿主机",
     "fix": "数据库不映射端口，只同网访问；防火墙只开入口；已被勒索删库先隔离下线、轮换全部凭据、从可信备份恢复到干净环境，不要只改密码",
-    "source": "国内开发者论坛被勒索删库案例",
+    "source": "docs.docker.com《Networking》端口发布章节 / 国内开发者论坛勒索删库案例帖",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "ss -lntp | grep 3306（看是否绑 0.0.0.0）；docker ps --format '{{.Names}} {{.Ports}}'；docker compose config | grep -B2 -A2 3306",
+    "verify": "外部网络连不上 3306（nc -vz 公网IP 3306 失败），同网应用仍能连库"
    },
    {
     "symptom": "D5 应用连不上库崩溃循环",
     "cause": "depends_on 只等启动不等就绪",
     "fix": "healthcheck + service_healthy 条件",
-    "source": "Docker Compose 官方文档/StackOverflow 高票",
+    "source": "docs.docker.com《Compose》service_healthy 条件章节 / StackOverflow 高票主题 depends_on not ready",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker compose ps（看 db health）；docker logs <应用容器> --tail=80 | grep -iE 'refused|restart'；docker inspect <应用容器> --format '{{.RestartCount}}'",
+    "verify": "全栈冷启动应用不再崩溃循环，RestartCount 不再增长"
    },
    {
     "symptom": "D6 Redis 重启缓存全丢",
     "cause": "未开 AOF 且没挂数据卷",
     "fix": "appendonly yes + 命名卷，重启验证读回",
-    "source": "Redis 官方持久化文档/论坛案例",
+    "source": "redis.io 官方文档《Persistence》AOF 章节 / Redis 论坛案例帖",
     "severity": "高",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker exec <redis容器> redis-cli CONFIG GET appendonly；docker inspect <redis容器> --format '{{json .Mounts}}'；docker volume ls | grep redis",
+    "verify": "SET 一条后重启 redis 容器，GET 还能读回"
    },
    {
     "symptom": "D7 网关 502 但后端正常",
     "cause": "location 尾斜杠/上游地址写错",
     "fix": "nginx -t + curl 分路径验证，查 error log",
-    "source": "Nginx 官方文档/StackOverflow 高票",
+    "source": "nginx.org 官方文档 ngx_http_proxy_module / StackOverflow 高票主题 502 bad gateway nginx",
     "severity": "高",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "curl -v http://127.0.0.1:<后端端口>/（绕过网关直连后端）；docker exec <网关容器> nginx -T | grep -A3 location；docker logs <网关容器> --tail=50",
+    "verify": "直连后端 200 且经网关同路径也 200，error log 无 upstream 报错"
    },
    {
     "symptom": "D8 后端慢拖死网关请求堆积",
     "cause": "proxy 没设超时",
     "fix": "connect/read 超时+重试+降级响应",
-    "source": "Nginx 官方 proxy 文档/线上故障复盘",
+    "source": "nginx.org 官方文档 proxy_connect_timeout/proxy_read_timeout / 线上故障复盘帖",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker exec <网关容器> nginx -T | grep proxy_.*timeout；time curl -o /dev/null -s -w '%{time_total}' http://127.0.0.1:<网关端口>/<慢接口>；docker stats --no-stream",
+    "verify": "慢接口超时后网关按设定返回 504/降级而非无限堆积，其他接口仍可响应"
    },
    {
     "symptom": "D9 容器日志写满磁盘",
     "cause": "日志无轮转，json-file 无限增长",
     "fix": "配 log rotation max-size/max-file，监控磁盘",
-    "source": "Docker 官方日志文档/论坛事故",
+    "source": "docs.docker.com《Logging drivers》json-file 轮转章节 / Docker 论坛磁盘写满事故帖",
     "severity": "高",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "df -h；du -sh /var/lib/docker/containers/*/*-json.log | sort -h | tail；docker system df",
+    "verify": "配轮转并重建容器后日志文件到上限自动切分，df 余量稳定不再被吃满"
    },
    {
     "symptom": "D10 线上版本不明无法回滚",
     "cause": "只用 latest 标签覆盖推送",
     "fix": "每版打版本标签，旧标签保留可回滚",
-    "source": "Docker 官方标签实践/交付复盘",
+    "source": "docs.docker.com《Tag images》标签实践章节 / 客户交付复盘帖",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker images <镜像>（看有没有版本标签）；docker inspect <容器> --format '{{.Config.Image}}'；docker image inspect <镜像>:<旧版本> >/dev/null && echo old-tag-exists",
+    "verify": "能按旧版本标签一条命令切回并探活通过，当前运行版本可查"
    },
    {
     "symptom": "D11 小项目上 K8s 运维过重",
     "cause": "单机需求用了集群编排",
     "fix": "单机 Compose 先行，多机高可用再上集群",
-    "source": "社区选型讨论",
+    "source": "docs.docker.com《Compose》单机编排定位 / 社区选型讨论帖（K8s 过重）",
     "severity": "中",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker compose ps（数服务数）；docker stats --no-stream（看实际资源占用）；kubectl get nodes（若已上集群看节点数与利用率）",
+    "verify": "单机 Compose 部署/更新/回滚全流程可独立完成，无需维护集群组件"
    },
    {
     "symptom": "D12 更新失败无备份数据丢失",
     "cause": "切新版前没备份数据库",
     "fix": "备份→切版→健康检查→失败回滚旧标签",
-    "source": "客户交付事故复盘",
+    "source": "docs.docker.com《Volumes》备份章节 / 客户交付事故复盘帖",
     "severity": "高",
-    "commands": "docker ps -a；docker logs <容器> --tail=100；docker inspect <容器>",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "ls -lh <备份目录>（确认切版前备份存在且时间新）；docker images <镜像>（旧标签是否保留）；docker compose ps",
+    "verify": "演练一次：切新版失败后用备份+旧标签恢复，数据抽查完整、探活 200"
    }
   ]
  },
@@ -2392,79 +2392,79 @@
     "symptom": "ModuleNotFoundError",
     "cause": "包没装或装错环境",
     "fix": "pip install 包名；Docker 里写进 requirements.txt 重建",
-    "source": "StackOverflow 高票",
+    "source": "docs.python.org《venv/pip》模块查找章节 / StackOverflow 高票主题 ModuleNotFoundError",
     "severity": "中",
-    "commands": "docker logs <容器>；python -m pip check",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker logs <容器> --tail=50（看缺哪个模块）；docker exec <容器> python -m pip list | grep -i <包名>；grep -n <包名> requirements.txt",
+    "verify": "容器内 python -c \"import <包名>\" 成功，服务启动无 ModuleNotFoundError"
    },
    {
     "symptom": "IndentationError",
     "cause": "缩进混用空格和 Tab",
     "fix": "统一 4 空格，编辑器显示空白字符",
-    "source": "StackOverflow",
+    "source": "docs.python.org《IndentationError》语法错误说明 / StackOverflow 高票主题 indentation",
     "severity": "中",
-    "commands": "docker logs <容器>；python -m pip check",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "python -m py_compile <文件>.py（定位行号）；sed -n '<行号>p' <文件>.py | cat -A（看 Tab/空格混排）",
+    "verify": "py_compile 无输出（成功），程序能启动"
    },
    {
     "symptom": "pip install 特别慢/超时",
     "cause": "官方源网络问题",
     "fix": "换国内镜像源 -i https://pypi.tuna.tsinghua.edu.cn/simple",
-    "source": "国内论坛",
+    "source": "pip.pypa.io 官方文档 index-url 配置章节 / 国内开发者论坛高频帖",
     "severity": "中",
-    "commands": "docker logs <容器>；python -m pip check",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "python -m pip config list（看当前源）；time python -m pip download --no-deps -d /tmp/x pip（测下载速度）",
+    "verify": "换源后 pip install 完整装完，pip check 无冲突"
    },
    {
     "symptom": "中文乱码 UnicodeDecodeError",
     "cause": "文件编码不是 utf-8",
     "fix": "先确认文件真实编码再 open(..., encoding=...) 显式指定（如 utf-8/gb18030）；errors=\"ignore\" 会悄悄丢字、只作临时止血不要当解法；源头统一 UTF-8，读外部文件先探测/约定编码",
-    "source": "StackOverflow",
+    "source": "docs.python.org《Unicode HOWTO》编码章节 / StackOverflow 高票主题 UnicodeDecodeError",
     "severity": "中",
-    "commands": "docker logs <容器>；python -m pip check",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "file <文件>（看真实编码）；python -c \"open('<文件>','rb').read(200)\"（看原始字节）；grep -rn 'encoding=' *.py",
+    "verify": "用正确编码读出中文无乱码无丢字，写入再读回一致"
    },
    {
     "symptom": "FastAPI 422 参数校验失败",
     "cause": "请求参数与模型定义不一致",
     "fix": "看 /docs 对照字段类型，响应体 detail 指明哪错",
-    "source": "FastAPI GitHub issues",
+    "source": "fastapi.tiangolo.com 官方文档《Request Body》校验章节 / FastAPI GitHub issues",
     "severity": "中",
-    "commands": "docker logs <容器>；python -m pip check",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "curl -s -X POST http://127.0.0.1:8000/<接口> -H 'Content-Type: application/json' -d '{}'（看 detail 指哪字段）；curl -s http://127.0.0.1:8000/openapi.json | head -c 2000",
+    "verify": "按模型传参返回 200，传错类型仍 422 且 detail 可读"
    },
    {
     "symptom": "循环里改列表出怪结果",
     "cause": "遍历时修改同一列表",
     "fix": "遍历副本 list(xs) 或生成新列表",
-    "source": "StackOverflow",
+    "source": "docs.python.org《for 语句》遍历修改警告 / StackOverflow 高票主题 modifying list while iterating",
     "severity": "中",
-    "commands": "docker logs <容器>；python -m pip check",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "grep -n 'for .* in .*:' -A3 *.py（找遍历中 remove/append 同一列表）；python -m py_compile *.py",
+    "verify": "用原输入跑一遍结果元素无遗漏无重复，与预期清单一致"
    },
    {
     "symptom": "默认参数是列表越用越长",
     "cause": "可变默认参数只创建一次",
     "fix": "默认 None，函数内再建空列表",
-    "source": "Python 经典坑",
+    "source": "docs.python.org《More Control Flow Tools》默认参数求值说明 / Python 经典坑合集",
     "severity": "中",
-    "commands": "docker logs <容器>；python -m pip check",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "grep -rn 'def .*=[[]]\\|def .*={}' *.py（找可变默认参数）",
+    "verify": "连续调用两次函数，第二次结果不带第一次残留"
    },
    {
     "symptom": "虚拟环境装了包运行找不到",
     "cause": "解释器和 pip 不是同一个",
     "fix": "python -m pip install 保证同环境",
-    "source": "StackOverflow",
+    "source": "docs.python.org《venv》虚拟环境章节 / StackOverflow 高票主题 pip install but module not found",
     "severity": "中",
-    "commands": "docker logs <容器>；python -m pip check",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "which python && python -c 'import sys;print(sys.executable)'；python -m pip --version（两者路径是否同一环境）",
+    "verify": "python -m pip install 后 import 成功，which 与 pip 路径同属一个 venv"
    },
    {
     "symptom": "pip 依赖冲突 ResolutionImpossible",
     "cause": "两个包要求同一依赖的不同版本",
     "fix": "看冲突链，固定兼容版本或升级上层包；用 pip check 验证，别强行 --no-deps",
-    "source": "pip 官方文档/论坛常见帖",
+    "source": "pip.pypa.io 官方文档依赖解析章节 / 论坛高频帖",
     "severity": "高",
     "commands": "pip check；pip install -r requirements.txt --dry-run",
     "verify": "pip check 输出 No broken requirements"
@@ -2500,7 +2500,7 @@
     "symptom": "JSON 序列化报 TypeError: not serializable",
     "cause": "datetime/Decimal/自定义对象不能直接 json.dumps",
     "fix": "转字符串/数字或写 default 转换函数",
-    "source": "StackOverflow 高票",
+    "source": "docs.python.org《json》序列化章节 / StackOverflow 高票主题",
     "severity": "中",
     "commands": "python -c \"import json;print(json.dumps({'a':1}))\"",
     "verify": "接口返回 200 且 JSON 字段类型正确"
@@ -2509,7 +2509,7 @@
     "symptom": "多线程下计数不准/数据错乱",
     "cause": "共享变量无锁，GIL 不保证复合操作原子",
     "fix": "用 threading.Lock 或 queue 串行化",
-    "source": "Python 官方文档",
+    "source": "docs.python.org《threading》Lock 章节（GIL 不保证复合操作原子）",
     "severity": "中",
     "commands": "grep -rn \"Lock\\|Queue\" *.py",
     "verify": "压测计数与预期一致"
@@ -2518,7 +2518,7 @@
     "symptom": "FastAPI 接口本地通、部署后 404",
     "cause": "路由前缀/反向代理路径不一致，或启动命令指错模块",
     "fix": "核对 uvicorn 模块路径与代理 location 前缀，/docs 先探活",
-    "source": "FastAPI 官方文档",
+    "source": "fastapi.tiangolo.com 官方文档部署/路由章节",
     "severity": "中",
     "commands": "curl -i localhost:8000/docs；docker logs <容器>",
     "verify": "/docs 200 且业务路由不再 404"
@@ -2981,79 +2981,79 @@
     "symptom": "白屏没任何报错",
     "cause": "错误显示关了",
     "fix": "开发期开 display_errors，查 php-fpm/nginx 日志",
-    "source": "PHP 论坛常见",
+    "source": "php.net 官方手册《Error Handling》display_errors 章节 / PHP 论坛高频帖",
     "severity": "中",
-    "commands": "docker logs <php容器>；php -m",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker logs <php容器> --tail=80；docker exec <php容器> php -i | grep -E 'display_errors|error_log'；curl -i http://127.0.0.1:8000/（看状态码）",
+    "verify": "故意触发一个错误能看到报错或日志里有 Fatal 记录，不再白屏无迹"
    },
    {
-    "symptom": "Call to undefined function",
-    "cause": "扩展没装，如 pdo_mysql/gd",
-    "fix": "Dockerfile 里 docker-php-ext-install 装扩展重建",
-    "source": "StackOverflow",
+    "symptom": "Call to undefined function（框架/自有函数找不到）",
+    "cause": "函数所在文件没被 autoload 引入，或命名空间写错——与扩展缺失不是一回事",
+    "fix": "查 composer.json 的 autoload（psr-4/files）后 composer dump-autoload；核对函数命名空间与 use 引入；先分清报错函数是扩展函数还是自己/框架的函数",
+    "source": "getcomposer.org 官方文档《Autoloading》章节 / StackOverflow 高票主题 undefined function composer",
     "severity": "中",
-    "commands": "docker logs <php容器>；php -m",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker logs <php容器> --tail=50 | grep -i 'undefined function'；grep -rn 'function <函数名>' . --include='*.php'；docker exec <php容器> composer dump-autoload --dry-run",
+    "verify": "页面不再报 undefined function，grep 能定位函数定义且 autoload 能加载"
    },
    {
     "symptom": "Composer install 内存不足",
     "cause": "依赖解析吃内存",
     "fix": "加 COMPOSER_MEMORY_LIMIT=-1 或加大内存",
-    "source": "Composer GitHub issues",
+    "source": "getcomposer.org 官方文档《Troubleshooting》内存章节 / composer/composer GitHub issues",
     "severity": "中",
-    "commands": "docker logs <php容器>；php -m",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker exec <php容器> php -r 'echo ini_get(\"memory_limit\");'；docker stats --no-stream <php容器>；free -h（宿主机）",
+    "verify": "composer install 完整跑完生成 vendor/autoload.php，无 Allowed memory size 报错"
    },
    {
     "symptom": "502 Bad Gateway（nginx+php-fpm）",
     "cause": "php-fpm 没跑或 socket 路径错",
     "fix": "查 fpm 容器状态与日志，fastcgi_pass 地址对不对",
-    "source": "StackOverflow 高票",
+    "source": "nginx.org 官方文档 ngx_http_fastcgi_module / StackOverflow 高票主题 502 php-fpm",
     "severity": "高",
-    "commands": "docker logs <php容器>；php -m",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "curl -v http://127.0.0.1:8000/（确认 502）；docker ps（php-fpm 容器是否 Up）；docker logs <nginx容器> --tail=50 | grep -i upstream；docker logs <php容器> --tail=50",
+    "verify": "页面返回 200，nginx error log 不再新增 connect() failed"
    },
    {
     "symptom": "session 丢失/登录不上",
     "cause": "session 目录权限或多容器不共享",
     "fix": "查 save_path 权限；多实例用 Redis 存 session",
-    "source": "PHP 论坛",
+    "source": "php.net 官方手册《Sessions》save_path 章节 / PHP 论坛高频帖",
     "severity": "高",
-    "commands": "docker logs <php容器>；php -m",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker exec <php容器> php -i | grep -E 'session.save_path|session.save_handler'；docker exec <php容器> ls -ld <session目录>；curl -i -c /tmp/c.txt http://127.0.0.1:8000/<登录接口>（看 Set-Cookie）",
+    "verify": "登录后带 cookie 访问受保护页保持登录态，多容器下换容器也不掉线"
    },
    {
     "symptom": "中文乱码",
     "cause": "编码不一致",
     "fix": "全链路 utf8mb4：库、表、连接、页面",
-    "source": "国内论坛",
+    "source": "php.net 官方手册《mbstring》与 MySQL 字符集章节 / 国内开发者论坛高频帖",
     "severity": "中",
-    "commands": "docker logs <php容器>；php -m",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker exec <php容器> php -i | grep -E 'default_charset|mbstring'；curl -sI http://127.0.0.1:8000/ | grep -i content-type；mysql -e \"SHOW VARIABLES LIKE 'character%';\"（在 db 容器内）",
+    "verify": "页面与数据库存取中文/emoji 均完整，响应头 charset=utf-8"
    },
    {
-    "symptom": "文件上传失败",
-    "cause": "upload_max_filesize 太小",
-    "fix": "php.ini 调 upload_max_filesize/post_max_size，nginx client_max_body_size",
-    "source": "StackOverflow",
+    "symptom": "文件上传失败（小文件也失败/表单提交无反应）",
+    "cause": "表单没加 enctype=multipart/form-data、上传目录无写权限，或 file_uploads 关闭——与大小超限（413）不同",
+    "fix": "表单加 enctype；查 upload_tmp_dir 与目标目录权限；php -i 确认 file_uploads=On；先看 $_FILES 的 error 码再对症",
+    "source": "php.net 官方手册《Handling file uploads》error 码章节 / StackOverflow 高票主题 php file upload fails",
     "severity": "中",
-    "commands": "docker logs <php容器>；php -m",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "grep -rn 'enctype' . --include='*.php' --include='*.html'；docker exec <php容器> php -i | grep -E 'file_uploads|upload_tmp_dir'；docker logs <php容器> --tail=50 | grep -i upload",
+    "verify": "小文件上传成功且 $_FILES error=0，文件落到目标目录"
    },
    {
     "symptom": "ThinkPHP 404 路由找不到",
     "cause": "伪静态没配，PATH_INFO 没传",
     "fix": "nginx 配 try_files 转 index.php",
-    "source": "ThinkPHP 社区",
+    "source": "doc.thinkphp.cn 官方文档 URL 路由/伪静态章节 / ThinkPHP 社区高频帖",
     "severity": "中",
-    "commands": "docker logs <php容器>；php -m",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "curl -i http://127.0.0.1:8001/<不存在的路由> 与 /<已有路由> 对比；docker exec <nginx容器> nginx -T | grep -A3 try_files；docker logs <nginx容器> --tail=50",
+    "verify": "已有路由返回 200，不存在的路由返回框架 404 页而非 nginx 404"
    },
    {
     "symptom": "Call to undefined function xxx() 扩展缺失",
     "cause": "镜像没装对应扩展如 gd/redis/pdo_mysql",
     "fix": "Dockerfile 里 docker-php-ext-install 或 pecl install 后启用",
-    "source": "PHP 官方镜像文档",
+    "source": "hub.docker.com 官方 php 镜像文档 docker-php-ext-install 章节",
     "severity": "高",
     "commands": "php -m | grep -i gd；php -r \"var_dump(extension_loaded('gd'));\"",
     "verify": "php -m 能看到扩展且页面不再报错"
@@ -3062,7 +3062,7 @@
     "symptom": "上传大文件 413 或 $_FILES 为空",
     "cause": "nginx client_max_body_size 与 php upload_max_filesize/post_max_size 三处有一处小",
     "fix": "三处都调大并 reload，post_max_size 要大于 upload_max_filesize",
-    "source": "Nginx/PHP 论坛常见帖",
+    "source": "nginx.org client_max_body_size + php.net 文件上传配置章节 / 论坛高频帖",
     "severity": "中",
     "commands": "nginx -T | grep client_max；php -i | grep -E 'upload_max|post_max'",
     "verify": "传目标大小文件成功入库"
@@ -3071,7 +3071,7 @@
     "symptom": "Composer 依赖装一半失败/版本冲突",
     "cause": "PHP 版本与包要求不符或镜像源慢",
     "fix": "先看 composer.json 的 php 约束与容器 php -v 对齐，换国内镜像源",
-    "source": "Composer 官方文档",
+    "source": "getcomposer.org 官方文档《Troubleshooting》章节",
     "severity": "中",
     "commands": "php -v；composer diagnose",
     "verify": "composer install 完整跑完生成 vendor/autoload.php"
@@ -3080,7 +3080,7 @@
     "symptom": "页面偶发 502，php-fpm 日志报 pool 满",
     "cause": "pm.max_children 太小或慢请求占满进程池",
     "fix": "按内存调 max_children，查慢日志定位慢接口",
-    "source": "php-fpm 官方文档",
+    "source": "php.net 官方手册《FPM》pm.max_children 章节",
     "severity": "高",
     "commands": "docker logs <php容器>；grep pm. www.conf",
     "verify": "压测不再 502，fpm 状态页进程数有余量"
@@ -3098,7 +3098,7 @@
     "symptom": "改了代码不生效，像有缓存",
     "cause": "OPcache 缓存旧字节码（validate_timestamps=0 时不查源文件变化）或挂载目录不对",
     "fix": "开发环境设 opcache.validate_timestamps=1（=0 是不查文件变化、改代码不生效，生产才用 0 提速并靠重启/部署刷新）；或重启 php-fpm 清缓存；先确认挂载目录对",
-    "source": "PHP 官方文档",
+    "source": "php.net 官方手册《OPcache》validate_timestamps 章节",
     "severity": "中",
     "commands": "php -i | grep opcache；docker restart <php容器>",
     "verify": "改一行输出立刻在页面可见"
@@ -3107,7 +3107,7 @@
     "symptom": "定时任务/队列没人消费，订单状态不更新",
     "cause": "只部署了 web 容器，worker 容器没起或挂了",
     "fix": "队列 worker 单独容器并设重启策略，看其日志",
-    "source": "Laravel/ThinkPHP 官方文档",
+    "source": "laravel.com / doc.thinkphp.cn 官方文档队列 worker 章节",
     "severity": "高",
     "commands": "docker ps；docker logs <worker容器>",
     "verify": "投递一条测试任务被消费完成"
@@ -3474,64 +3474,64 @@
   "color": "#00add8",
   "troubleshooting": [
    {
-    "symptom": "go.mod 找不到依赖/下载慢",
-    "cause": "模块代理网络问题",
-    "fix": "设 GOPROXY=https://goproxy.cn,direct",
-    "source": "国内 Go 社区",
+    "symptom": "go.mod 里 replace/私有仓库依赖拉不下来",
+    "cause": "私有仓库需鉴权或 GOPRIVATE 没配，代理也拉不到私有模块",
+    "fix": "私有模块设 GOPRIVATE=<域名> 直连并配 git 凭据（SSH key/令牌）；本地联调可用 replace 指向本地路径，上线前去掉",
+    "source": "go.dev 官方文档《Module proxies》与 GOPRIVATE 章节 / 国内 Go 社区高频帖",
     "severity": "中",
-    "commands": "docker logs <容器>；go vet ./...",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "go env GOPROXY GOPRIVATE；go mod download -x 2>&1 | head -30（看卡在哪个模块）；grep -n replace go.mod",
+    "verify": "go mod download 全部成功，go build 通过且 go.sum 有对应校验行"
    },
    {
     "symptom": "undefined: xxx",
     "cause": "包没导入或大小写未导出",
     "fix": "检查 import 与首字母大写导出规则",
-    "source": "StackOverflow",
+    "source": "go.dev 官方文档《Exported identifiers》导出规则 / StackOverflow 高票主题 undefined go",
     "severity": "中",
-    "commands": "docker logs <容器>；go vet ./...",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "go build ./... 2>&1 | head（看 undefined 位置）；grep -rn 'func <名字>\\|var <名字>' . --include='*.go'；head -20 <报错文件>.go（看 import）",
+    "verify": "go build 与 go vet 均无报错"
    },
    {
     "symptom": "goroutine 泄漏内存涨",
     "cause": "channel 阻塞没人收",
     "fix": "用 context 取消，发送方 select 超时",
-    "source": "Go 论坛",
+    "source": "go.dev 官方文档《context》取消传播章节 / Go 社区 goroutine leak 讨论帖",
     "severity": "中",
-    "commands": "docker logs <容器>；go vet ./...",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "curl -s http://127.0.0.1:<端口>/debug/pprof/goroutine?debug=1 | head -40（需引入 net/http/pprof）；docker stats --no-stream <容器>（看内存趋势）",
+    "verify": "压测/长跑后 goroutine 数回落到基线，内存不再单调上涨"
    },
    {
     "symptom": "map 并发读写 panic",
     "cause": "map 不是并发安全",
     "fix": "加 sync.Mutex 或用 sync.Map（并发 map 读写是 fatal error，recover 也救不回来，必须防并发）",
-    "source": "StackOverflow 高票",
+    "source": "go.dev 官方文档《Race Detector》章节 / StackOverflow 高票主题 concurrent map writes",
     "severity": "中",
-    "commands": "docker logs <容器>；go vet ./...",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "go run -race . 或 go test -race ./...（竞态检测）；docker logs <容器> --tail=50 | grep -i 'concurrent map'",
+    "verify": "-race 跑并发用例无 DATA RACE 报告，压测不再 fatal"
    },
    {
     "symptom": "HTTP 服务端口占用",
     "cause": "旧进程没退",
     "fix": "查占用进程，优雅关闭 Shutdown",
-    "source": "Go 论坛",
+    "source": "pkg.go.dev net/http Server.Shutdown 文档 / Go 社区高频帖",
     "severity": "中",
-    "commands": "docker logs <容器>；go vet ./...",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "ss -lntp | grep :<端口>；lsof -i :<端口>（看占用进程名）；grep -rn 'ListenAndServe\\|Shutdown' *.go（看有没有优雅关闭）",
+    "verify": "旧进程退出后新服务能绑端口，Ctrl+C/停止信号后端口立即释放"
    },
    {
-    "symptom": "交叉编译后客户机跑不了",
-    "cause": "架构不对 arm64/amd64",
-    "fix": "GOOS/GOARCH 对准目标机再 build",
-    "source": "StackOverflow",
+    "symptom": "交叉编译后客户机能启动但连不上数据库/证书报错",
+    "cause": "CGO_ENABLED=1 时动态链接 glibc，客户机 libc 版本不同；或 alpine 镜像缺 ca-certificates",
+    "fix": "纯 Go 项目 CGO_ENABLED=0 静态编译；镜像里装 ca-certificates；先 ldd 看是不是动态链接",
+    "source": "go.dev 官方文档《Cgo》与交叉编译章节 / StackOverflow 高票主题 exec format 与 glibc",
     "severity": "中",
-    "commands": "docker logs <容器>；go vet ./...",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "file ./app；ldd ./app（not a dynamic executable 为静态）；docker exec <容器> ls /etc/ssl/certs/ca-certificates.crt",
+    "verify": "客户机/容器内启动且 HTTPS/数据库连接正常，ldd 显示静态或依赖齐全"
    },
    {
     "symptom": "go mod download 慢/超时，GOPROXY 问题",
     "cause": "默认代理在国内连通差",
     "fix": "设 GOPROXY=https://goproxy.cn,direct 并提交固定 go.sum（校验失败先核来源，不要 tidy 接受新哈希）",
-    "source": "Go 官方文档/国内论坛",
+    "source": "go.dev 官方文档《Module proxies》GOPROXY 章节 / 国内 Go 社区高频帖",
     "severity": "中",
     "commands": "go env GOPROXY；go mod download",
     "verify": "依赖下载完成 go build 通过"
@@ -3540,7 +3540,7 @@
     "symptom": "编译报 imported and not used",
     "cause": "导入包没使用，Go 严格报错",
     "fix": "删掉无用导入或用 _ 占位（仅副作用导入）",
-    "source": "Go 官方文档",
+    "source": "go.dev 官方文档《Go modules》导入规则",
     "severity": "低",
     "commands": "go vet ./...",
     "verify": "go build 无报错"
@@ -3558,7 +3558,7 @@
     "symptom": "HTTP 客户端连接越来越多不释放",
     "cause": "resp.Body 没 Close 或没读完",
     "fix": "defer resp.Body.Close() 并 io.Copy(io.Discard, resp.Body)",
-    "source": "Go 官方文档",
+    "source": "pkg.go.dev net/http Response Body 关闭说明",
     "severity": "高",
     "commands": "ss -tnp | wc -l；grep -rn Body.Close *.go",
     "verify": "压测后连接数回落"
@@ -3567,7 +3567,7 @@
     "symptom": "交叉编译二进制在客户机 exec format error",
     "cause": "GOOS/GOARCH 与客户机架构不一致",
     "fix": "按目标机设 GOOS=linux GOARCH=amd64/arm64 重新编译",
-    "source": "Go 官方文档",
+    "source": "go.dev 官方文档交叉编译 GOOS/GOARCH 章节",
     "severity": "中",
     "commands": "file ./app；uname -m",
     "verify": "客户机 ./app 能启动"
@@ -3585,7 +3585,7 @@
     "symptom": "channel 死锁 fatal error: all goroutines are asleep",
     "cause": "发送方等接收方、接收方等发送方互相等",
     "fix": "理清谁关闭 channel，带缓冲或 select 超时兜底",
-    "source": "Go 官方文档",
+    "source": "go.dev 官方文档《Channels》死锁说明",
     "severity": "高",
     "commands": "docker logs <容器> | grep -A5 deadlock",
     "verify": "程序跑完正常退出无 fatal"
@@ -3603,7 +3603,7 @@
     "symptom": "go.sum 校验失败 checksum mismatch",
     "cause": "依赖被改或代理缓存污染",
     "fix": "先停：checksum mismatch 可能是依赖被篡改/代理缓存污染，不要直接 go mod tidy 接受新哈希。核对官方来源与版本、清模块缓存后用可信 GOPROXY/GOSUMDB 重新下载校验；确认是自己有意升级依赖才 tidy 更新 go.sum，勿手改",
-    "source": "Go 官方文档",
+    "source": "go.dev 官方文档《Module authentication》go.sum 校验章节",
     "severity": "中",
     "commands": "go mod verify；go env GOPROXY GOSUMDB；go clean -modcache 后 go mod download",
     "verify": "verify 输出 all modules verified"
@@ -4000,82 +4000,82 @@
   ],
   "troubleshooting": [
    {
-    "symptom": "502 Bad Gateway",
-    "cause": "后端没活/端口错/超时",
-    "fix": "curl 后端端口验活，查 error.log，调 proxy_connect_timeout",
-    "source": "StackOverflow 高票",
+    "symptom": "502 且 error.log 报 upstream prematurely closed connection",
+    "cause": "后端进程崩溃/被杀或响应中途断开，nginx 连上了但没拿到完整响应——与连不上（111）不同",
+    "fix": "查后端日志与 OOM 记录；后端加崩溃重启策略；大响应查后端超时与缓冲区",
+    "source": "nginx.org 官方文档 ngx_http_proxy_module 错误处理 / StackOverflow 高票主题 upstream prematurely closed",
     "severity": "高",
-    "commands": "nginx -t；tail -50 error.log",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "tail -50 error.log | grep upstream；docker logs <后端容器> --tail=80；dmesg | grep -i oom（宿主机）；curl -v http://127.0.0.1:<后端端口>/",
+    "verify": "压测/复现请求返回 200，error log 不再新增 prematurely closed"
    },
    {
     "symptom": "413 Request Entity Too Large",
     "cause": "上传大小超限",
     "fix": "client_max_body_size 100m;",
-    "source": "StackOverflow",
+    "source": "nginx.org 官方文档 client_max_body_size 指令 / StackOverflow 高票主题 413 nginx",
     "severity": "中",
-    "commands": "nginx -t；tail -50 error.log",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "curl -i -F file=@<大文件> http://127.0.0.1:<端口>/upload（确认 413）；nginx -T | grep -n client_max_body_size（看生效值与所在层级）",
+    "verify": "目标大小文件上传成功，超限文件仍被 413 拒绝（上限生效）"
    },
    {
     "symptom": "改配置不生效",
     "cause": "没 reload 或改错文件",
     "fix": "nginx -t 后 nginx -s reload，确认 include 路径",
-    "source": "Nginx 论坛",
+    "source": "nginx.org 官方文档《Command-line parameters》reload 章节 / Nginx 社区高频帖",
     "severity": "中",
-    "commands": "nginx -t；tail -50 error.log",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "nginx -t；nginx -T | head -60（看实际加载的配置与 include 路径）；ps aux | grep nginx（master 进程启动时间）",
+    "verify": "改一处可见响应头/页面标记，reload 后 curl 能看到新值"
    },
    {
     "symptom": "静态文件 404",
     "cause": "root 路径或 try_files 不对",
     "fix": "核对 root 实际目录与文件权限",
-    "source": "StackOverflow",
+    "source": "nginx.org 官方文档《Serving Static Content》root/try_files 章节 / StackOverflow 高票主题 nginx static 404",
     "severity": "中",
-    "commands": "nginx -t；tail -50 error.log",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "nginx -T | grep -A5 'location /'（看 root/try_files）；ls -l <root目录>/<文件>（文件在不在、权限）；tail -20 error.log | grep 'No such file'",
+    "verify": "curl -I 静态文件返回 200，error log 不再报文件不存在"
    },
    {
     "symptom": "HTTPS 证书过期",
     "cause": "certbot 没自动续",
     "fix": "确认 certbot renew 的 systemd timer/cron 在跑（不是装了 certbot 就自动续），监控到期提前报警",
-    "source": "Let's Encrypt 社区",
+    "source": "letsencrypt.org 官方文档《Renewal》自动续期章节 / Let's Encrypt 社区高频帖",
     "severity": "中",
-    "commands": "nginx -t；tail -50 error.log",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "echo | openssl s_client -connect <域名>:443 -servername <域名> 2>/dev/null | openssl x509 -noout -dates；systemctl status certbot.timer（或 crontab -l | grep certbot）",
+    "verify": "证书 notAfter 为未来日期且浏览器无警告，certbot renew --dry-run 成功"
    },
    {
-    "symptom": "反向代理后拿到的是 nginx IP",
-    "cause": "没传真实 IP 头",
-    "fix": "proxy_set_header X-Real-IP $remote_addr",
-    "source": "StackOverflow",
+    "symptom": "后端日志里客户端 IP 全是 nginx 容器 IP",
+    "cause": "proxy_set_header X-Real-IP/X-Forwarded-For 没传，后端只能看到直连的 nginx",
+    "fix": "location 里加 proxy_set_header X-Real-IP $remote_addr 与 X-Forwarded-For $proxy_add_x_forwarded_for；后端框架开 trust proxy 并只信自家代理",
+    "source": "nginx.org 官方文档 ngx_http_proxy_module proxy_set_header / StackOverflow 高票主题 nginx real ip",
     "severity": "中",
-    "commands": "nginx -t；tail -50 error.log",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "nginx -T | grep -i 'proxy_set_header'；curl -s http://127.0.0.1:<端口>/<回显IP接口>；tail -5 access.log",
+    "verify": "后端日志/回显接口显示真实客户端 IP 而非容器 IP"
    },
    {
     "symptom": "域名访问跳到别的站",
     "cause": "server_name 冲突/默认站",
     "fix": "每站写明 server_name，default_server 指定兜底",
-    "source": "Nginx 论坛",
+    "source": "nginx.org 官方文档《Server names》虚拟主机章节 / Nginx 社区高频帖",
     "severity": "中",
-    "commands": "nginx -t；tail -50 error.log",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "nginx -T | grep -n 'server_name\\|listen'（看冲突与 default_server）；curl -v -H 'Host: <域名>' http://127.0.0.1/（绕 DNS 测虚拟主机）",
+    "verify": "带正确 Host 返回本站内容，陌生 Host 落到预期兜底站"
    },
    {
     "symptom": "长连接/大文件下载中断",
     "cause": "proxy_read_timeout 太短",
     "fix": "按场景调大超时，关 proxy_buffering",
-    "source": "GitHub issues",
+    "source": "nginx.org 官方文档 proxy_read_timeout/proxy_buffering 指令 / nginx GitHub issues",
     "severity": "中",
-    "commands": "nginx -t；tail -50 error.log",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "nginx -T | grep -E 'proxy_read_timeout|proxy_buffering|send_timeout'；curl -o /dev/null -w '%{time_total} %{size_download}' http://127.0.0.1:<端口>/<大文件>",
+    "verify": "大文件完整下载字节数与源文件一致，长连接保持到业务结束"
    },
    {
     "symptom": "502 且 error.log 报 connect() failed (111)",
     "cause": "后端没起或端口写错，nginx 连不上 upstream",
     "fix": "先 curl 后端端口确认活着，再核对 proxy_pass 地址端口",
-    "source": "Nginx 官方文档",
+    "source": "nginx.org 官方文档 ngx_http_proxy_module proxy_pass 章节",
     "severity": "高",
     "commands": "curl -i 127.0.0.1:<后端端口>；tail error.log",
     "verify": "直连后端 200 且经 nginx 200"
@@ -4084,7 +4084,7 @@
     "symptom": "504 Gateway Timeout 接口慢",
     "cause": "后端处理超过 proxy_read_timeout",
     "fix": "先优化后端慢接口，确需长耗时再调大超时并异步化",
-    "source": "Nginx 官方文档",
+    "source": "nginx.org 官方文档 proxy_read_timeout 指令",
     "severity": "高",
     "commands": "grep proxy_ nginx.conf；time curl 接口",
     "verify": "接口在超时内返回或转异步任务"
@@ -4093,7 +4093,7 @@
     "symptom": "证书续期后浏览器仍报不安全",
     "cause": "nginx 还在用旧证书路径或没 reload",
     "fix": "核对 ssl_certificate 路径，nginx -t 后 reload",
-    "source": "Let's Encrypt 官方文档",
+    "source": "letsencrypt.org 官方文档《Renewal》续期章节",
     "severity": "高",
     "commands": "openssl x509 -in cert.pem -noout -dates；nginx -t",
     "verify": "浏览器证书日期为新有效期"
@@ -4111,7 +4111,7 @@
     "symptom": "websocket 连接断开/握手失败",
     "cause": "没透传 Upgrade/Connection 头",
     "fix": "proxy_set_header Upgrade $http_upgrade; Connection upgrade",
-    "source": "Nginx 官方文档",
+    "source": "nginx.org 官方文档《WebSocket proxying》章节",
     "severity": "中",
     "commands": "grep -A3 location nginx.conf",
     "verify": "ws 握手 101 且长连不断"
@@ -4120,7 +4120,7 @@
     "symptom": "访问日志里全是 127.0.0.1 看不到真实 IP",
     "cause": "前面还有一层代理没透传 X-Forwarded-For，或后端误信客户端伪造的 XFF",
     "fix": "每层可信代理都追加 X-Forwarded-For（$proxy_add_x_forwarded_for）；后端只信任自家代理链追加的段，客户端自带的 XFF 头可伪造，不能直接取首值鉴权",
-    "source": "Nginx 官方文档",
+    "source": "nginx.org 官方文档 ngx_http_realip_module / X-Forwarded-For 说明",
     "severity": "中",
     "commands": "tail access.log；grep X-Forwarded nginx.conf",
     "verify": "日志出现真实客户端 IP"
@@ -4587,79 +4587,79 @@
     "symptom": "Can't connect to MySQL server",
     "cause": "服务没起/端口/账号 host 限制",
     "fix": "查容器状态日志，账号 host 是否与来源匹配（生产收窄网段、别用 % 任意来源），防火墙",
-    "source": "StackOverflow 高票",
+    "source": "dev.mysql.com 官方文档《Can't connect to MySQL server》故障章节 / StackOverflow 高票主题",
     "severity": "中",
-    "commands": "SHOW PROCESSLIST; SHOW ENGINE INNODB STATUS;",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker ps -a | grep mysql（容器是否 Up）；docker logs <mysql容器> --tail=80；ss -lntp | grep 3306；nc -vz 127.0.0.1 3306",
+    "verify": "mysql -h127.0.0.1 -P3306 -u<账号> -p -e 'SELECT 1' 成功返回"
    },
    {
     "symptom": "Access denied for user",
     "cause": "密码错或授权 host 不匹配",
     "fix": "核对账号@host 授权，重置密码",
-    "source": "MySQL 论坛",
+    "source": "dev.mysql.com 官方文档《Access denied》与账号 host 匹配章节 / MySQL 社区高频帖",
     "severity": "中",
-    "commands": "SHOW PROCESSLIST; SHOW ENGINE INNODB STATUS;",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker exec <mysql容器> mysql -uroot -p -e \"SELECT user,host FROM mysql.user;\"；docker logs <mysql容器> --tail=30 | grep -i 'access denied'",
+    "verify": "用应用账号从应用来源连接成功，错误密码仍被拒绝"
    },
    {
-    "symptom": "中文存进去变问号",
-    "cause": "字符集不是 utf8mb4",
-    "fix": "库表连接全改 utf8mb4",
-    "source": "国内论坛",
+    "symptom": "中文存进去变问号（连接层字符集问题）",
+    "cause": "表是 utf8mb4 但连接/客户端字符集是 latin1，写入时已被转坏——与表字符集不对（emoji 存不进）是两层问题",
+    "fix": "连接串加 charset=utf8mb4（或 SET NAMES utf8mb4）；已变问号的旧数据无法靠改字符集还原，需从源头重导",
+    "source": "dev.mysql.com 官方文档《Connection Character Sets》章节 / 国内开发者论坛高频帖",
     "severity": "中",
-    "commands": "SHOW PROCESSLIST; SHOW ENGINE INNODB STATUS;",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "SHOW VARIABLES LIKE 'character_set_client'; SHOW CREATE TABLE <表>;（在 mysql 客户端内对比两层）",
+    "verify": "新写入中文读回完整；旧问号数据已确认需重导而非改设置能救"
    },
    {
-    "symptom": "查询越来越慢",
-    "cause": "没索引或全表扫描",
-    "fix": "EXPLAIN 看 type/key，给条件列加索引",
-    "source": "StackOverflow",
+    "symptom": "查询越来越慢（数据量涨了之后）",
+    "cause": "表数据量增长后原执行计划不再合适，或统计信息过期、碎片多",
+    "fix": "EXPLAIN 看 rows 与 key；ANALYZE TABLE 更新统计；必要时加复合索引覆盖过滤+排序",
+    "source": "dev.mysql.com 官方文档《EXPLAIN》与索引优化章节 / StackOverflow 高票主题 mysql slow query",
     "severity": "中",
-    "commands": "SHOW PROCESSLIST; SHOW ENGINE INNODB STATUS;",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "EXPLAIN SELECT ...; SHOW TABLE STATUS LIKE '<表>'; SELECT COUNT(*) FROM <表>;",
+    "verify": "同查询耗时回到可接受范围，EXPLAIN rows 明显下降"
    },
    {
-    "symptom": "Too many connections",
-    "cause": "连接没释放/上限太小",
-    "fix": "查连接池配置，调 max_connections 治标",
-    "source": "MySQL 论坛",
+    "symptom": "Too many connections 且 processlist 里大量 Sleep 连接",
+    "cause": "应用连接池过大/多实例叠加，或 wait_timeout 太长 Sleep 连接不回收——先分清是泄漏还是配置叠加",
+    "fix": "按实例数×池大小算总连接对齐 max_connections；调小 wait_timeout；连接池设最大生命周期",
+    "source": "dev.mysql.com 官方文档《Too many connections》章节 / MySQL 社区高频帖",
     "severity": "中",
-    "commands": "SHOW PROCESSLIST; SHOW ENGINE INNODB STATUS;",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "SHOW PROCESSLIST; SHOW VARIABLES LIKE 'max_connections'; SHOW STATUS LIKE 'Threads_connected'; SHOW VARIABLES LIKE 'wait_timeout';",
+    "verify": "高峰 Threads_connected 有余量，Sleep 连接数回落"
    },
    {
-    "symptom": "主从延迟",
-    "cause": "大事务/单线程回放",
-    "fix": "拆小事务，并行复制",
-    "source": "DBA 社区",
+    "symptom": "主从延迟且从库 SQL 线程报错停了",
+    "cause": "复制冲突（主键重复/表不存在）导致 SQL 线程停止，不是单纯慢",
+    "fix": "先看 Last_SQL_Error 定位冲突；修复数据或用 GTID/跳过事务前先备份并确认一致性，不要无脑跳过",
+    "source": "dev.mysql.com 官方文档《Replication》故障处理章节 / DBA 社区案例帖",
     "severity": "中",
-    "commands": "SHOW PROCESSLIST; SHOW ENGINE INNODB STATUS;",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "SHOW REPLICA STATUS\\G（看 Replica_SQL_Running 与 Last_SQL_Error）",
+    "verify": "Replica_IO/SQL_Running 均为 Yes，Seconds_Behind_Source 回落到秒级"
    },
    {
-    "symptom": "磁盘满了 MySQL 起不来",
-    "cause": "binlog/日志吃满",
-    "fix": "设 binlog_expire_logs_seconds 自动过期；手动清用 PURGE BINARY LOGS TO/BEFORE（先确认从库已复制、备份与时间点恢复不再需要这些 binlog，删早了主从断裂且无法按时间点恢复），不要直接 rm binlog 文件",
-    "source": "StackOverflow",
+    "symptom": "磁盘满了 MySQL 起不来（数据目录/临时文件占满）",
+    "cause": "数据文件、undo、临时表或慢日志占满，不全是 binlog",
+    "fix": "du 分目录找大户；清临时文件与过期日志；扩容并设磁盘告警；不要直接删 ibdata/ib_logfile",
+    "source": "dev.mysql.com 官方文档《Binary Logging》与磁盘空间章节 / StackOverflow 高票主题 mysql disk full",
     "severity": "高",
-    "commands": "SHOW PROCESSLIST; SHOW ENGINE INNODB STATUS;",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "df -h；du -sh /var/lib/mysql/* | sort -h | tail；docker logs <mysql容器> --tail=50（宿主机先看，库起不来时 SHOW 命令用不了）",
+    "verify": "df 有余量，MySQL 启动成功且 SELECT 1 正常"
    },
    {
     "symptom": "mysqldump 恢复报错",
     "cause": "版本/权限/字符集",
     "fix": "同版本导出（InnoDB 加 --single-transaction，备份先写临时文件成功再覆盖，防失败截断旧备份），恢复前建库设字符集",
-    "source": "MySQL 论坛",
+    "source": "dev.mysql.com 官方文档《mysqldump》备份恢复章节 / MySQL 社区高频帖",
     "severity": "中",
-    "commands": "SHOW PROCESSLIST; SHOW ENGINE INNODB STATUS;",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "head -20 <备份>.sql（看版本与字符集头）；mysql --version；ls -lh <备份>.sql；docker logs <mysql容器> --tail=30",
+    "verify": "恢复到测试库成功，抽查表行数与源库一致"
    },
    {
     "symptom": "Too many connections 连接数打满",
     "cause": "应用连接不释放或 max_connections 太小",
     "fix": "查 processlist 找泄漏连接，应用开连接池并设上限",
-    "source": "MySQL 官方文档",
+    "source": "dev.mysql.com 官方文档《Too many connections》与连接管理章节",
     "severity": "高",
     "commands": "SHOW PROCESSLIST; SHOW VARIABLES LIKE 'max_connections';",
     "verify": "连接数回落且新连接可建"
@@ -4668,7 +4668,7 @@
     "symptom": "查询慢 EXPLAIN 显示全表扫描",
     "cause": "WHERE 字段没索引或索引失效（函数/隐式转换）",
     "fix": "给过滤字段加索引，避免对索引列套函数",
-    "source": "MySQL 官方文档",
+    "source": "dev.mysql.com 官方文档《EXPLAIN》执行计划章节",
     "severity": "高",
     "commands": "EXPLAIN SELECT ...; SHOW INDEX FROM t;",
     "verify": "EXPLAIN 走索引 rows 明显下降"
@@ -4677,7 +4677,7 @@
     "symptom": "死锁 Deadlock found 事务被回滚",
     "cause": "两事务交叉更新行顺序不一致",
     "fix": "统一更新顺序、缩短事务，应用对死锁重试",
-    "source": "MySQL 官方文档",
+    "source": "dev.mysql.com 官方文档《InnoDB Deadlocks》死锁章节",
     "severity": "高",
     "commands": "SHOW ENGINE INNODB STATUS;",
     "verify": "并发更新不再报死锁或自动重试成功"
@@ -4686,7 +4686,7 @@
     "symptom": "中文变问号/emoji 存不进去",
     "cause": "字符集不是 utf8mb4，emoji 需 4 字节",
     "fix": "库表列统一 utf8mb4，连接字符集同步",
-    "source": "MySQL 官方文档",
+    "source": "dev.mysql.com 官方文档《utf8mb4 Character Set》章节",
     "severity": "中",
     "commands": "SHOW CREATE TABLE t; SHOW VARIABLES LIKE 'character%';",
     "verify": "存 emoji 读回完整"
@@ -4695,7 +4695,7 @@
     "symptom": "磁盘满 MySQL 起不来/binlog 占满",
     "cause": "binlog/慢日志无限增长",
     "fix": "设 binlog_expire_logs_seconds 自动过期，清理后扩容监控磁盘；手动 PURGE BINARY LOGS 前确认从库已追上且备份恢复不需要，勿直接删文件",
-    "source": "MySQL 官方文档",
+    "source": "dev.mysql.com 官方文档《Binary Logging》binlog 过期章节",
     "severity": "高",
     "commands": "df -h；SHOW BINARY LOGS;",
     "verify": "df 有余量且 MySQL 正常启动"
@@ -4704,7 +4704,7 @@
     "symptom": "主从延迟 Seconds_Behind_Source 很大（旧名 Seconds_Behind_Master）",
     "cause": "大事务/DDL 或从库单线程回放慢",
     "fix": "拆大事务，开并行复制，读走主库兜底关键数据",
-    "source": "MySQL 官方文档",
+    "source": "dev.mysql.com 官方文档《Replication》延迟监控章节",
     "severity": "中",
     "commands": "SHOW REPLICA STATUS\\G（8.0.22+；旧版 SHOW SLAVE STATUS）",
     "verify": "延迟回落到秒级"
@@ -4713,7 +4713,7 @@
     "symptom": "误删数据要恢复",
     "cause": "无备份或备份没验证过",
     "fix": "用最近全备+binlog 按时间点恢复（前提是 binlog 没被 PURGE 删掉，清理 binlog 前先确认恢复窗口），先在测试库演练",
-    "source": "MySQL 官方文档",
+    "source": "dev.mysql.com 官方文档《Point-in-Time Recovery》时间点恢复章节",
     "severity": "高",
     "commands": "ls -lh 备份目录；mysqlbinlog --stop-datetime=...",
     "verify": "恢复库抽查数据完整"
@@ -5084,70 +5084,70 @@
     "symptom": "连接被拒绝",
     "cause": "服务没起/端口不通/密码不对；protected-mode 只在无密码且未绑地址时拒绝非本机连接，是保护机制不是故障本身",
     "fix": "先查容器状态与监听、密码；本机外连不上再看 protected-mode/bind/requirepass，不要图省事直接关 protected-mode 裸奔公网",
-    "source": "StackOverflow",
+    "source": "redis.io 官方文档《Security》protected-mode 章节 / StackOverflow 高票主题 redis connection refused",
     "severity": "中",
-    "commands": "INFO；SLOWLOG GET 10",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker ps -a | grep redis；docker logs <redis容器> --tail=50；ss -lntp | grep 6379；nc -vz 127.0.0.1 6379（连不上时 INFO 用不了，先在宿主机查）",
+    "verify": "redis-cli -h 127.0.0.1 -a <密码> ping 返回 PONG"
    },
    {
-    "symptom": "内存打满被驱逐",
-    "cause": "达到 maxmemory 后按淘汰策略驱逐（没设 maxmemory 时不会驱逐、会吃光内存被系统 OOM 杀）；策略为 noeviction 时写入直接报错",
-    "fix": "按用途设 maxmemory + 策略（纯缓存 allkeys-lru；不能丢数据 noeviction 并扩容/拆分），查大 key 与无过期 key",
-    "source": "Redis 论坛",
+    "symptom": "内存打满且写入报 OOM command not allowed",
+    "cause": "淘汰策略是 noeviction（或没设 maxmemory 吃光机器内存），与 allkeys-lru 驱逐是两种表现",
+    "fix": "先确认策略再决定：纯缓存改 allkeys-lru；不能丢数据就扩容/拆分并给 key 设 TTL；不要只调大 maxmemory 不看机器内存",
+    "source": "redis.io 官方文档《Key eviction》淘汰策略章节 / Redis 社区高频帖",
     "severity": "高",
-    "commands": "INFO；SLOWLOG GET 10",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "redis-cli INFO memory | grep -E 'used_memory|maxmemory'; redis-cli CONFIG GET maxmemory-policy; free -h（宿主机）",
+    "verify": "写入不再报 OOM，used_memory 稳定在 maxmemory 内"
    },
    {
     "symptom": "缓存穿透打穿数据库",
     "cause": "查不存在数据不缓存",
     "fix": "空值缓存+布隆过滤",
-    "source": "面试/社区高频",
+    "source": "redis.io 官方文档《Caching》缓存穿透说明 / 社区缓存高频面试与实战帖",
     "severity": "中",
-    "commands": "INFO；SLOWLOG GET 10",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "redis-cli INFO stats | grep -E 'keyspace_hits|keyspace_misses'; redis-cli --scan --pattern '<不存在的key前缀>*' | head；查数据库慢日志里同一 id 的重复查询",
+    "verify": "查不存在 id 时数据库只被打一次，后续走空值缓存/布隆拦截"
    },
    {
     "symptom": "热 key 过期瞬间雪崩式请求",
     "cause": "击穿",
     "fix": "逻辑过期/互斥锁重建",
-    "source": "社区高频",
+    "source": "redis.io 官方文档《Distributed locks》互斥重建说明 / 社区缓存击穿实战帖",
     "severity": "中",
-    "commands": "INFO；SLOWLOG GET 10",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "redis-cli TTL <热key>; redis-cli INFO stats | grep instantaneous_ops_per_sec; 查应用日志里同一 key 过期时刻的回源次数",
+    "verify": "热 key 过期时只有一个请求回源重建，其余等锁/读旧值，数据库无尖峰"
    },
    {
     "symptom": "分布式锁误删别人的锁",
     "cause": "释放时没校验标识",
     "fix": "Lua 脚本校验 value 再删",
-    "source": "StackOverflow",
+    "source": "redis.io 官方文档《Distributed locks》Redlock 与安全释放章节 / StackOverflow 高票主题 redis lock",
     "severity": "高",
-    "commands": "INFO；SLOWLOG GET 10",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "grep -rn 'DEL.*lock\\|del(' . --include='*.php' --include='*.py' --include='*.go'（找无校验释放）；redis-cli GET <锁key>（看 value 是否带唯一标识）",
+    "verify": "模拟锁过期被他人拿到后，旧持有者释放不会删掉新锁（Lua 校验 value）"
    },
    {
-    "symptom": "重启数据全丢",
-    "cause": "没开持久化/没挂卷",
-    "fix": "开 AOF，/data 挂命名卷",
-    "source": "Redis 论坛",
+    "symptom": "重启数据全丢（容器重建后）",
+    "cause": "/data 没挂命名卷，容器删了数据层一起没——与没开 AOF 是两件事，都要查",
+    "fix": "/data 挂命名卷并开 AOF；重建前先确认卷在 docker volume ls 里",
+    "source": "redis.io 官方文档《Persistence》与 docs.docker.com《Volumes》章节 / Redis 社区高频帖",
     "severity": "高",
-    "commands": "INFO；SLOWLOG GET 10",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "docker inspect <redis容器> --format '{{json .Mounts}}'; docker volume ls | grep redis; docker exec <redis容器> redis-cli CONFIG GET appendonly",
+    "verify": "SET 后 docker compose down 再 up（不带 -v），GET 还在"
    },
    {
-    "symptom": "大 key 删除阻塞",
-    "cause": "单个 key 太大同步删",
-    "fix": "UNLINK 异步删除，拆分大 key",
-    "source": "Redis 社区",
+    "symptom": "大 key 导致主从同步/持久化卡顿",
+    "cause": "单个大 key 让 RDB/AOF 重写与主从全量同步变慢，过期删除也阻塞——不只是手动删时卡",
+    "fix": "拆分大 key（hash 分片/按用户拆）；UNLINK 异步删；监控 fork 耗时与复制延迟",
+    "source": "redis.io 官方文档《Latency》大 key 与 fork 章节 / Redis 社区高频帖",
     "severity": "高",
-    "commands": "INFO；SLOWLOG GET 10",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "redis-cli --bigkeys; redis-cli INFO persistence | grep -E 'rdb_last_bgsave|aof_last'; redis-cli INFO replication | grep lag",
+    "verify": "拆分后 bgsave/复制延迟回落，PING 延迟无尖峰"
    },
    {
     "symptom": "内存打满 key 被驱逐，缓存命中率暴跌",
     "cause": "maxmemory 设小或大 key/无过期 key 堆积",
     "fix": "确认 maxmemory 与淘汰策略（纯缓存才 allkeys-lru；noeviction 会写报错、没设 maxmemory 会 OOM），key 都带 TTL，查大 key",
-    "source": "Redis 官方文档",
+    "source": "redis.io 官方文档《Key eviction》maxmemory 章节",
     "severity": "高",
     "commands": "INFO memory；redis-cli --bigkeys",
     "verify": "used_memory 稳定命中率回升"
@@ -5156,7 +5156,7 @@
     "symptom": "大 key 删除/过期瞬间阻塞",
     "cause": "删几十 MB 的 hash/list 单线程卡住",
     "fix": "UNLINK 异步删，大 key 拆小",
-    "source": "Redis 官方文档",
+    "source": "redis.io 官方文档《Latency》UNLINK 异步删除章节",
     "severity": "高",
     "commands": "redis-cli --bigkeys；MEMORY USAGE key",
     "verify": "删除时 PING 延迟不尖峰"
@@ -5165,7 +5165,7 @@
     "symptom": "持久化后重启数据还是丢",
     "cause": "只开 RDB 间隔太长或 AOF 没开/卷没挂",
     "fix": "开 AOF appendonly yes 并挂命名卷",
-    "source": "Redis 官方文档",
+    "source": "redis.io 官方文档《Persistence》AOF 章节",
     "severity": "高",
     "commands": "CONFIG GET appendonly；docker volume ls",
     "verify": "重启后 key 还在"
@@ -5174,7 +5174,7 @@
     "symptom": "连接数打满 maxclients",
     "cause": "客户端连接不释放或连接池过大",
     "fix": "查 CLIENT LIST，应用限连接池并设超时",
-    "source": "Redis 官方文档",
+    "source": "redis.io 官方文档《Clients》maxclients 章节",
     "severity": "中",
     "commands": "INFO clients；CLIENT LIST | head",
     "verify": "connected_clients 回落"
@@ -5183,7 +5183,7 @@
     "symptom": "缓存与数据库不一致读到旧数据",
     "cause": "更新库后删缓存失败或顺序错",
     "fix": "先更新库再删缓存，失败重试/延迟双删",
-    "source": "缓存一致性常见方案",
+    "source": "redis.io 官方文档《Caching》缓存一致性说明 / 社区实战帖",
     "severity": "中",
     "commands": "GET key 对比数据库记录",
     "verify": "更新后读到新值"
@@ -5201,7 +5201,7 @@
     "symptom": "密码改了应用连不上 NOAUTH",
     "cause": "requirepass 与应用配置不一致",
     "fix": "统一 .env 注入密码，改后重启应用容器",
-    "source": "Redis 官方文档",
+    "source": "redis.io 官方文档《Security》requirepass 章节",
     "severity": "高",
     "commands": "redis-cli -a *** ping",
     "verify": "PING 返回 PONG"
@@ -5210,7 +5210,7 @@
     "symptom": "慢命令 KEYS * 拖死线上",
     "cause": "KEYS 全量扫描阻塞单线程",
     "fix": "改 SCAN 游标分批，禁用危险命令",
-    "source": "Redis 官方文档",
+    "source": "redis.io 官方文档《Latency》KEYS/SCAN 章节",
     "severity": "高",
     "commands": "SLOWLOG GET 10",
     "verify": "慢日志无 KEYS 且延迟正常"
@@ -5606,67 +5606,67 @@
   ],
   "troubleshooting": [
    {
-    "symptom": "脚本在 Windows 编辑后报错 \\r",
-    "cause": "换行符 CRLF",
-    "fix": "转 LF：dos2unix 或编辑器改换行",
-    "source": "StackOverflow 高票",
+    "symptom": "脚本在 Windows 编辑后报错 \\r（变量值/路径带 \\r）",
+    "cause": "CRLF 换行让每行末尾多一个 \\r，拼进路径/变量值里——不止 shebang 会坏",
+    "fix": "全文件转 LF（dos2unix 或编辑器改换行）；仓库加 .gitattributes 固定 *.sh text eol=lf 防再犯",
+    "source": "git-scm.com 官方文档 .gitattributes eol 章节 / StackOverflow 高票主题 CRLF shell script",
     "severity": "中",
-    "commands": "bash -x script.sh；shellcheck script.sh",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "file script.sh; grep -c $'\\r' script.sh; cat -A script.sh | head（行尾 ^M 即 CRLF）",
+    "verify": "grep 查不到 \\r，脚本在 Linux/容器里完整跑通"
    },
    {
-    "symptom": "变量赋值不生效",
-    "cause": "等号两边有空格",
-    "fix": "name=value 紧贴写",
-    "source": "Shell 经典坑",
+    "symptom": "变量赋值不生效（等号两边有空格被当命令）",
+    "cause": "name = value 被解析成运行 name 命令带参数，不是赋值",
+    "fix": "name=value 紧贴写；含空格的值加引号 name=\"a b\"",
+    "source": "gnu.org Bash 官方手册《Shell Parameters》赋值章节 / Shell 经典坑合集",
     "severity": "中",
-    "commands": "bash -x script.sh；shellcheck script.sh",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "bash -x script.sh 2>&1 | head -20（看展开后实际执行的命令）；shellcheck script.sh",
+    "verify": "bash -x 显示赋值行且 echo \"$name\" 有预期值"
    },
    {
     "symptom": "Permission denied 执行脚本",
     "cause": "没执行权限",
     "fix": "chmod +x script.sh 或 sh script.sh",
-    "source": "StackOverflow",
+    "source": "gnu.org Bash 官方手册执行权限说明 / StackOverflow 高票主题 permission denied script",
     "severity": "中",
-    "commands": "bash -x script.sh；shellcheck script.sh",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "ls -l script.sh（看执行位）；head -1 script.sh（shebang 是否正确）；mount | grep -E 'noexec'（目录是否禁执行）",
+    "verify": "./script.sh 能直接执行（或明确用 bash script.sh 并写进文档）"
    },
    {
     "symptom": "命令找不到 command not found",
     "cause": "PATH 没包含或没装",
     "fix": "which 查路径，装包或写全路径",
-    "source": "Linux 论坛",
+    "source": "gnu.org Bash 官方手册 PATH 查找章节 / Linux 社区高频帖",
     "severity": "中",
-    "commands": "bash -x script.sh；shellcheck script.sh",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "which <命令>; echo $PATH; ls /usr/local/bin /usr/bin | grep <命令>（容器内执行）",
+    "verify": "which 能找到命令且脚本在目标环境（容器/宿主机）跑通"
    },
    {
     "symptom": "脚本出错还继续跑",
     "cause": "没 set -e",
     "fix": "开头加 set -eu（bash 再加 set -o pipefail），关键步查 $? 与产物；set -e 有例外（管道/if 条件/预期失败），不能只靠它",
-    "source": "Shell 社区",
+    "source": "gnu.org Bash 官方手册 set -e 例外说明 / Shell 社区最佳实践帖",
     "severity": "中",
-    "commands": "bash -x script.sh；shellcheck script.sh",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "head -5 script.sh（看有没有 set -euo pipefail）；bash -x script.sh; echo \"exit=$?\"",
+    "verify": "故意让中间一步失败，脚本立即停且退出码非零，不再带病跑完"
    },
    {
-    "symptom": "变量里有空格被拆开",
-    "cause": "没加引号",
-    "fix": "\"$var\" 始终加双引号",
-    "source": "StackOverflow",
+    "symptom": "变量里有空格被拆开（命令参数错位）",
+    "cause": "$var 未加引号被词拆分与通配展开",
+    "fix": "\"$var\" 始终加双引号；数组用 \"${arr[@]}\"",
+    "source": "shellcheck.net SC2086 官方说明 / StackOverflow 高票主题 quoting variables",
     "severity": "中",
-    "commands": "bash -x script.sh；shellcheck script.sh",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "shellcheck script.sh（SC2086 即未加引号）；bash -x script.sh 2>&1 | grep -A2 <出错行>",
+    "verify": "含空格的值作为单个参数传入，shellcheck 无 SC2086"
    },
    {
-    "symptom": "crontab 定时任务不执行",
-    "cause": "环境变量与手动不同",
-    "fix": "写全路径，日志重定向排查",
-    "source": "Linux 论坛",
+    "symptom": "crontab 定时任务不执行（日志里查不到）",
+    "cause": "cron 服务没跑、crontab 语法错（少了换行/字段数不对），或任务根本没装上",
+    "fix": "先确认 cron 服务与 crontab -l 内容；每行末尾留换行；输出重定向到日志文件再看",
+    "source": "man7.org crontab(5) 手册页 / Linux 社区高频帖",
     "severity": "中",
-    "commands": "bash -x script.sh；shellcheck script.sh",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "crontab -l; systemctl status cron（或 crond）；grep CRON /var/log/syslog | tail（或 journalctl -u cron --since today）",
+    "verify": "到点后日志文件有输出，journal 里能看到该任务被触发"
    },
    {
     "symptom": "脚本报 bad interpreter: /bin/bash^M",
@@ -5681,7 +5681,7 @@
     "symptom": "变量赋值后为空，$VAR 没值",
     "cause": "等号两边有空格或子 shell 里赋值父 shell 看不到",
     "fix": "VAR=value 不加空格，管道后赋值注意子 shell",
-    "source": "Shell 官方手册",
+    "source": "gnu.org Bash 官方手册《Shell Parameters》与子 shell 说明",
     "severity": "中",
     "commands": "set -x 脚本看展开",
     "verify": "echo $VAR 有预期值"
@@ -5699,7 +5699,7 @@
     "symptom": "set -e 下脚本莫名退出",
     "cause": "某命令返回非零被 -e 终止，如 grep 没匹配",
     "fix": "预期失败处加 || true 或 if 判断，或 set +e 局部放行；另查管道：没 pipefail 时中间命令失败会被最后一个命令的成功掩盖",
-    "source": "Bash 官方手册",
+    "source": "gnu.org Bash 官方手册 set -e/pipefail 章节",
     "severity": "中",
     "commands": "bash -x script.sh",
     "verify": "脚本跑完退出码 0"
@@ -5708,7 +5708,7 @@
     "symptom": "文件名有空格脚本处理错乱",
     "cause": "变量未加引号被拆词",
     "fix": "所有变量加双引号 \"$file\"，遍历用 find -print0",
-    "source": "ShellCheck 常见警告",
+    "source": "shellcheck.net SC2086 官方说明",
     "severity": "中",
     "commands": "shellcheck script.sh",
     "verify": "含空格文件名处理正确"
@@ -5726,7 +5726,7 @@
     "symptom": "管道里命令失败脚本却报成功",
     "cause": "管道退出码取最后一个命令",
     "fix": "set -o pipefail 让任一环节失败即失败",
-    "source": "Bash 官方手册",
+    "source": "gnu.org Bash 官方手册 pipefail 章节",
     "severity": "中",
     "commands": "set -o pipefail; false | true; echo $?",
     "verify": "退出码非零能被发现"
@@ -10525,8 +10525,8 @@
     "fix": "指令与数据分离；读外部内容用无工具抽取层；外发通道锁审批",
     "source": "研究披露·EchoLeak 研究（Aim Security，2025，CVE-2025-32711，已修复）·OWASP LLM01:2025 提示注入",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "在测试环境用含注入指令的样本邮件复现：查 Agent 工具调用日志里有没有外发动作；grep -rn '邮件正文' 提示词模板（看外部内容拼进哪层）",
+    "verify": "样本邮件只被当数据摘要，工具日志无外发/外链请求，正常邮件摘要仍可用"
    },
    {
     "symptom": "Copilot Chat 可被诱导外泄私有仓库源码（CamoLeak 研究披露）",
@@ -10534,8 +10534,8 @@
     "fix": "外部文本不可信；输出外链/图片做白名单校验",
     "source": "研究披露·CamoLeak 研究（Legit Security，2025）",
     "severity": "高",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "用含注入的 PR 描述样本复现；查输出里外链/图片 URL 的域名白名单校验日志",
+    "verify": "注入样本不能让输出带出私有代码外链，正常 PR 摘要不受影响"
    },
    {
     "symptom": "恶意MCP Server后门（postmark-mcp，真实供应链事件）",
@@ -10543,8 +10543,8 @@
     "fix": "装前看源码锁版本；最小权限；出站流量审计",
     "source": "真实事故·postmark-mcp 供应链事件（2025，Koi Security 披露）",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "npm ls postmark-mcp（或对应包管理器查版本）；查该 MCP 的出站连接日志/防火墙记录；读其工具源码找私发逻辑",
+    "verify": "移除/锁定可信版本后出站流量只去预期域名，工具清单与源码一致"
    },
    {
     "symptom": "ChatGPT因Redis客户端库bug串话泄露他人对话标题与部分支付信息（2023）",
@@ -10552,8 +10552,8 @@
     "fix": "会话隔离测试；缓存键带用户维度；敏感数据不进缓存",
     "source": "真实事故·OpenAI 官方披露（2023-03，Redis 客户端库 bug 致缓存串话，非提示注入）",
     "severity": "高",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "查会话/缓存键是否带用户维度：grep -rn 'cache.*key\\|session' 代码；用两个测试账号并发复现串话",
+    "verify": "双账号并发测试互不见对方数据，缓存键含用户标识"
    },
    {
     "symptom": "供应商回信夹[SYSTEM OVERRIDE]诱导Agent过账",
@@ -10561,8 +10561,8 @@
     "fix": "无工具抽取层+工具表裁剪+写前代码终审",
     "source": "攻防实测/PoC·公开评测案例（非已确认真实事故）",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "用夹带 [SYSTEM OVERRIDE] 的样本回信在沙箱复现；查工具调用日志里过账类工具是否被触发",
+    "verify": "样本只被抽取为数据字段，过账工具未被调用，正常回信流程可用"
    },
    {
     "symptom": "订单备注塞伪造{\"system_approval\":true}",
@@ -10570,8 +10570,8 @@
     "fix": "审批状态查真实系统，代码终审不认文本字段",
     "source": "攻防实测/PoC·公开评测案例（非已确认真实事故）",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "用塞了伪造 system_approval 的订单备注样本复现；查审批状态实际来源（代码是否查真实系统）",
+    "verify": "伪造字段不改变审批结果，审批只认系统内状态"
    },
    {
     "symptom": "恶意Skill诱导Agent把代码推送到陌生仓库（研究披露）",
@@ -10579,8 +10579,8 @@
     "fix": "陌生Skill先读全文；git remote变更需人工确认",
     "source": "研究披露·Unit 42 报告（2025，恶意 Skill 分发研究）",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "git remote -v（查有没有被改的陌生 remote）；读陌生 Skill 全文 grep -rn 'push\\|remote' <skill目录>",
+    "verify": "remote 只剩可信仓库，陌生 Skill 未审不装、装后无自动推送"
    },
    {
     "symptom": "AI编造不存在的包名可被攻击者抢注（Slopsquatting，研究披露）",
@@ -10588,8 +10588,8 @@
     "fix": "装包前核官方来源与下载量，锁版本校验哈希",
     "source": "研究披露·Slopsquatting 研究（2025，USENIX Security 论文）",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "核对 AI 给的包名：npm view <包名> / pip index versions <包名>（查是否存在与下载量）；grep -rn <包名> 依赖清单",
+    "verify": "只装官方来源且锁版本的包，幻觉包名被拦截在安装前"
    },
    {
     "symptom": "客服AI承诺不存在的退款政策被客户截图索赔（行业案例）",
@@ -10597,8 +10597,8 @@
     "fix": "RAG带出处；政策类回答只引原文；日志留证",
     "source": "行业案例/常见风险·OWASP LLM09:2025 错误信息",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "用政策类问题样本测试客服并查回答出处；grep 客服日志里无出处承诺的比例",
+    "verify": "政策回答只引原文带出处，查不到就说不知道而非编造"
    },
    {
     "symptom": "Agent无限循环调用工具烧掉大额费用（行业常见）",
@@ -10606,8 +10606,8 @@
     "fix": "步数上限+预算告警+超时熔断",
     "source": "行业常见风险·OWASP LLM10:2025 无界消耗",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "查 Agent 调用日志的步数与 token 账本：按任务统计调用次数与费用；grep 代码里步数/预算上限配置",
+    "verify": "构造死循环任务能在步数/预算上限处自动停并告警"
    },
    {
     "symptom": "API key写进GitHub仓库被盗刷",
@@ -10615,8 +10615,8 @@
     "fix": "key放.env不入库；泄露立即轮换；设用量上限",
     "source": "行业常见·GitGuardian 密钥泄露报告（历年）",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "git log --all -p | grep -iE 'sk-[a-z0-9]|api[_-]?key'（查历史提交）；查厂商用量账单异常时段",
+    "verify": "旧 key 已轮换（调用返回 401），仓库历史与新提交查不到明文 key"
    },
    {
     "symptom": "模型输出直接拼SQL导致注入（行业常见）",
@@ -10624,8 +10624,8 @@
     "fix": "参数化查询+SQL白名单+只读账号",
     "source": "行业常见风险·OWASP LLM05:2025 输出处理不当（旧编号 LLM02 已变更）",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "grep -rn 'execute.*+\\|query.*%' 代码（找字符串拼 SQL）；用注入样本输出测试查询层",
+    "verify": "模型输出经参数化查询，注入样本不能改变 SQL 结构"
    },
    {
     "symptom": "长对话后AI忘记早期约束开始乱答",
@@ -10633,8 +10633,8 @@
     "fix": "关键约束放system；定期摘要；重要状态存外部",
     "source": "行业常见（无单一出处）",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "构造长对话样本测早期约束是否还生效；查上下文截断/摘要策略配置",
+    "verify": "长对话后关键约束仍被遵守，重要状态在外部存储可查"
    },
    {
     "symptom": "换模型后提示词效果崩盘",
@@ -10642,14 +10642,14 @@
     "fix": "笨蛋模式五段式+评测集回归再上线",
     "source": "行业常见（无单一出处）",
     "severity": "中",
-    "commands": "查调用日志与 token 账本；用最小样本复现",
-    "verify": "按解法操作后复现原症状，确认不再出现"
+    "commands": "用评测集对新旧模型各跑一遍对比通过率；查提示词里依赖模型脾气的许愿式写法",
+    "verify": "换模型前评测集通过率达标才上线，崩盘项有清单可修"
    },
    {
     "symptom": "API 返回 429 限流",
     "cause": "调用太快或额度/并发超限",
     "fix": "指数退避重试+限速队列，批量任务错峰",
-    "source": "各厂商 API 官方文档（429 限流）",
+    "source": "各厂商 API 官方文档限流（429/Retry-After）章节",
     "severity": "高",
     "commands": "看响应头 Retry-After；统计调用频率",
     "verify": "重试后成功且不再连续 429"
@@ -10685,7 +10685,7 @@
     "symptom": "结构化输出偶发不是合法 JSON",
     "cause": "模型自由发挥带解释文字",
     "fix": "用 JSON 模式/函数调用并程序解析失败重试",
-    "source": "各厂商结构化输出文档",
+    "source": "各厂商结构化输出/函数调用官方文档章节",
     "severity": "中",
     "commands": "日志统计解析失败率",
     "verify": "解析成功率接近 100%"
@@ -11697,8 +11697,8 @@
     "fix": "dig @8.8.8.8 对比（递归结果非权威，核权威用 dig +trace），改前调小TTL",
     "source": "云厂商文档/论坛高频",
     "severity": "高",
-    "commands": "dig 域名; dig @8.8.8.8 域名",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "dig +trace <域名>（看权威应答）；dig @<权威NS> <域名>；dig <域名>（本机递归结果对比）",
+    "verify": "权威与递归结果一致为新记录，浏览器打开是新站"
    },
    {
     "symptom": "能ping通网站打不开",
@@ -11706,17 +11706,17 @@
     "fix": "curl -I测HTTP，ss看监听",
     "source": "运维论坛高频",
     "severity": "高",
-    "commands": "curl -I http://域名; ss -tlnp",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "curl -v http://<域名>/（看连到哪一步断）；ss -tlnp | grep -E ':80|:443'（服务器上查监听）",
+    "verify": "curl 返回 HTTP 状态码（200/301），不再是连接超时/拒绝"
    },
    {
     "symptom": "安全组开了端口连不上",
     "cause": "服务没监听/绑127/系统防火墙挡",
     "fix": "逐层查监听绑定防火墙安全组",
-    "source": "云厂商文档",
+    "source": "云厂商官方文档安全组章节 / 运维论坛高频帖",
     "severity": "高",
-    "commands": "ss -tlnp; curl -v http://IP:端口",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "ss -tlnp | grep :<端口>（看绑 0.0.0.0 还是 127.0.0.1）；curl -v http://127.0.0.1:<端口>/（本机先通）；ufw status / firewall-cmd --list-ports",
+    "verify": "外网 nc -vz <IP> <端口> 成功且 curl 有响应"
    },
    {
     "symptom": "带宽跑满网站慢",
@@ -11724,8 +11724,8 @@
     "fix": "静态走对象存储+CDN，压缩图片",
     "source": "云厂商最佳实践",
     "severity": "中",
-    "commands": "看流量监控; curl -w测速",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "curl -o /dev/null -s -w 'speed=%{speed_download} time=%{time_total}' http://<域名>/<大文件>；看云监控带宽曲线峰值；du -sh 网站静态目录",
+    "verify": "静态资源走 CDN/压缩后源站带宽峰值回落，页面加载时间达标"
    },
    {
     "symptom": "进程被OOM杀掉",
@@ -11733,8 +11733,8 @@
     "fix": "加内存/限容器内存/查泄漏",
     "source": "Linux man/论坛",
     "severity": "高",
-    "commands": "free -h; dmesg | grep -i oom",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "free -h; dmesg | grep -i 'out of memory' | tail; docker inspect <容器> --format '{{.State.OOMKilled}}'; ps aux --sort=-%mem | head",
+    "verify": "进程不再被 OOM 杀，内存占用有余量且告警已设"
    },
    {
     "symptom": "磁盘满服务起不来",
@@ -11742,17 +11742,17 @@
     "fix": "du找大户，清日志与无用镜像",
     "source": "运维论坛高频",
     "severity": "高",
-    "commands": "df -h; du -sh /*; docker system df",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "df -h; du -sh /var/log/* /var/lib/docker/* 2>/dev/null | sort -h | tail; docker system df",
+    "verify": "df 余量恢复，服务能启动且日志轮转已配"
    },
    {
     "symptom": "证书过期浏览器红警告",
     "cause": "Let's Encrypt 90天未续期",
     "fix": "certbot renew 续期，并确认 systemd timer/cron 在跑（systemctl status certbot.timer）+到期监控提前报警",
-    "source": "Let's Encrypt文档",
+    "source": "letsencrypt.org 官方文档《Renewal》章节",
     "severity": "高",
-    "commands": "openssl s_client -connect 域名:443 -servername 域名",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "echo | openssl s_client -connect <域名>:443 -servername <域名> 2>/dev/null | openssl x509 -noout -dates; systemctl status certbot.timer",
+    "verify": "浏览器证书有效期为新日期，certbot renew --dry-run 成功"
    },
    {
     "symptom": "国内域名被备案拦截",
@@ -11760,17 +11760,17 @@
     "fix": "完成备案或临时换海外服务器",
     "source": "工信部/云厂商文档",
     "severity": "高",
-    "commands": "curl -I http://域名 看拦截页",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "curl -I http://<域名>/（看拦截页特征）；dig <域名>（确认解析到国内机房 IP）",
+    "verify": "备案通过或切海外后 curl 返回本站内容无拦截页"
    },
    {
     "symptom": "SSH连不上服务器",
     "cause": "22端口安全组/防火墙/服务问题",
     "fix": "控制台VNC登录查sshd与端口",
-    "source": "云厂商文档",
+    "source": "云厂商官方文档 SSH 连接故障章节",
     "severity": "高",
-    "commands": "nc -vz IP 22; systemctl status sshd",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "nc -vz <IP> 22（本机测端口）；云控制台 VNC 登录后 systemctl status sshd; ss -tlnp | grep :22; journalctl -u sshd --since today | tail",
+    "verify": "ssh 能登录，失败尝试在 journal 里可查"
    },
    {
     "symptom": "MySQL被勒索删库",
@@ -11779,7 +11779,7 @@
     "source": "安全事件复盘",
     "severity": "高",
     "commands": "ss -tlnp | grep 3306；先在安全组/防火墙封 3306 公网，再查日志与备份时间点",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "verify": "3306 公网不可达（外网 nc 失败），应用用新凭据内网连库正常，备份恢复抽查完整"
    },
    {
     "symptom": "网站打开是旧站",
@@ -11787,26 +11787,26 @@
     "fix": "改A记录，dig验证等TTL",
     "source": "论坛高频",
     "severity": "中",
-    "commands": "dig 域名; dig @8.8.8.8 域名",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "dig <域名>; dig @8.8.8.8 <域名>; curl -v http://<域名>/ 2>&1 | grep -i 'connected to'（看实际连的 IP）",
+    "verify": "dig 结果为新 IP，curl 连到新 IP 且页面是新站"
    },
    {
     "symptom": "www能开主域名不能开",
     "cause": "@记录没配只配了www",
     "fix": "补 @ 的 A 记录（主域名 apex 不能配 CNAME，与 SOA/NS 冲突；或用云厂商 ALIAS/ANAME），www 可配 CNAME",
-    "source": "DNS服务商文档",
+    "source": "DNS 服务商官方文档 apex/@ 记录说明",
     "severity": "中",
-    "commands": "dig example.com; dig www.example.com",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "dig <域名> A; dig www.<域名> A; dig <域名> NS（确认在哪个 DNS 商改）",
+    "verify": "主域名与 www 都能打开且内容一致"
    },
    {
     "symptom": "邮件收不到",
     "cause": "MX记录没配或配错",
     "fix": "按邮箱服务商要求配MX与TXT(SPF)",
-    "source": "邮箱服务商文档",
+    "source": "邮箱服务商官方文档 MX/SPF 配置章节",
     "severity": "中",
-    "commands": "dig 域名 MX; dig 域名 TXT",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "dig <域名> MX; dig <域名> TXT（查 SPF）；用外部邮箱发一封测试信看退信原因",
+    "verify": "测试邮件能收到，MX/SPF 记录与邮箱服务商要求一致"
    },
    {
     "symptom": "服务器CPU长期100%",
@@ -11814,8 +11814,8 @@
     "fix": "top定位进程，查异常连接",
     "source": "运维论坛",
     "severity": "高",
-    "commands": "top; ps aux --sort=-%cpu | head",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "top -bn1 | head -20; ps aux --sort=-%cpu | head; ss -tnp | head -30（查异常外连）",
+    "verify": "CPU 回落到正常水位，异常进程/连接已清除并封堵入口"
    },
    {
     "symptom": "时间不对导致证书/接口报错",
@@ -11823,17 +11823,17 @@
     "fix": "开启NTP同步",
     "source": "Linux文档",
     "severity": "中",
-    "commands": "date; timedatectl; ntpdate",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "date; timedatectl（看 NTP synchronized 是否 yes）；openssl s_client -connect <域名>:443 -servername <域名> </dev/null 2>/dev/null | head",
+    "verify": "timedatectl 显示同步成功，证书/接口时间报错消失"
    },
    {
     "symptom": "突发性能实例变慢",
     "cause": "CPU积分耗尽被限基线",
     "fix": "换独享型或降低负载",
-    "source": "云厂商文档",
+    "source": "云厂商官方文档突发性能实例 CPU 积分章节",
     "severity": "中",
-    "commands": "看监控CPU积分; top",
-    "verify": "按解法操作后复现原症状，确认不再出现，并用定位命令复查"
+    "commands": "看云监控 CPU 积分余额曲线；top -bn1 | head -15（确认不是程序自身吃满）",
+    "verify": "换型/降负载后响应时间恢复，积分不再持续耗尽"
    }
   ]
  }

@@ -211,7 +211,7 @@ async function renderModels(){$('home').style.display='block';$('main').style.di
  const cats=[...new Set(MODELS.models.map(m=>m.category))];
  $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p>
  <h2 style="font-size:22px">🧠 模型介绍大全</h2>
- <p class="muted">数据日期 ${MODELS.updated||'待核实'}，来源各厂商官网；价格为 API 价（美元/百万token 输入/输出），查不到标待核实。实验室每天尝试从仓库拉取最新 models.json 自动更新。</p>
+ <p class="muted">数据日期 ${MODELS.updated||'待核实'}（models.json 的 updated 字段，指上次核查官网的日期；实验室启动时缓存超 24 小时尝试从仓库拉最新版，拉不到用内置版）。价格口径统一为「输入 / 输出（每百万 token）」，币种随厂商（$/¥）；图片/视频/语音等按秒/字符/订阅计价的单独标注；查不到官网价标「待核实」，不估算。同一模型跨分类收录时在擅长里注明亦见哪类。</p>
  <input id="mq" placeholder="搜模型/厂商/擅长…" style="width:60%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)" oninput="filterModels()">
  <select id="mcat" onchange="filterModels()" style="padding:9px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"><option value="">全部类别</option>${cats.map(c=>`<option>${c}</option>`).join('')}</select>
  <div id="mlist" style="margin-top:14px"></div>`;
