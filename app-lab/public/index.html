@@ -2,48 +2,191 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>学习实验室</title>
 <style>
-:root{--bg:#0f1419;--card:#1a222c;--line:#2b3745;--text:#e6edf3;--muted:#8b98a5;--accent:#2496ed;--ok:#3fb950;--warn:#d29922}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
-header{padding:18px 28px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
-h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 10px}h3{font-size:15px;margin:18px 0 6px}
-main{display:grid;grid-template-columns:310px 1fr;gap:18px;padding:18px 28px;max-width:1400px;margin:auto}
-@media(max-width:860px){main{grid-template-columns:1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
-.ch{padding:9px 11px;border-radius:8px;margin:4px 0;border:1px solid transparent;cursor:pointer}
-.ch:hover{border-color:var(--line)}.ch.active{border-color:var(--accent);background:#16283a}
+:root{--bg:#0f1419;--card:#1a222c;--line:#3a4a5c;--text:#eef4fa;--muted:#b3c0cd;--accent:#0b6fa4;--accent-hover:#095d8a;--link:#6ec3f5;--ok:#4cc96a;--warn:#e8b23a;--danger:#ff7b72;--code-bg:#0b0f14;--example-bg:#14202e;--focus:#ffd166}
+html[data-theme="light"]{--bg:#f4f6f8;--card:#ffffff;--line:#b9c4cf;--text:#16222e;--muted:#43566a;--accent:#0b6fa4;--accent-hover:#095d8a;--link:#075d8f;--ok:#137333;--warn:#8a5a00;--danger:#b3261e;--code-bg:#eef2f5;--example-bg:#fff6dd;--focus:#0b6fa4}
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+img,video,table,pre,code,input,select,textarea{max-width:100%}
+header{padding:14px 28px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;position:sticky;top:0;background:var(--bg);z-index:40}
+h1{font-size:20px;margin:0}h2{font-size:19px;margin:0 0 10px;line-height:1.35}h3{font-size:16.5px;margin:18px 0 6px}
+main{display:grid;grid-template-columns:310px minmax(0,1fr);gap:18px;padding:18px 28px;max-width:1400px;margin:auto;align-items:start}
+main>section,main>aside{min-width:0}
+#sidebar{position:sticky;top:72px;max-height:calc(100vh - 84px);overflow:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px;min-width:0;overflow-wrap:break-word}
+.ch{display:block;width:100%;text-align:left;background:transparent;color:var(--text);padding:10px 11px;border-radius:8px;margin:4px 0;border:1px solid transparent;cursor:pointer;min-height:44px}
+.ch:hover{border-color:var(--line)}.ch.active{border-color:var(--link);background:var(--example-bg)}
 .ch b{font-size:14px}.ch small{display:block;color:var(--muted)}
-button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;font-size:14px;margin:4px 6px 4px 0}
+button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 16px;cursor:pointer;font-size:14px;margin:4px 6px 4px 0;min-height:44px}
+button:hover{background:var(--accent-hover)}
 button.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
-button:disabled{opacity:.5;cursor:wait}
-pre{background:#0b0f14;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:340px;font-size:12.5px;white-space:pre-wrap;word-break:break-all}
-code{background:#0b0f14;padding:1px 6px;border-radius:5px}
+button.ghost:hover{border-color:var(--link)}
+button.danger{background:transparent;border:1.5px solid var(--danger);color:var(--danger)}
+button:disabled{opacity:.55;cursor:not-allowed}
+button[aria-busy="true"]{cursor:wait}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+pre{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:340px;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+code{background:var(--code-bg);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
 .muted{color:var(--muted)}.ok{color:var(--ok)}.warn{color:var(--warn)}
-.node{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
-.badge{font-size:12px;padding:1px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
-.badge.seen{color:var(--warn);border-color:var(--warn)}.badge.practiced{color:var(--accent);border-color:var(--accent)}
+.node{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap}
+.badge{font-size:12px;padding:1px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.badge.seen{color:var(--warn);border-color:var(--warn)}.badge.practiced{color:var(--link);border-color:var(--link)}
 .badge.mastered{color:var(--ok);border-color:var(--ok)}
-label{display:block;margin:5px 0;cursor:pointer}a{color:var(--accent)}
-.bar{height:8px;background:#0b0f14;border-radius:6px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--accent);transition:width .4s}
-.task{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+label.opt{display:block;margin:2px 0;cursor:pointer;padding:9px 8px;min-height:44px;border-radius:8px}
+label.opt:hover{background:var(--example-bg)}
+label.fld{display:block;font-size:13px;color:var(--muted);margin:8px 0 2px}
+a{color:var(--link)}
+.bar{height:12px;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--link);transition:width .4s;min-width:0}
+.task{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap}
+.task>span{min-width:0;flex:1 1 260px}
+input,select,textarea{font-size:16px;color:var(--text);background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:9px}
+textarea{width:100%}
+.searchrow{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}
+.searchrow .grow{flex:1 1 200px;min-width:0}
+.searchrow input,.searchrow select{width:100%}
+.formrow{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.formrow>div{flex:1 1 170px;min-width:0}
+.formrow input,.formrow select{width:100%}
+table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left}
+th{background:var(--example-bg)}
+.subj-card{display:block;width:100%;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:18px;margin:0 0 14px;cursor:pointer;min-height:44px}
+.subj-card:hover{border-color:var(--link);transform:translateY(-1px)}
+.subj-card .go{float:right;color:var(--link);font-size:20px}
+.pathstrip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.pathstrip button{margin:0}
+.toolbar{position:sticky;top:64px;z-index:30;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.toolbar nav{display:flex;flex-wrap:wrap;gap:4px}
+.toolbar nav button{margin:0}
+.diff-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+details{margin:8px 0}summary{cursor:pointer;padding:10px 4px;min-height:44px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--card);color:var(--text);border:1.5px solid var(--link);border-radius:10px;padding:12px 18px;z-index:100;max-width:min(92vw,560px);display:none;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#modal-wrap{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:110;display:none;align-items:center;justify-content:center;padding:16px}
+#modal{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:520px;width:100%}
+.skel{opacity:.75}
+.skip-link{position:absolute;left:-9999px;top:0;background:var(--accent);color:#fff;padding:10px 16px;z-index:200}
+.skip-link:focus{left:8px;top:8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#dir-toggle{display:none}
+@media(max-width:860px){
+ main{grid-template-columns:minmax(0,1fr);padding:12px}
+ #content{order:1}#sidebar{order:2;position:static;max-height:none;display:none}
+ #sidebar.open{display:block}
+ #dir-toggle{display:inline-block}
+ header{padding:10px 12px}
+ #home{padding:14px!important}
+ .toolbar{top:56px}
+}
+@media(max-width:600px){
+ .card{padding:13px}main{padding:10px}header{padding:8px 10px}
+ .diff-grid{grid-template-columns:minmax(0,1fr)}
+ h2{font-size:17.5px}button{padding:10px 12px}
+ .toolbar nav button{padding:8px 6px}
+}
+@media(max-width:400px){.card{padding:10px}main{padding:8px}body{font-size:14.5px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media print{header,.toolbar,#sidebar,#toast,button{display:none!important}body{background:#fff;color:#000}main{display:block}.card{border:0}}
 </style></head><body>
-<header><h1 style='cursor:pointer' onclick='renderHome()'>🐳 学习实验室</h1><span id="doctor" class="muted">环境检测中…</span></header>
+<body>
+<a class="skip-link" href="javascript:void(0)" onclick="skipToContent()">跳到正文</a>
+<header><h1><button class="ghost" style="border:0;font-size:20px;font-weight:700;padding:8px" onclick="go('#/')" aria-label="学习实验室，返回科目首页">🐳 学习实验室</button></h1>
+<span><button class="ghost" id="theme-btn" onclick="toggleTheme()" aria-label="切换浅色或深色主题">🌗 主题</button>
+<span id="doctor" class="muted" role="status">环境检测中…</span>
+<button class="ghost" id="doctor-btn" onclick="recheckDoctor(this)">重新检测 Docker</button></span></header>
+<div id="live" class="sr-only" aria-live="polite"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="modal-wrap"><div id="modal" role="alertdialog" aria-modal="true" aria-labelledby="modal-text"><p id="modal-text"></p><p><button id="modal-ok">确定</button><button class="ghost" id="modal-cancel">取消</button></p></div></div>
 <main id='main' style='display:none'>
-<section><div class="card"><h2 id="subj-title">章节目录</h2><input id="q" placeholder="搜章节…" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="debounceSearch()"><div id="chapters"></div><p><button class="ghost" onclick="exportState()">导出进度</button><button class="ghost" onclick="document.getElementById('imp-state-file').click()">导入进度</button><input type="file" id="imp-state-file" accept=".json,application/json" style="display:none" onchange="importStateFile(this)"><button class="ghost" onclick="resetState()">重置进度</button><button class="ghost" onclick="restoreImportBackup()">恢复导入前备份</button><button class="ghost" onclick="resetDatabases()">重置练习库/案例库（轮换密钥）</button><button class="ghost" onclick="showResources()">残留资源/磁盘</button><button class="ghost" onclick="cleanupResources()">清理残留容器</button><button class="ghost" onclick="showLogs()">实验室日志</button></p><pre id="side-out" style="display:none"></pre><p id="state-warn" class="warn"></p></div>
-<div class="card"><h2>知识账本</h2><div id="ledger"></div>
-<p class="muted">状态：未接触 → 见过 → 练过 → 掌握。跨章节跨项目累积，不清零。</p></div></section>
-<section id="content"></section>
+<aside id="sidebar" aria-label="章节目录与进度"><div class="card"><h2 id="subj-title">章节目录</h2>
+<label class="fld" for="q">搜章节 / 任务 / 知识点</label>
+<input id="q" type="search" placeholder="搜章节、任务或知识点…" style="width:100%;margin-bottom:4px" oninput="debounceSearch()">
+<p id="q-count" class="muted" aria-live="polite" style="margin:2px 0"></p>
+<nav id="chapters" aria-label="本章目录"></nav>
+<h3>进度与数据</h3>
+<p><button class="ghost" onclick="exportState(this)">导出进度</button><button class="ghost" onclick="document.getElementById('imp-state-file').click()">导入进度</button><input type="file" id="imp-state-file" accept=".json,application/json" style="display:none" aria-label="选择要导入的进度文件" onchange="importStateFile(this)"><button class="ghost" onclick="restoreImportBackup(this)">恢复导入前备份</button><button class="ghost" onclick="showResources(this)">残留资源/磁盘</button><button class="ghost" onclick="showLogs(this)">实验室日志</button></p>
+<h3 class="warn">危险区（会删数据）</h3>
+<p><button class="danger" onclick="resetState(this)">重置全部学习进度</button><button class="danger" onclick="cleanupResources(this)">清理残留容器</button><button class="danger" onclick="resetDatabases(this)">重置练习库/案例库（轮换密钥）</button></p>
+<pre id="side-out" style="display:none" aria-live="polite"></pre><p id="state-warn" class="warn"></p></div>
+<div class="card"><h2>本章知识点（知识账本）</h2><div id="ledger"></div>
+<p class="muted">“节点”就是一个知识点；“账本”是你所有知识点的掌握记录。状态：未接触 → 见过 → 练过 → 掌握。跨章节跨项目累积，不清零。</p></div></aside>
+<section id="content" aria-label="学习正文"><span id="content-anchor" tabindex="-1"></span></section>
 </main>
-<section id='home' style='max-width:1100px;margin:auto;padding:28px'></section>
+<section id='home' style='max-width:1100px;margin:auto;padding:28px' aria-label="科目与工具">
+<div class="card skel" id="boot-skel"><h2>正在加载学习实验室…</h2><p class="muted">读取科目与你的进度中。超过 10 秒没出来，检查 start.bat / Docker 是否还在运行，然后刷新页面。</p><div class="bar" role="progressbar" aria-label="加载中"><i style="width:40%"></i></div></div>
+</section>
 <script>
 const $=id=>document.getElementById(id);
 let DATA=null, CUR=0, SUB='docker';
+let BUSY=false, DOCKER_OK=null, _routeKey='', _domRouteKey='', _scrollTopNext=true, _applyingRoute=false;
+const esc0=t=>String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function announce(msg){const e=$('live');if(e)e.textContent=msg;}
+let _toastTimer=null;
+function toast(msg){const e=$('toast');if(!e)return;e.textContent=msg;e.style.display='block';announce(msg);clearTimeout(_toastTimer);_toastTimer=setTimeout(()=>e.style.display='none',4200);}
+function confirmDlg(msg,okText){return new Promise(res=>{const w=$('modal-wrap');$('modal-text').textContent=msg;$('modal-ok').textContent=okText||'确定';w.style.display='flex';const done=v=>{w.style.display='none';$('modal-ok').onclick=$('modal-cancel').onclick=w.onclick=null;document.removeEventListener('keydown',kd);res(v);};const kd=e=>{if(e.key==='Escape')done(false);};document.addEventListener('keydown',kd);$('modal-ok').onclick=()=>done(true);$('modal-cancel').onclick=()=>done(false);w.onclick=e=>{if(e.target===w)done(false);};$('modal-cancel').focus();});}
+function toggleTheme(){const cur=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=cur;try{localStorage.setItem('lab-theme',cur)}catch{}}
+try{const _t=localStorage.getItem('lab-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.dataset.theme=_t;}catch{}
+async function withLoading(btn,label,fn){if(btn&&btn.disabled)return;const old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');btn.textContent=label||'处理中…';}try{return await fn();}finally{if(btn&&document.contains(btn)){btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent=old;}}}
+// 草稿/表单状态保存恢复（整页重绘不丢小测已选、搜索、AI草稿）
+function draftKey(id){return 'lab-draft:'+(_routeKey||location.hash||'#/')+':'+id;}
+function captureForm(){const snap={route:_domRouteKey,vals:{},radios:{},open:{},scroll:window.scrollY};
+ document.querySelectorAll('#content input,#content textarea,#content select,#home input,#home textarea,#home select').forEach(el=>{
+  if(el.type==='radio'){if(el.checked)snap.radios[el.name]=el.value;}
+  else if(el.type==='checkbox'){if(el.id)snap.vals[el.id]={c:el.checked};}
+  else if(el.id&&el.type!=='file')snap.vals[el.id]={v:el.value};});
+ document.querySelectorAll('#content details[id],#home details[id]').forEach(d=>snap.open[d.id]=d.open);
+ return snap;}
+function restoreForm(snap){if(!snap)return;
+ const sameRoute=!snap.route||snap.route===_routeKey;
+ if(sameRoute){Object.entries(snap.vals||{}).forEach(([id,o])=>{const el=$(id);if(!el)return;if('c'in o)el.checked=o.c;else if(el.value!==o.v)el.value=o.v;});
+ Object.entries(snap.radios||{}).forEach(([name,v])=>{const el=document.querySelector(`input[name="${CSS.escape(name)}"][value="${CSS.escape(v)}"]`);if(el)el.checked=true;});
+ Object.entries(snap.open||{}).forEach(([id,open])=>{const d=$(id);if(d&&d.tagName==='DETAILS')d.open=open;});}
+ // 刷新后从 sessionStorage 恢复草稿（只填空/默认的文本域与搜索框）
+ document.querySelectorAll('#content textarea[id],#content input[id],#home textarea[id],#home input[id]').forEach(el=>{
+  if(el.type==='password'||el.type==='file'||el.type==='radio')return;
+  try{const d=sessionStorage.getItem(draftKey(el.id));if(d!=null&&d!==''&&(!snap.vals[el.id]||snap.vals[el.id].v===''))el.value=d;}catch{}});
+ document.querySelectorAll('#content input[type=radio]:checked').forEach(()=>{});
+ try{const r=JSON.parse(sessionStorage.getItem(draftKey('__radios'))||'{}');Object.entries(r).forEach(([name,v])=>{if(!document.querySelector(`input[name="${CSS.escape(name)}"]:checked`)){const el=document.querySelector(`input[name="${CSS.escape(name)}"][value="${CSS.escape(v)}"]`);if(el)el.checked=true;}});}catch{}}
+document.addEventListener('input',e=>{const el=e.target;if(el.id&&(el.tagName==='TEXTAREA'||el.tagName==='INPUT')&&el.type!=='password'&&el.type!=='file'){try{sessionStorage.setItem(draftKey(el.id),el.value)}catch{}}});
+document.addEventListener('change',e=>{const el=e.target;if(el.type==='radio'&&el.checked){try{const k=draftKey('__radios');const r=JSON.parse(sessionStorage.getItem(k)||'{}');r[el.name]=el.value;sessionStorage.setItem(k,JSON.stringify(r));}catch{}}});
+function skipToContent(){const e=$('main').style.display!=='none'?$('content'):$('home');if(e){e.setAttribute('tabindex','-1');e.focus();e.scrollIntoView();}}
+function scrollTopNow(){window.scrollTo({top:0,behavior:'auto'});}
+function chLabel(c){return c.id===0?'入门章（第 0 章）':('第 '+c.id+' 章');}
+function validSubject(id){return DATA&&DATA.subjects.some(x=>x.id===id);}
+// hash 路由：#/ 首页；#/s/<科目>/<章id>；#/models #/diff[/case] #/import #/ts #/coach #/glossary #/mistakes
+function go(hash){if(BUSY&&hash!==location.hash){toast('任务执行中，完成后再切换页面，日志不会丢。');return;}
+ if(location.hash===hash){applyRoute(true);}else{location.hash=hash;}}
+function routeOf(){const h=(location.hash||'#/').replace(/^#\/?/,'');const p=h.split('/').filter(Boolean).map(decodeURIComponent);return p;}
+async function applyRoute(force){
+ if(!DATA)return;const p=routeOf();const key='#/'+p.join('/');
+ if(!force&&key===_routeKey)return;
+ const prevKey=_routeKey;_routeKey=key;_scrollTopNext=true;_applyingRoute=true;
+ try{
+  if(p.length===0){renderHome();}
+  else if(p[0]==='s'&&validSubject(p[1])){const chId=p[2]!=null?+p[2]:null;await enterInternal(p[1],chId);}
+  else if(p[0]==='models'){await renderModels();}
+  else if(p[0]==='diff'){await renderDiff(p[1]);}
+  else if(p[0]==='import'){renderImport();}
+  else if(p[0]==='ts'){renderTSLib();}
+  else if(p[0]==='coach'){await renderCoach();}
+  else if(p[0]==='glossary'){await renderGlossary();}
+  else if(p[0]==='mistakes'){await renderMistakes();}
+  else{_routeKey='#/';renderHome();toast('这个链接对应的页面不存在，已回到首页。');}
+ }finally{_applyingRoute=false;_domRouteKey=_routeKey;}
+ const titles={'':'科目首页',models:'模型介绍大全',diff:'原版/教学版 diff',import:'扔项目学',ts:'排错案例库',coach:'排查教练',glossary:'术语表',mistakes:'错因本'};
+ document.title=(p[0]==='s'&&subj()?subj().title+' · '+(chapters()[CUR]?chLabel(chapters()[CUR])+' '+chapters()[CUR].title:''):(titles[p[0]||'']||'学习实验室'))+' · 学习实验室';
+ if(prevKey!==key)announce('已打开：'+document.title);
+}
+window.addEventListener('hashchange',()=>{if(BUSY){toast('任务执行中，完成后再切换页面。');history.replaceState(null,'',_routeKey||'#/');return;}applyRoute();});
+function setJobBusy(on){BUSY=on;document.querySelectorAll('[data-job]').forEach(b=>{b.disabled=on;if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy');});}
+
 const subj=()=>DATA.subjects.find(s=>s.id===SUB);
 const chapters=()=>subj().chapters;
 const LAB_TOKEN='__LAB_TOKEN__';
-async function api(path,method='GET',body){try{const r=await fetch(path,{method,headers:{'Content-Type':'application/json','X-Lab-Token':LAB_TOKEN},body:body?JSON.stringify(body):undefined});
+async function api(path,method='GET',body,timeoutMs){try{const ctl=timeoutMs?new AbortController():null;const tm=ctl?setTimeout(()=>ctl.abort(),timeoutMs):null;const r=await fetch(path,{method,headers:{'Content-Type':'application/json','X-Lab-Token':LAB_TOKEN},body:body?JSON.stringify(body):undefined,signal:ctl?ctl.signal:undefined});if(tm)clearTimeout(tm);
  let d=null;try{d=await r.json()}catch{}
  if(!r.ok)return{ok:false,error:(d&&d.error)||('请求失败 HTTP '+r.status+'，实验室可能已重启，刷新页面再试'),log:(d&&d.log)||''};
- return d||{ok:false,error:'服务端无响应，刷新页面再试'};}catch(e){return{ok:false,error:'连不上实验室服务（可能已停止/重启）：'+e.message+'。确认 start.bat/Docker 还在运行后刷新页面。',log:''}}}
+ return d||{ok:false,error:'服务端无响应，刷新页面再试'};}catch(e){return{ok:false,error:(e.name==='AbortError'?'请求超时：实验室没在规定时间内响应。':'连不上实验室服务（可能已停止/重启）：'+e.message+'。')+'确认 start.bat/Docker 还在运行后点「重新检测」或刷新页面。',log:''}}}
 let _searchTimer=null;function debounceSearch(){clearTimeout(_searchTimer);_searchTimer=setTimeout(()=>{if(DATA)renderChapterList();},250)}
 function busyTimer(elId,label){const t0=Date.now();const tick=async()=>{const el=$(elId);if(!el)return;const sec=Math.round((Date.now()-t0)/1000);
  let extra='';try{const j=await api('/api/job');if(j.job)extra='（服务端：'+j.job.label+'，已等 '+j.job.elapsedSec+' 秒）';}catch{}
@@ -53,169 +196,260 @@ async function copyCmd(btn){const text=btn.previousElementSibling.textContent;le
  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);ok=true;}}catch{}
  if(!ok){try{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove();}catch{}}
  btn.textContent=ok?'已复制':'复制失败，请手动选';setTimeout(()=>btn.textContent='复制',2000);}
-function renderChapterList(){if(!DATA||!$('chapters'))return;const kw=($('q')?.value||'').trim();
- $('chapters').innerHTML=chapters().filter(c=>!kw||(c.title+c.goal).includes(kw)).map(c=>{
+function renderChapterList(){if(!DATA||!$('chapters'))return;const kw=($('q')?.value||'').trim().toLowerCase();
+ const all=chapters();
+ const list=all.filter(c=>!kw||(c.title+c.goal+c.tasks.map(t=>t.label).join(' ')+c.nodes.map(n=>n.label).join(' ')).toLowerCase().includes(kw));
+ if($('q-count'))$('q-count').textContent=kw?('命中 '+list.length+' / '+all.length+' 章（搜了标题、任务、知识点）'):'';
+ $('chapters').innerHTML=list.map(c=>{
    const done=c.tasks.filter(t=>DATA.state.tasks[t.id]).length;
-   const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id).length;return `<div class="ch ${chapters()[CUR]&&c.id===chapters()[CUR].id?'active':''}" onclick="openCh(${c.id})"><b>第 ${c.id} 章 · ${c.title}</b><small>${done===c.tasks.length?'✅ ':((DATA.state.skipped||{})[SUB+'-'+c.id]?'⏭ 已跳过 · ':'')}${due?'🔁 复测到期 '+due+' · ':''}${c.level} · 约${c.minutes}分钟 · 任务 ${done}/${c.tasks.length}</small></div>`}).join('')||'<p class="muted">没搜到章节。</p>';}
+   const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id).length;
+   const active=chapters()[CUR]&&c.id===chapters()[CUR].id;
+   return `<button type="button" class="ch ${active?'active':''}" ${active?'aria-current="page"':''} onclick="openCh(${c.id})" aria-label="${chLabel(c)} ${esc0(c.title)}，任务完成 ${done}/${c.tasks.length}"><b>${chLabel(c)} · ${esc0(c.title)}</b><small>${done===c.tasks.length?'✅ 全部完成 · ':((DATA.state.skipped||{})[SUB+'-'+c.id]?'⏭ 已跳过 · ':'')}${due?'🔁 复测到期 '+due+' · ':''}${c.level} · 约${c.minutes}分钟 · 任务 ${done}/${c.tasks.length}</small></button>`}).join('')||'<p class="muted">没搜到。换个词，或清空搜索看全部章节。</p>';}
+async function updateDoctor(){const doc=await api('/api/doctor','GET',null,15000);DOCKER_OK=!!doc.docker;
+ const hint=String(doc.hint||doc.error||'先启动 Docker Desktop，再点「重新检测 Docker」').replace(/。+$/,'');
+ $('doctor').title=doc.docker?(doc.hint||''):hint;
+ $('doctor').innerHTML=doc.docker?`<span class="ok">● 已连通</span> Docker ${esc0(doc.docker)} · Compose ${esc0(doc.compose||'未装插件')}${doc.hint?' · '+esc(doc.hint):''}`:`<span class="warn">● 未连通</span> Docker 未连通，案例/任务已禁用（讲解/小测可用）。${esc0(hint.length>56?hint.slice(0,56)+'…':hint)}`;
+ document.querySelectorAll('[data-needs-docker]').forEach(b=>{b.disabled=!DOCKER_OK||BUSY;b.title=DOCKER_OK?'':'Docker 未连通，先启动 Docker Desktop 再点重新检测';});
+ return doc;}
+async function recheckDoctor(btn){await withLoading(btn,'检测中…',async()=>{const d=await updateDoctor();toast(d.docker?'Docker 已连通，可以跑案例和任务了。':'Docker 还是未连通：先启动 Docker Desktop，等它显示 running 再检测。');});}
 async function refresh(keep){
- const _d=await api('/api/state');if(!_d.subjects){$('doctor').innerHTML='<span class="warn">●</span> '+esc(_d.error||'加载失败')+' <button class="ghost" onclick="location.reload()">刷新重试</button>';if($('home'))$('home').innerHTML='<div class="card"><h2>加载失败</h2><p>'+esc(_d.error||'')+'</p><p><button onclick="location.reload()">刷新重试</button></p></div>';return}DATA=_d; if($('state-warn'))$('state-warn').innerHTML=DATA.stateWarning?('⚠️ '+DATA.stateWarning+' <button class="ghost" onclick="clearWarn()">知道了</button>'):'';
+ const _d=await api('/api/state','GET',null,15000);if(!_d.subjects){$('doctor').innerHTML='<span class="warn">●</span> '+esc(_d.error||'加载失败')+' <button class="ghost" onclick="location.reload()">刷新重试</button>';if($('home'))$('home').innerHTML='<div class="card"><h2>加载失败</h2><p>'+esc(_d.error||'')+'</p><p><button onclick="location.reload()">刷新重试</button></p></div>';return}DATA=_d; if($('state-warn'))$('state-warn').innerHTML=DATA.stateWarning?('⚠️ '+DATA.stateWarning+' <button class="ghost" onclick="clearWarn()">知道了</button>'):'';
  const names={seen:'见过',practiced:'练过',mastered:'掌握'};
  $('subj-title').textContent=subj().icon+' '+subj().title;renderChapterList();
  const allNodes=DATA.subjects.flatMap(s=>s.chapters.flatMap(c=>c.nodes));
  const mastered=allNodes.filter(n=>DATA.state.ledger[n.id]==='mastered').length;
  $('ledger').innerHTML=`<p class="muted">共 ${allNodes.length} 个节点，已掌握 ${mastered}</p>`+
    chapters()[CUR].nodes.map(n=>{const s=DATA.state.ledger[n.id];return `<div class="node"><span>${n.label}</span><span class="badge ${s||''}">${names[s]||'未接触'}</span></div>`}).join('');
- const doc=await api('/api/doctor');
- $('doctor').innerHTML=doc.docker?`<span class="ok">●</span> Docker ${doc.docker} · Compose ${doc.compose||'未装插件'}${doc.hint?' · '+esc(doc.hint):''}`:`<span class="warn">●</span> Docker 未连通：${esc(doc.hint||doc.error||'先启动 Docker Desktop 再刷新')}`;
+ await updateDoctor();
  if(!keep)render();
 }
-function openCh(id){CUR=chapters().findIndex(c=>c.id===id);refresh()}
+function openCh(id){go('#/s/'+SUB+'/'+id);}
+function resumeChapter(subId){const sObj=DATA.subjects.find(x=>x.id===subId);if(!sObj)return 0;
+ try{const saved=+localStorage.getItem('lab-last-'+subId);if(sObj.chapters.some(c=>c.id===saved))return saved;}catch{}
+ if(DATA.state.last&&DATA.state.last.subject===subId&&sObj.chapters.some(c=>c.id===DATA.state.last.chapter))return DATA.state.last.chapter;
+ const firstTodo=sObj.chapters.find(c=>!(DATA.state.skipped||{})[subId+'-'+c.id]&&c.tasks.some(t=>!DATA.state.tasks[t.id]));
+ return (firstTodo||sObj.chapters[0]).id;}
+function prevNextHtml(){return `<p>${CUR>0?`<button class="ghost" onclick="openCh(${chapters()[CUR-1].id})">← 上一章：${esc0(chapters()[CUR-1].title)}</button>`:''}${CUR<chapters().length-1?`<button class="ghost" onclick="openCh(${chapters()[CUR+1].id})">下一章：${esc0(chapters()[CUR+1].title)} →</button>`:''}</p>`;}
+function taskDoneAt(id){try{return localStorage.getItem('lab-task-done-'+id)||''}catch{return ''}}
 function render(){
- const c=chapters()[CUR];api('/api/position','POST',{subject:SUB,chapter:c.id});setTimeout(filterTS,0);
+ const c=chapters()[CUR];if(!c)return;
+ const snap=captureForm();const keepScroll=!_scrollTopNext;
+ api('/api/position','POST',{subject:SUB,chapter:c.id});
+ try{localStorage.setItem('lab-last-'+SUB,String(c.id))}catch{}
+ const tsCount=(subj().troubleshooting||[]).length;
  $('content').innerHTML=`
- <div class="card"><h2>第 ${c.id} 章 · ${c.title}</h2><p><b>学完能做什么：</b>${c.goal} <span class='badge'>${c.level}</span> <span class='badge'>约${c.minutes}分钟</span></p>${c.lesson}${c.example?`<div style='background:#14202e;border-left:4px solid var(--warn);border-radius:8px;padding:12px 14px;margin:14px 0'><b>💡 举个例子</b><br>${c.example}</div>`:''}<h3>本章速查</h3><ul>${c.cheat.map(x=>`<li>${x}</li>`).join('')}</ul><p><button class='ghost' onclick='skipChapter()'>⏭ 跳过本章，学下一章</button>${(DATA.state.skipped||{})[SUB+'-'+c.id]?`<button class='ghost' onclick='unskipChapter()'>取消跳过标记</button>`:''}</p><p>${CUR>0?`<button class='ghost' onclick='CUR--;refresh()'>← 上一章</button>`:''}${CUR<chapters().length-1?`<button class='ghost' onclick='CUR++;refresh()'>下一章 →</button>`:''}</p></div>
- ${(c.pitfalls||[]).length?`<div class="card"><h2>⚠️ 新手误区（先预测，再看纠正）</h2>${c.pitfalls.map((p,i)=>`<p><b>${p.title}</b>：${p.q}</p>`+p.options.map((o,j)=>`<label><input type="radio" name="pf${i}" value="${j}"> ${o}</label>`).join('')+`<button class="ghost" onclick="pitfall(${i})">提交预测</button> <span id="pf-out-${i}" class="muted"></span>`).join('')}</div>`:''}
+ <div class="toolbar" role="navigation" aria-label="章节导航">
+  <button class="ghost" onclick="go('#/')">← 返回科目</button>
+  <button class="ghost" id="dir-toggle" aria-expanded="false" onclick="toggleDir(this)">☰ 目录</button>
+  <b>${esc0(subj().title)} · ${chLabel(c)}</b>
+  <nav aria-label="本章页内导航"><button type="button" class="ghost" onclick="jumpTo('sec-lesson')">讲解</button>${(c.pitfalls||[]).length?`<button type="button" class="ghost" onclick="jumpTo('sec-pitfall')">误区</button>`:''}<button type="button" class="ghost" onclick="jumpTo('sec-tasks')">任务</button><button type="button" class="ghost" onclick="jumpTo('sec-ts')">排错</button><button type="button" class="ghost" onclick="jumpTo('sec-quiz')">小测</button></nav>
+  ${CUR>0?`<button class="ghost" onclick="openCh(${chapters()[CUR-1].id})">← 上一章</button>`:''}
+  ${CUR<chapters().length-1?`<button class="ghost" onclick="openCh(${chapters()[CUR+1].id})">下一章 →</button>`:''}
+ </div>
+ <div class="card" id="sec-lesson"><h2>${chLabel(c)} · ${esc0(c.title)}</h2><p><b>学完能做什么：</b>${c.goal} <span class="badge">${c.level}</span> <span class="badge">约${c.minutes}分钟</span></p>${c.lesson}${c.example?`<div style="background:var(--example-bg);border-left:4px solid var(--warn);border-radius:8px;padding:12px 14px;margin:14px 0"><b>💡 举个例子</b><br>${c.example}</div>`:''}<h3>本章速查</h3><ul>${c.cheat.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+ ${(c.pitfalls||[]).length?`<div class="card" id="sec-pitfall"><h2>⚠️ 新手误区（先预测，再看纠正）</h2>${c.pitfalls.map((p,i)=>`<fieldset style="border:1px solid var(--line);border-radius:10px;margin:10px 0"><legend><b>${p.title}</b>：${p.q}</legend>`+p.options.map((o,j)=>`<label class="opt"><input type="radio" name="pf${i}" value="${j}"> ${o}</label>`).join('')+`<button class="ghost" onclick="pitfall(${i},this)">提交预测</button> <span id="pf-out-${i}" class="muted" aria-live="polite"></span></fieldset>`).join('')}</div>`:''}
  ${reviewCard(c)}
- ${SUB==='docker'?`<div class="card"><h2>案例控制（${c.case}）</h2>
- <button onclick="caseAct('start')">▶ 拉取并运行案例</button>
- <button class="ghost" onclick="caseAct('status')">刷新状态</button>
- <button class="ghost" onclick="caseAct('logs')">看日志</button>
- <button class="ghost" onclick="caseAct('stop')">停止案例</button>
- <pre id="log" style="display:none"></pre></div>`:''}
- <div class="card"><h2>本章节点入口</h2>${c.nodes.map(n=>{const hasTask=c.tasks.some(t=>t.node===n.id);const lv=DATA.state.ledger[n.id];return `<p>${n.label} <span class="badge ${lv||''}">${{seen:'见过',practiced:'练过',mastered:'掌握'}[lv]||'未接触'}</span> <span class="muted">${hasTask?'任务入口（下方任务）':'阅读入口：读完本章讲解点确认记「见过」，小测全对升级'}</span>${hasTask?'':` <button class="ghost" onclick="nodeRead('${n.id}',this)">阅读确认</button>`} <span id="nr-${n.id}" class="muted"></span></p>`}).join('')}</div>
- <div class="card"><h2>改动任务（程序自动验收）</h2>
- ${c.tasks.map(t=>`<div class="task"><span>${DATA.state.tasks[t.id]?'✅':'⬜'} <span class="badge">${t.tier||'动手改'}</span> ${t.label}${t.predict?`<br><span class="warn">先预测：${t.predict.q}</span>`+t.predict.options.map((o,j)=>`<label style="display:inline-block;margin-right:12px"><input type="radio" name="pred-${t.id}" value="${j}"> ${o}</label>`).join(''):''}</span><button class="ghost" onclick="runTask('${t.id}',this)">执行并验收</button></div>`).join('')}
- <pre id="task-log" style="display:none"></pre>
- ${c.tasks.map(t=>t.hasAnswer?`<details style="margin:6px 0"><summary style="cursor:pointer" onclick="loadTaskAns('${t.id}',this)">看参考实现与讲解（${t.label}）</summary><div class="task-ans muted">加载中…</div></details>`:'').join('')}</div>
+ ${SUB==='docker'?`<div class="card"><h2>案例控制（${esc0(c.case)}）</h2>
+ <button data-job data-needs-docker onclick="caseAct('start',this)">▶ 拉取并运行案例</button>
+ <button class="ghost" data-job data-needs-docker onclick="caseAct('status',this)">刷新状态</button>
+ <button class="ghost" data-job data-needs-docker onclick="caseAct('logs',this)">看日志</button>
+ <button class="ghost" data-job data-needs-docker onclick="caseAct('stop',this)">停止案例</button>
+ <pre id="log" style="display:none" aria-live="polite"></pre></div>`:''}
+ <div class="card"><h2>本章知识点（节点）入口</h2><p class="muted">每个知识点要么做下方任务练，要么读完讲解点「阅读确认」记为见过；小测全对会升级。已确认的不会再让你重复点。</p>${c.nodes.map(n=>{const hasTask=c.tasks.some(t=>t.node===n.id);const lv=DATA.state.ledger[n.id];return `<p>${esc0(n.label)} <span class="badge ${lv||''}">${{seen:'见过',practiced:'练过',mastered:'掌握'}[lv]||'未接触'}</span> <span class="muted">${hasTask?'任务入口（下方任务）':(lv?'已阅读确认':'阅读入口：读完本章讲解点确认')}</span>${hasTask||lv?'':` <button class="ghost" onclick="nodeRead('${n.id}',this)">阅读确认</button>`} <span id="nr-${n.id}" class="muted" aria-live="polite"></span></p>`}).join('')}</div>
+ <div class="card" id="sec-tasks"><h2>改动任务（程序自动验收）</h2>
+ ${c.tasks.map(t=>{const done=!!DATA.state.tasks[t.id];const at=taskDoneAt(t.id);return `<div class="task"><span>${done?'✅ 已完成':'⬜ 未完成'} <span class="badge">${t.tier||'动手改'}</span> ${t.label}${done&&at?` <span class="muted">（${esc0(at)} 在本机完成）</span>`:''}${t.predict?`<br><span class="warn">先预测：${t.predict.q}</span>`+t.predict.options.map((o,j)=>`<label class="opt" style="display:inline-block;margin-right:8px"><input type="radio" name="pred-${t.id}" value="${j}"> ${o}</label>`).join(''):''}</span><button class="ghost" data-job data-needs-docker onclick="runTask('${t.id}',this)">${done?'已完成 · 再执行一次':'执行并验收'}</button></div>`}).join('')}
+ <pre id="task-log" style="display:none" aria-live="polite"></pre>
+ ${c.tasks.map(t=>t.hasAnswer?`<details style="margin:6px 0"><summary onclick="loadTaskAns('${t.id}',this)">看参考实现与讲解（${esc0(t.label)}）</summary><div class="task-ans muted">展开后加载…</div></details>`:'').join('')}</div>
  ${SUB==='ai'?aiCards(c):''}
- <div class="card"><h2>🔧 ${subj().title} 排错案例库（真人踩过的坑）</h2>
- <input id="tsq" placeholder="搜症状，如 502 / 权限 / 乱码…" style="width:65%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text);margin-bottom:8px" oninput="filterTS()">
- <select id="tssev" onchange="filterTS()" style="padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"><option value="">全部严重度</option><option>高</option><option>中</option><option>低</option></select>
- <div id="ts-list"></div></div>
- <div class="card"><h2>小测试（预测题）</h2>
- ${c.quiz.map((q,i)=>`<p><b>${i+1}.</b> ${q.q}</p>`+q.options.map((o,j)=>`<label><input type="radio" name="q${i}" value="${j}"> ${o}</label>`).join('')).join('')}
- <button onclick="quiz()">提交答案</button><p id="quiz-out" class="muted"></p></div>`;
+ <div class="card" id="sec-ts"><details id="ts-details"><summary><b>🔧 ${esc0(subj().title)} 排错案例库（${tsCount} 条，点开看）</b></summary>
+ <p class="muted">真人踩过的坑。默认折叠，不挡讲解；遇到报错时展开按症状搜。全科版在首页「排错案例库」。</p>
+ <div class="searchrow"><div class="grow"><label class="fld" for="tsq">搜症状</label><input id="tsq" type="search" placeholder="如 502 / 权限 / 乱码…" oninput="filterTS()"></div>
+ <div><label class="fld" for="tssev">严重度</label><select id="tssev" onchange="filterTS()"><option value="">全部严重度</option><option>高</option><option>中</option><option>低</option></select></div></div>
+ <p id="ts-count" class="muted" aria-live="polite"></p><div id="ts-list"></div></details></div>
+ <div class="card" id="sec-quiz"><h2>小测试（预测题）</h2>
+ ${c.quiz.map((q,i)=>`<fieldset style="border:1px solid var(--line);border-radius:10px;margin:10px 0"><legend><b>${i+1}.</b> ${q.q}</legend>`+q.options.map((o,j)=>`<label class="opt"><input type="radio" name="q${i}" value="${j}"> ${o}</label>`).join('')+'</fieldset>').join('')}
+ <button onclick="quiz(this)">提交答案</button><p id="quiz-out" class="muted" aria-live="polite"></p></div>
+ <div class="card"><h2>本章学完了？</h2>${prevNextHtml()}
+ <p>${(DATA.state.skipped||{})[SUB+'-'+c.id]?`<button class="ghost" onclick="unskipChapter(this)">取消跳过标记</button>`:`<button class="ghost" onclick="skipChapter(this)">⏭ 跳过本章，学下一章</button>`}
+ <button class="ghost" onclick="go('#/')">← 返回科目首页</button></p></div>`;
+ restoreForm(snap);filterTS();
+ if(DOCKER_OK===false)document.querySelectorAll('[data-needs-docker]').forEach(b=>{b.disabled=true;b.title='Docker 未连通，先启动 Docker Desktop 再点重新检测';});
+ if(_scrollTopNext){scrollTopNow();_scrollTopNext=false;}
+ else if(keepScroll&&snap.scroll)window.scrollTo(0,snap.scroll);
 }
+function toggleDir(btn){const sb=$('sidebar');const open=sb.classList.toggle('open');btn.setAttribute('aria-expanded',String(open));if(open)sb.scrollIntoView({behavior:'smooth',block:'start'});}
+function jumpTo(id){const e=$(id);if(!e)return;if(id==='sec-ts'){const d=$('ts-details');if(d)d.open=true;}e.scrollIntoView({behavior:'smooth',block:'start'});e.setAttribute('tabindex','-1');e.focus({preventScroll:true});}
 function show(id,t){const e=$(id);e.style.display='block';e.textContent=t||'(无输出)'}
-async function caseAct(action){document.querySelectorAll('button').forEach(b=>b.disabled=true);const stop=busyTimer('log','案例执行中');
+async function caseAct(action,btn){if(BUSY){toast('已有任务在执行，等它完成再点，避免日志互相覆盖。');return;}
+ setJobBusy(true);const old=btn?btn.textContent:'';if(btn)btn.textContent='执行中…';
+ const stop=busyTimer('log','案例执行中');
  try{const r=await api('/api/case','POST',{subject:SUB,chapter:chapters()[CUR].id,action});stop();
- show('log',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));}
- finally{stop();document.querySelectorAll('button').forEach(b=>b.disabled=false);}
- refresh(true);}
-async function runTask(task,btn){if(btn){btn.disabled=true;btn.textContent='执行中…'}const stop=busyTimer('task-log','执行并验收中');
- const pe=document.querySelector(`input[name=pred-${task}]:checked`);let r;try{r=await api('/api/task','POST',{subject:SUB,chapter:chapters()[CUR].id,task,predictAnswer:pe?+pe.value:null});}finally{stop();if(btn){btn.disabled=false;btn.textContent='执行并验收'}}
- const pl=r.predict?`预测${r.predict.ok?'✅对了':'❌错了'}：${r.predict.explain}\n`:'';show('task-log',pl+(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||r.error||''));
- await refresh(true); render(); show('task-log',pl+(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||''));
-}
-async function quiz(){
+ show('log',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));announce(r.ok?'案例执行完成':'案例执行失败，看日志');}
+ finally{stop();setJobBusy(false);if(btn&&document.contains(btn))btn.textContent=old;}
+ await refresh(true);if(DOCKER_OK===false)updateDoctor();}
+async function runTask(task,btn){if(BUSY){toast('已有任务在执行，等它完成再点，避免日志互相覆盖。');return;}
+ setJobBusy(true);const old=btn?btn.textContent:'';if(btn)btn.textContent='执行中…';
+ const stop=busyTimer('task-log','执行并验收中');
+ const pe=document.querySelector(`input[name=pred-${task}]:checked`);let r;
+ try{r=await api('/api/task','POST',{subject:SUB,chapter:chapters()[CUR].id,task,predictAnswer:pe?+pe.value:null});}
+ finally{stop();}
+ const pl=r.predict?`预测${r.predict.ok?'✅对了':'❌错了'}：${r.predict.explain}\n`:'';
+ const out=pl+(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||r.error||'');
+ if(r.ok){try{localStorage.setItem('lab-task-done-'+task,new Date().toLocaleString())}catch{}}
+ await refresh(true);_scrollTopNext=false;render();show('task-log',out);setJobBusy(false);
+ announce(r.ok?'验收通过':'验收未通过，看任务日志');}
+async function quiz(btn){await withLoading(btn,'提交中…',async()=>{
  const c=chapters()[CUR];const answers=c.quiz.map((q,i)=>{const el=document.querySelector(`input[name=q${i}]:checked`);return el?+el.value:-1});
  const missing=answers.map((a,i)=>a<0?i+1:null).filter(Boolean);
  if(missing.length){$('quiz-out').innerHTML='<span class="warn">还有第 '+missing.join('、')+' 题没选，选完再提交（未提交，不记错因）。</span>';return}
  const r=await api('/api/quiz','POST',{subject:SUB,chapter:chapters()[CUR].id,answers});
- $('quiz-out').innerHTML=(r.locked?('🔒 '+r.error+'<br>'):'')+`答对 ${r.correct}/${r.total}。`+(r.details?r.details.map((d,i)=>`<br>${i+1}. ${d.ok===undefined?'':(d.ok?'✅':'❌')} ${d.explain}`).join(''):'');
- refresh(true);
-}
+ const out=(r.locked?('🔒 '+r.error+'<br>'):'')+`答对 ${r.correct}/${r.total}。`+(r.details?r.details.map((d,i)=>`<br>${i+1}. ${d.ok===undefined?'':(d.ok?'✅':'❌')} ${d.explain}`).join(''):'');
+ $('quiz-out').innerHTML=out;announce('小测已提交，答对 '+r.correct+'/'+r.total);
+ await refresh(true);if($('quiz-out')&&!$('quiz-out').innerHTML)$('quiz-out').innerHTML=out;
+});}
 
 function renderHome(){
+ if(location.hash&&location.hash!=='#/'&&location.hash!=='#'&&!_applyingRoute){go('#/');return;}
+ const snap=captureForm();
  $('home').style.display='block';$('main').style.display='none';
- $('home').innerHTML='<h2 style="font-size:22px">今天学什么？</h2><p class="muted">每个科目大章节推进，任务都在 Docker 容器里真跑、程序自动验收，账本统一记。</p>'+
-  DATA.subjects.map(s=>{
-    const nodes=s.chapters.flatMap(c=>c.nodes);
+ const last=DATA.state.last&&validSubject(DATA.state.last.subject)?DATA.state.last:null;
+ const lastSub=last?DATA.subjects.find(x=>x.id===last.subject):null;
+ const lastCh=lastSub?lastSub.chapters.find(c=>c.id===last.chapter):null;
+ const due=DATA.reviewDue||[];
+ const pathOrder=['docker','shell','server','nginx','mysql','redis','python','php','go','ai'];
+ const path=pathOrder.filter(id=>validSubject(id));
+ const totalMin=s=>s.chapters.reduce((a,c)=>a+(c.minutes||0),0);
+ $('home').innerHTML='<h2 style="font-size:22px">今天学什么？</h2><p class="muted">每个科目按大章节推进，任务都在 Docker 容器里真跑、程序自动验收；“知识账本”就是你所有知识点的掌握记录，统一记、不清零。</p>'
+  +(lastSub?`<div class="card" style="border-left:4px solid var(--link)"><h2>▶ 继续上次学习</h2><p>${esc0(lastSub.icon)} ${esc0(lastSub.title)}${lastCh?' · '+chLabel(lastCh)+' '+esc0(lastCh.title):''}</p><p><button onclick="enter('${lastSub.id}',${last.chapter})">继续这一章 →</button></p></div>`:'')
+  +(due.length?`<div class="card"><h2>🔁 复测到期（${due.length} 项，点任意一项直达章节）</h2>${due.slice(0,12).map(d=>{const ds=DATA.subjects.find(x=>x.id===d.subject);const dc=ds?ds.chapters.find(c=>c.id===d.chapter):null;return ds&&dc?`<p><button class="ghost" onclick="enter('${ds.id}',${dc.id})">${esc0(ds.title)} · ${chLabel(dc)} ${esc0(dc.title)} — ${esc0(d.label||'复测')} →</button></p>`:''}).join('')}${due.length>12?`<p class="muted">还有 ${due.length-12} 项，进对应章节完成。</p>`:''}</div>`:'')
+  +`<div class="card"><h2>推荐学习路径（新手按这个顺序）</h2><p class="muted">先 Docker 打地基，再 Shell 与服务器，然后 Nginx / 数据库，最后选一门语言，AI 应用放最后。已经会的可跳过。</p><div class="pathstrip" role="navigation" aria-label="推荐学习路径">${path.map((id,i)=>{const sObj=DATA.subjects.find(x=>x.id===id);return (i?'<span aria-hidden="true">→</span>':'')+`<button class="ghost" onclick="enter('${id}')">${i+1}. ${esc0(sObj.title)}</button>`}).join('')}</div></div>`
+  + DATA.subjects.map(sObj=>{
+    const nodes=sObj.chapters.flatMap(c=>c.nodes);
     const mastered=nodes.filter(n=>DATA.state.ledger[n.id]==='mastered').length;
-    const tasks=s.chapters.flatMap(c=>c.tasks);const done=tasks.filter(t=>DATA.state.tasks[t.id]).length;
+    const tasks=sObj.chapters.flatMap(c=>c.tasks);const done=tasks.filter(t=>DATA.state.tasks[t.id]).length;
     const pct=tasks.length?Math.round(done/tasks.length*100):0;
-    return `<div class="card" style="cursor:pointer;border-left:4px solid ${s.color}" onclick="enter('${s.id}')">
-      <h2>${s.icon} ${s.title}</h2><p class="muted">${s.desc}</p>
-      <div class="bar"><i style="width:${pct}%;background:${s.color}"></i></div>
-      <p>${s.chapters.length} 章 · 任务 ${done}/${tasks.length}（${pct}%）· 已掌握节点 ${mastered}/${nodes.length}</p></div>`}).join('')+
-   `<p class="muted">知识节点 ${DATA.nodeCoverage?DATA.nodeCoverage.total:''} 个：${DATA.nodeCoverage?DATA.nodeCoverage.taskCovered:''} 个有任务入口，${DATA.nodeCoverage?DATA.nodeCoverage.readingEntry.length:''} 个走阅读确认+本章小测入口，未覆盖 ${DATA.nodeCoverage?DATA.nodeCoverage.uncovered.length:''} 个。</p>`+
-   `<p><button onclick="renderModels()">🧠 模型介绍大全（最新模型/擅长/价格）</button><button class="ghost" onclick="renderDiff()">🔀 原版/教学版 diff</button><button class="ghost" onclick="renderImport()">📥 扔项目学（双模式）</button><button class="ghost" onclick="renderTSLib()">🔧 排错案例库</button><button class="ghost" onclick="renderCoach()">🧭 排查教练</button><button class="ghost" onclick="renderGlossary()">📖 术语表</button><button class="ghost" onclick="renderMistakes()">📕 错因本（${(DATA.mistakesSummary||{}).total||0}）</button>${(DATA.reviewDue||[]).length?`<span class="warn">🔁 有 ${DATA.reviewDue.length} 项复测到期，进对应章节完成</span>`:''}</p>`+
-   (DATA.state.last?`<p><button onclick="enter('${DATA.state.last.subject}',${DATA.state.last.chapter})">▶ 继续上次学习</button></p>`:'');
+    const resume=sObj.chapters.find(c=>c.id===resumeChapter(sObj.id));
+    return `<button type="button" class="subj-card" style="border-left-color:${sObj.color}" onclick="enter('${sObj.id}')" aria-label="进入 ${esc0(sObj.title)}，${sObj.chapters.length} 章，任务完成 ${pct}%，将打开${resume?chLabel(resume):'第一章'}">
+      <span class="go" aria-hidden="true">›</span><span style="display:block;font-size:19px;font-weight:700;margin-bottom:6px">${esc0(sObj.icon)} ${esc0(sObj.title)}</span><span class="muted" style="display:block">${esc0(sObj.desc)}</span>
+      <span class="bar" style="display:block" role="progressbar" aria-label="${esc0(sObj.title)} 任务进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%;background:${sObj.color}"></i></span>
+      <span style="display:block">${sObj.chapters.length} 章 · 约 ${totalMin(sObj)} 分钟 · 任务 ${done}/${tasks.length}（${pct}%）· 已掌握知识点 ${mastered}/${nodes.length}${resume?` · 点开续到${chLabel(resume)}`:''}</span></button>`}).join('')
+  + `<p class="muted">知识节点（知识点）${DATA.nodeCoverage?DATA.nodeCoverage.total:''} 个：${DATA.nodeCoverage?DATA.nodeCoverage.taskCovered:''} 个有任务入口，${DATA.nodeCoverage?DATA.nodeCoverage.readingEntry.length:''} 个走阅读确认+本章小测入口，未覆盖 ${DATA.nodeCoverage?DATA.nodeCoverage.uncovered.length:''} 个。</p>`
+  + `<h2>工具</h2><p><button onclick="go('#/models')">🧠 模型介绍大全（最新模型/擅长/价格）</button><button class="ghost" onclick="go('#/diff')">🔀 原版/教学版 diff</button><button class="ghost" onclick="go('#/import')">📥 扔项目学（双模式）</button><button class="ghost" onclick="go('#/ts')">🔧 排错案例库</button><button class="ghost" onclick="go('#/coach')">🧭 排查教练</button><button class="ghost" onclick="go('#/glossary')">📖 术语表</button><button class="ghost" onclick="go('#/mistakes')">📕 错因本（${(DATA.mistakesSummary||{}).total||0}）</button></p>`;
+ restoreForm(snap);
+ if(_scrollTopNext){scrollTopNow();_scrollTopNext=false;}
 }
-function enter(id,chId){SUB=id;CUR=chId!=null?Math.max(0,chapters().findIndex(c=>c.id===chId)):0;$('home').style.display='none';$('main').style.display='grid';refresh();}
-async function boot(){try{await refresh(true);if(DATA)renderHome();}catch(e){$('home').innerHTML='<div class="card"><h2>加载失败</h2><p>'+esc(e.message||e)+'</p><p><button onclick="location.reload()">刷新重试</button></p></div>';}}
-async function skipChapter(){await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id});if(CUR<chapters().length-1)CUR++;refresh();}
-async function unskipChapter(){await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id,undo:true});refresh();}
-function tsItem(t,sub){return `<div style="border-bottom:1px dashed var(--line);padding:10px 0"><b>❌ ${t.symptom}</b> ${sub?`<span class="badge">${sub}</span>`:''} <span class="badge ${t.severity==='高'?'seen':''}">严重度 ${t.severity||'中'}</span> <span class="badge">${t.source}</span><br><span class="muted">原因：</span>${t.cause}<br><span class="ok">解法：</span>${t.fix}<br><span class="muted">定位命令：</span><code>${esc(t.commands||'')}</code> <button class="ghost" style="padding:2px 10px" onclick="copyCmd(this)">复制</button><br><span class="muted">验证：</span>${t.verify||''}</div>`}
+function enter(id,chId){if(!validSubject(id)){toast('科目不存在，已回到首页。');go('#/');return;}
+ go('#/s/'+id+'/'+(chId!=null?chId:resumeChapter(id)));}
+async function enterInternal(id,chId){const prevSub=SUB;SUB=id;
+ const idx=chId!=null?chapters().findIndex(c=>c.id===chId):-1;
+ CUR=idx>=0?idx:Math.max(0,chapters().findIndex(c=>c.id===resumeChapter(id)));
+ if(prevSub!==id&&$('q'))$('q').value='';
+ try{localStorage.setItem('lab-last-'+id,String(chapters()[CUR].id))}catch{}
+ $('home').style.display='none';$('main').style.display='grid';
+ const sb=$('sidebar');if(sb)sb.classList.remove('open');
+ await refresh();}
+async function boot(){const slow=setTimeout(()=>{const e=$('boot-skel');if(e)e.innerHTML='<h2>加载有点久…</h2><p class="warn">超过 10 秒还没读到数据。确认 start.bat / Docker 还在运行，然后刷新页面；进度存在数据卷里，刷新不会丢。</p><p><button onclick="location.reload()">刷新重试</button></p>';},10000);
+ try{await refresh(true);clearTimeout(slow);if(DATA){_routeKey='';await applyRoute(true);}}catch(e){clearTimeout(slow);$('home').innerHTML='<div class="card"><h2>加载失败</h2><p>'+esc(e.message||e)+'</p><p><button onclick="location.reload()">刷新重试</button></p></div>';}}
+async function skipChapter(btn){if(!await confirmDlg('跳过本章？只标记跳过、不记掌握，之后可在目录里点回来取消跳过。','跳过本章'))return;await withLoading(btn,'处理中…',async()=>{await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id});toast('已标记跳过本章。');if(CUR<chapters().length-1)openCh(chapters()[CUR+1].id);else await refresh();});}
+async function unskipChapter(btn){await withLoading(btn,'处理中…',async()=>{await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id,undo:true});toast('已取消跳过标记。');await refresh();});}
+function tsItem(t,sub){return `<div style="border-bottom:1px dashed var(--line);padding:10px 0"><b>❌ ${t.symptom}</b> ${sub?`<span class="badge">${sub}</span>`:''} <span class="badge ${t.severity==='高'?'seen':''}">严重度 ${t.severity||'中'}</span> <span class="badge">${t.source}</span><br><span class="muted">原因：</span>${t.cause}<br><span class="ok">解法：</span>${t.fix}<br><span class="muted">定位命令：</span><code>${esc(t.commands||'')}</code> <button class="ghost" style="padding:8px 14px" onclick="copyCmd(this)" aria-label="复制定位命令">复制命令</button><br><span class="muted">验证：</span>${t.verify||''}</div>`}
 function filterTS(){const kw=($('tsq')?.value||'').trim();const sev=$('tssev')?.value||'';
  const list=(subj().troubleshooting||[]).filter(t=>(!sev||t.severity===sev)&&(!kw||(t.symptom+t.cause+t.fix+(t.commands||'')).includes(kw)));
- $('ts-list').innerHTML=list.length?list.map(t=>tsItem(t)).join(''):'<p class="muted">没搜到，换个关键词试试。</p>';}
-function renderTSLib(){$('home').style.display='block';$('main').style.display='none';
- $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p><h2 style="font-size:22px">🔧 排错案例库（全科 ${DATA.subjects.reduce((a,s)=>a+(s.troubleshooting||[]).length,0)} 条）</h2>
- <input id="tslq" placeholder="搜症状关键词，如 502 / 权限 / 乱码 / 429…" style="width:45%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)" oninput="filterTSLib()">
- <select id="tslsub" onchange="filterTSLib()" style="padding:9px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"><option value="">全部科目</option>${DATA.subjects.map(s=>`<option value="${s.id}">${s.title}</option>`).join('')}</select>
- <select id="tslsev" onchange="filterTSLib()" style="padding:9px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"><option value="">全部严重度</option><option>高</option><option>中</option><option>低</option></select>
- <div id="tsl-list" style="margin-top:10px"></div>`;filterTSLib();}
+ if($('ts-count'))$('ts-count').textContent='命中 '+list.length+' 条';
+ if($('ts-list'))$('ts-list').innerHTML=list.length?list.map(t=>tsItem(t)).join(''):'<p class="muted">没搜到，换个关键词试试。</p>';}
+function renderTSLib(){if(location.hash!=='#/ts'&&!_applyingRoute){go('#/ts');return;}const snap=captureForm();$('home').style.display='block';$('main').style.display='none';
+ $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button></p><h2 style="font-size:22px">🔧 排错案例库（全科 ${DATA.subjects.reduce((a,s)=>a+(s.troubleshooting||[]).length,0)} 条）</h2>
+ <div class="searchrow"><div class="grow"><label class="fld" for="tslq">搜症状关键词</label><input id="tslq" type="search" placeholder="如 502 / 权限 / 乱码 / 429…" oninput="filterTSLib()"></div>
+ <div><label class="fld" for="tslsub">科目</label><select id="tslsub" onchange="filterTSLib()"><option value="">全部科目</option>${DATA.subjects.map(s=>`<option value="${s.id}">${s.title}</option>`).join('')}</select></div>
+ <div><label class="fld" for="tslsev">严重度</label><select id="tslsev" onchange="filterTSLib()"><option value="">全部严重度</option><option>高</option><option>中</option><option>低</option></select></div></div>
+ <div id="tsl-list" style="margin-top:10px"></div>`;restoreForm(snap);filterTSLib();if(_scrollTopNext){scrollTopNow();_scrollTopNext=false;}}
 function filterTSLib(){const kw=($('tslq')?.value||'').trim();const sub=$('tslsub')?.value||'';const sev=$('tslsev')?.value||'';
  const list=DATA.subjects.filter(s=>!sub||s.id===sub).flatMap(s=>(s.troubleshooting||[]).map(t=>({...t,_sub:s.title})))
   .filter(t=>(!sev||t.severity===sev)&&(!kw||(t.symptom+t.cause+t.fix+(t.commands||'')).includes(kw)));
  $('tsl-list').innerHTML=`<p class="muted">命中 ${list.length} 条</p>`+(list.length?list.map(t=>tsItem(t,t._sub)).join(''):'<p class="muted">没搜到。</p>');}
 let COACH=null,COACH_ORDER={};
-async function renderCoach(){$('home').style.display='block';$('main').style.display='none';
+async function renderCoach(){if(location.hash!=='#/coach'&&!_applyingRoute){go('#/coach');return;}$('home').style.display='block';$('main').style.display='none';
  if(!COACH)COACH=(await api('/api/coach')).scenarios;COACH_ORDER={};
- $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p><h2 style="font-size:22px">🧭 排查教练（${COACH.length} 个场景）</h2>
+ $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button></p><h2 style="font-size:22px">🧭 排查教练（${COACH.length} 个场景）</h2>
  <p class="muted">给症状，按你认为的排查顺序依次点步骤，提交后程序按顺序正确性评分并讲解为什么这个顺序。口诀：状态→日志→端口→配置→网络→依赖，由近到远、先证死活。</p>`+
- COACH.map(c=>`<div class="card"><h2>❌ ${c.symptom}</h2><div id="coach-steps-${c.id}">${c.steps.map((t,i)=>`<button class="ghost" onclick="coachPick('${c.id}',${i},this)">${t}</button>`).join('')}</div>
- <p>你的顺序：<span id="coach-order-${c.id}" class="muted">（依次点击上方步骤）</span></p>
- <p><button onclick="coachSubmit('${c.id}')">提交评分</button><button class="ghost" onclick="renderCoach()">重排</button></p>
- <pre id="coach-out-${c.id}" style="display:none"></pre></div>`).join('');}
+ COACH.map(c=>`<div class="card"><h3 style="font-size:17px">❌ ${c.symptom}</h3><div id="coach-steps-${c.id}">${c.steps.map((t,i)=>`<button class="ghost" aria-pressed="false" data-step="${i}" onclick="coachPick('${c.id}',${i},this)">${t}</button>`).join('')}</div>
+ <p>你的顺序：<span id="coach-order-${c.id}" class="muted" aria-live="polite">（依次点击上方步骤，选错可撤销一步）</span></p>
+ <p><button onclick="coachSubmit('${c.id}',this)">提交评分</button><button class="ghost" onclick="coachUndo('${c.id}')">↩ 撤销一步</button><button class="ghost" onclick="coachReset('${c.id}')">全部重排</button></p>
+ <pre id="coach-out-${c.id}" style="display:none" aria-live="polite"></pre></div>`).join('');
+ if(_scrollTopNext){scrollTopNow();_scrollTopNext=false;}}
 function coachPick(id,i,btn){COACH_ORDER[id]=COACH_ORDER[id]||[];const t=COACH.find(x=>x.id===id).steps[i];if(COACH_ORDER[id].includes(t))return;
- COACH_ORDER[id].push(t);btn.disabled=true;btn.textContent=(COACH_ORDER[id].length)+'. '+btn.textContent;
+ COACH_ORDER[id].push(t);btn.disabled=true;btn.setAttribute('aria-pressed','true');btn.dataset.orig=btn.textContent;btn.textContent='✓ '+(COACH_ORDER[id].length)+'. '+btn.textContent;
  $('coach-order-'+id).textContent=COACH_ORDER[id].join(' → ');}
-async function coachSubmit(id){const r=await api('/api/coach/score','POST',{id,order:COACH_ORDER[id]||[]});
+function coachUndo(id){const arr=COACH_ORDER[id]||[];if(!arr.length){toast('还没有选步骤，没什么可撤销的。');return;}
+ const last=arr.pop();document.querySelectorAll('#coach-steps-'+id+' button').forEach(b=>{if(b.dataset.orig===last){b.disabled=false;b.setAttribute('aria-pressed','false');b.textContent=last;}});
+ $('coach-order-'+id).textContent=arr.length?arr.join(' → '):'（依次点击上方步骤，选错可撤销一步）';}
+function coachReset(id){COACH_ORDER[id]=[];document.querySelectorAll('#coach-steps-'+id+' button').forEach(b=>{b.disabled=false;b.setAttribute('aria-pressed','false');if(b.dataset.orig)b.textContent=b.dataset.orig;});
+ $('coach-order-'+id).textContent='（依次点击上方步骤，选错可撤销一步）';const o=$('coach-out-'+id);if(o)o.style.display='none';}
+async function coachSubmit(id,btn){await withLoading(btn,'评分中…',async()=>{const r=await api('/api/coach/score','POST',{id,order:COACH_ORDER[id]||[]});
  if(!r.ok){show('coach-out-'+id,'❌ '+(r.error||''));return}
- show('coach-out-'+id,`得分 ${r.score}/100\n正确顺序：${r.correctOrder.map((s,i)=>(i+1)+'. '+s).join(' → ')}\n讲解：${r.explain}`);}
-async function exportState(){const s=await api('/api/export');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='lab-progress.json';a.click()}
-async function importStateFile(input){const f=input.files[0];input.value='';if(!f)return;let v;try{v=JSON.parse(await f.text())}catch{alert('文件不是合法 JSON，未做任何改动');return}
- if(!v||typeof v.ledger!=='object'||typeof v.tasks!=='object'){alert('这不是实验室进度文件（缺少 ledger/tasks），未做任何改动');return}
- if(!confirm('确认恢复这份进度？当前进度会先自动备份到数据卷，再被这份覆盖。'))return;
- const r=await api('/api/import-state','POST',{state:v});alert(r.ok?r.log:('恢复失败：'+(r.error||'')));if(r.ok)refresh();}
-async function resetState(){if(!confirm('重置前建议先点「导出进度」备份。确定清空全部学习进度？清空后无撤销！（AI key 保留不删）'))return;
- const r=await api('/api/reset','POST',{});alert(r.log||'已重置');refresh();}
+ show('coach-out-'+id,`得分 ${r.score}/100\n正确顺序：${r.correctOrder.map((s,i)=>(i+1)+'. '+s).join(' → ')}\n讲解：${r.explain}`);announce('排查教练得分 '+r.score+'/100');});}
+async function exportState(btn){await withLoading(btn,'导出中…',async()=>{const s=await api('/api/export');if(!s||s.ok===false){toast('导出失败：'+((s&&s.error)||'没拿到进度数据'));return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='lab-progress-'+new Date().toISOString().slice(0,10)+'.json';a.click();toast('进度已导出为 JSON 文件，妥善保存。');});}
+async function importStateFile(input){const f=input.files[0];input.value='';if(!f)return;let v;try{v=JSON.parse(await f.text())}catch{toast('这个文件不是合法的 JSON，未做任何改动。');return}
+ if(!v||typeof v.ledger!=='object'||typeof v.tasks!=='object'){toast('这不是实验室进度文件（缺少 ledger/tasks），未做任何改动。');return}
+ if(!await confirmDlg('确认恢复这份进度？当前进度会先自动备份到数据卷，再被这份覆盖。','确认恢复'))return;
+ const r=await api('/api/import-state','POST',{state:v});toast(r.ok?r.log:('恢复失败：'+(r.error||'')));if(r.ok)await refresh();}
+async function resetState(btn){if(!await confirmDlg('重置前建议先点「导出进度」备份。确定清空全部学习进度？清空后无撤销！（AI key 保留不删）','确认清空'))return;
+ await withLoading(btn,'重置中…',async()=>{const r=await api('/api/reset','POST',{});toast(r.log||'已重置');await refresh();});}
 
 const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
 let AICFG=null;
-async function loadAiCfg(){AICFG=await api('/api/ai/config');const sel=$('ai-provider');if(sel){sel.innerHTML=Object.entries(AICFG.providers).map(([k,v])=>`<option value="${k}" ${k===AICFG.provider?'selected':''}>${v.label}</option>`).join('');$('ai-base').value=AICFG.baseUrl||'';$('ai-model').value=AICFG.model||'';$('ai-key').placeholder=AICFG.hasKey?'已保存 key（留空不改）':'填 API key（只存本机）';}}
-async function saveAiCfg(){const provider=$('ai-provider').value;const preset=AICFG.providers[provider];
+async function loadAiCfg(){AICFG=await api('/api/ai/config');const sel=$('ai-provider');if(sel){sel.innerHTML=Object.entries(AICFG.providers).map(([k,v])=>`<option value="${k}" ${k===AICFG.provider?'selected':''}>${v.label}</option>`).join('');$('ai-base').value=AICFG.baseUrl||'';$('ai-model').value=AICFG.model||'';$('ai-key').placeholder=AICFG.hasKey?'已保存 key（留空不改）':'填 API key（只存本机）';_aiPrevPreset=AICFG.providers[AICFG.provider]||null;}}
+async function saveAiCfg(btn){await withLoading(btn,'保存中…',async()=>{const provider=$('ai-provider').value;const preset=AICFG.providers[provider];
  const r=await api('/api/ai/config','POST',{provider,baseUrl:$('ai-base').value||preset.baseUrl,model:$('ai-model').value||preset.model,apiKey:$('ai-key').value});
- $('ai-cfg-out').textContent=r.ok?('已保存：'+r.provider+' / '+r.model+(r.hasKey?'（已填key）':'（无key，离线模拟）')+(r.log?' ⚠️'+r.log:'')):('保存失败：'+(r.error||''));loadAiCfg();}
-async function deleteAiKey(){if(!confirm('删除已保存的 API key？删后走离线模拟，可重新填。'))return;const r=await api('/api/ai/config','POST',{deleteKey:true});$('ai-cfg-out').textContent=r.log||'已删除';loadAiCfg();}
-function aiProviderChange(){const preset=AICFG.providers[$('ai-provider').value];$('ai-base').value=preset.baseUrl;$('ai-model').value=preset.model;}
-async function aiChatTest(){show('ai-chat-out','调用中…');const r=await api('/api/ai/chat','POST',{prompt:'用一句话介绍你自己'});
- show('ai-chat-out',(r.ok?r.content:'❌ '+r.error)+`\n[用量 ${JSON.stringify(r.usage||{})} 费用${r.costYuan==null?'未配置单价（未计价，不记0元）':'约 ¥'+r.costYuan.toFixed(4)}${r.offline?' 离线模拟':''}]`);}
-async function aiReal(kind){show('ai-real-out','执行中…');const r=await api('/api/ai/real','POST',{kind});show('ai-real-out',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));}
+ const msg=r.ok?('✅ 已保存：'+r.provider+' / '+r.model+(r.hasKey?'（已填 key）':'（无 key，离线模拟）')+(r.log?' ⚠️'+r.log:'')):('❌ 保存失败：'+(r.error||''));
+ $('ai-cfg-out').textContent=msg;toast(msg);await loadAiCfg();});}
+async function deleteAiKey(btn){if(!await confirmDlg('删除已保存的 API key？删后走离线模拟，可重新填。','删除 key'))return;await withLoading(btn,'删除中…',async()=>{const r=await api('/api/ai/config','POST',{deleteKey:true});$('ai-cfg-out').textContent=r.log||'已删除';toast(r.log||'已删除 key');await loadAiCfg();});}
+let _aiPrevPreset=null;
+function aiProviderChange(){const preset=AICFG.providers[$('ai-provider').value];if(!preset)return;
+ const base=$('ai-base'),model=$('ai-model');
+ const baseTouched=base.value&&(!_aiPrevPreset||base.value!==_aiPrevPreset.baseUrl);
+ const modelTouched=model.value&&(!_aiPrevPreset||model.value!==_aiPrevPreset.model);
+ if(!baseTouched)base.value=preset.baseUrl;if(!modelTouched)model.value=preset.model;
+ if(baseTouched||modelTouched)toast('已切换厂商；你手动填过的地址/模型名保留未覆盖，确认无误再保存。');
+ else toast('已切换厂商，地址和模型名已填为该厂商默认值，保存后生效。');
+ _aiPrevPreset=preset;}
+async function aiChatTest(btn){await withLoading(btn,'调用中…',async()=>{show('ai-chat-out','调用中…');const r=await api('/api/ai/chat','POST',{prompt:'用一句话介绍你自己'});
+ show('ai-chat-out',(r.ok?r.content:'❌ '+r.error)+`\n[用量 ${JSON.stringify(r.usage||{})} 费用${r.costYuan==null?'未配置单价（未计价，不记0元）':'约 ¥'+r.costYuan.toFixed(4)}${r.offline?' 离线模拟':''}]`);});}
+async function aiReal(kind,btn){await withLoading(btn,'执行中…',async()=>{show('ai-real-out','执行中…');const r=await api('/api/ai/real','POST',{kind});show('ai-real-out',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));});}
 async function seenAns(id){await api('/api/ai/seen','POST',{exercise:id});}
-async function scoreEx(id){const text=$('ex-'+id).value;const r=await api('/api/ai/score','POST',{exercise:id,text});
+async function scoreEx(id,btn){await withLoading(btn,'评分中…',async()=>{const text=$('ex-'+id).value;const r=await api('/api/ai/score','POST',{exercise:id,text});
  if(!r.ok){show('ex-out-'+id,'❌ '+(r.error||''));return}
  show('ex-out-'+id,`规则评分 ${r.score}/${r.total} · 结果验收 ${r.resultScore}/${r.resultTotal}\n`+
   r.items.map(i=>`${i.got?'✅':'❌'} ${i.label} ${i.got}/${i.points} ${i.got?'':i.hint}`).join('\n')+'\n'+
   r.resultChecks.map(c=>`${c.ok?'✅':'❌'} ${c.label}`).join('\n')+
   `\n版本存档 ${r.versions.length} 版（分数 ${r.versions.map(v=>v.score).join('→')}）`+
   `\n错题本：${Object.entries(r.mistakes).map(([k,v])=>k+'×'+v).join('；')||'无'}`);
- const d=$('ex-ans-'+id);if(d)d.open=true;refresh(true);}
+ const d=$('ex-ans-'+id);if(d)d.open=true;announce('练习评分完成');await refresh(true);});}
 function exCard(e){const seen=(DATA.state.aiSeen||{})[e.id];const best=(DATA.state.aiScores||{})[e.id];
  return `<div style="border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0">
  <b>[${e.level}] ${e.title}</b> ${best!=null?`<span class="badge practiced">最高分 ${best}</span>`:''} ${seen?'<span class="badge seen">看过答案·3天后变体重出</span>':''}
  <p>${e.scenario||e.output||''}</p><p class="muted">笨蛋模式五段式：角色/步骤/约束/输出格式/验收，写全再提交评分。</p>
- <textarea id="ex-${e.id}" rows="7" style="width:100%;background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px">${esc(e.starter||'')}</textarea>
- <p><button onclick="scoreEx('${e.id}')">提交评分（规则+结果验收）</button></p>
- <pre id="ex-out-${e.id}" style="display:none"></pre>
+ <label class="fld" for="ex-${e.id}">你的答案（草稿会自动保存，跑任务/刷新不会丢）</label>
+ <textarea id="ex-${e.id}" rows="7">${esc(e.starter||'')}</textarea>
+ <p><button onclick="scoreEx('${e.id}',this)">提交评分（规则+结果验收）</button></p>
+ <pre id="ex-out-${e.id}" style="display:none" aria-live="polite"></pre>
  <details id="ex-ans-${e.id}"><summary style="cursor:pointer" onclick="loadExAns('${e.id}',this)">看标准答案与讲解（标记看过，不记掌握）</summary>
  <div class="ex-ans muted">加载中…</div></details></div>`;}
 function aiCards(c){setTimeout(loadAiCfg,0);
  const mistakes=DATA.state.aiMistakes||{};const usage=DATA.state.aiUsage||{calls:0,tokens:0,costYuan:0};
  return `<div class="card"><h2>🧠 模型大脑（下拉选择）</h2>
  <p class="muted">默认 DeepSeek；通义/豆包/Kimi/Ollama/自定义均为 OpenAI 兼容接口。key 只存本机数据卷，不进代码。没填 key 走离线模拟，不卡学习。累计调用 ${usage.calls} 次 · ${usage.tokens} tokens · 已计价约 ¥${(usage.costYuan||0).toFixed(4)}${usage.unpricedCalls?' · 未配置单价调用 '+usage.unpricedCalls+' 次（未计入金额）':''}。通义/豆包/Kimi/自定义未配置单价时费用显示「未配置」，不记 0 元。</p>
- <select id="ai-provider" onchange="aiProviderChange()" style="padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"></select>
- <input id="ai-base" placeholder="接口地址 baseUrl" style="width:320px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
- <input id="ai-model" placeholder="模型名" style="width:180px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
- <input id="ai-key" type="password" placeholder="API key" style="width:200px;padding:8px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)">
- <p><button onclick="saveAiCfg()">保存模型配置</button><button class="ghost" onclick="deleteAiKey()">删除已保存 key</button><button class="ghost" onclick="aiChatTest()">测试调用一次</button> <span id="ai-cfg-out" class="muted"></span></p>
- <pre id="ai-chat-out" style="display:none"></pre></div>
+ <div class="formrow">
+ <div><label class="fld" for="ai-provider">厂商</label><select id="ai-provider" onchange="aiProviderChange()"></select></div>
+ <div style="flex:2 1 240px"><label class="fld" for="ai-base">接口地址 baseUrl</label><input id="ai-base" type="url" placeholder="https://…/v1"></div>
+ <div><label class="fld" for="ai-model">模型名</label><input id="ai-model" placeholder="模型名"></div>
+ <div><label class="fld" for="ai-key">API key（只存本机）</label><input id="ai-key" type="password" placeholder="API key" autocomplete="off"></div></div>
+ <p><button onclick="saveAiCfg(this)">保存模型配置</button><button class="ghost" onclick="deleteAiKey(this)">删除已保存 key</button><button class="ghost" onclick="aiChatTest(this)">测试调用一次</button> <span id="ai-cfg-out" class="muted" aria-live="polite"></span></p>
+ <pre id="ai-chat-out" style="display:none" aria-live="polite"></pre></div>
  <div class="card"><h2>🔌 AI 真实链路（填key真调，无key离线模拟）</h2>
  <p class="muted">真调对话处理429/超时重试并展示usage费用；真实文档RAG带出处+评测命中率；函数调用本地执行回喂；提示注入攻防复现拦截。</p>
- <p><button class="ghost" onclick="aiReal('chat')">真调对话+重试</button><button class="ghost" onclick="aiReal('rag')">文档RAG评测</button><button class="ghost" onclick="aiReal('tools')">函数调用回喂</button><button class="ghost" onclick="aiReal('attack')">攻防复现</button></p>
- <pre id="ai-real-out" style="display:none"></pre></div>
+ <p><button class="ghost" onclick="aiReal('chat',this)">真调对话+重试</button><button class="ghost" onclick="aiReal('rag',this)">文档RAG评测</button><button class="ghost" onclick="aiReal('tools',this)">函数调用回喂</button><button class="ghost" onclick="aiReal('attack',this)">攻防复现</button></p>
+ <pre id="ai-real-out" style="display:none" aria-live="polite"></pre></div>
  <div class="card"><h2>✍️ 场景练习（写/评分/答案讲解）</h2>
  ${Object.keys(mistakes).length?`<p class="warn">错题本：${Object.entries(mistakes).map(([k,v])=>k+'×'+v).join('；')}</p>`:''}
  ${(c.exercises||[]).map(exCard).join('')}</div>
@@ -223,95 +457,120 @@ function aiCards(c){setTimeout(loadAiCfg,0);
  <p class="muted">三步：先拆解输出线索，再反推五段提示词，提交评分后展开原版对照改写。</p>
  ${(subj().reverseBank||[]).map(e=>exCard({...e,level:'反推',title:e.scene,scenario:'只看输出反推提示词：'+e.output,starter:''})).join('')}</div>`:''}`;}
 let MODELS=null;
-async function renderModels(){$('home').style.display='block';$('main').style.display='none';
- if(!MODELS)MODELS=await api('/api/models');
+async function renderModels(){if(location.hash!=='#/models'&&!_applyingRoute){go('#/models');return;}const snap=captureForm();$('home').style.display='block';$('main').style.display='none';
+ $('home').innerHTML='<div class="card skel"><h2>正在加载模型介绍…</h2></div>';if(!MODELS)MODELS=await api('/api/models','GET',null,20000);if(!MODELS||!MODELS.models){$('home').innerHTML='<div class="card"><h2>模型介绍加载失败</h2><p>'+esc0((MODELS&&MODELS.error)||'没拿到数据')+'</p><p><button onclick="MODELS=null;applyRoute(true)">重试</button> <button class="ghost" onclick="go(\'#/\')">← 返回科目</button></p></div>';return;}
  const cats=[...new Set(MODELS.models.map(m=>m.category))];
- $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p>
+ $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button></p>
  <h2 style="font-size:22px">🧠 模型介绍大全</h2>
- <p class="muted">数据日期 ${MODELS.updated||'待核实'}（models.json 的 updated 字段，指上次核查官网的日期；实验室启动时缓存超 24 小时尝试从仓库拉最新版，拉不到用内置版）。价格口径统一为「输入 / 输出（每百万 token）」，币种随厂商（$/¥）；图片/视频/语音等按秒/字符/订阅计价的单独标注；查不到官网价标「待核实」，不估算。同一模型跨分类收录时在擅长里注明亦见哪类。</p>
- <input id="mq" placeholder="搜模型/厂商/擅长…" style="width:60%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)" oninput="filterModels()">
- <select id="mcat" onchange="filterModels()" style="padding:9px;border-radius:8px;background:#0b0f14;color:var(--text);border:1px solid var(--line)"><option value="">全部类别</option>${cats.map(c=>`<option>${c}</option>`).join('')}</select>
- <div id="mlist" style="margin-top:14px"></div>`;
- filterModels();}
+ <p class="muted">数据日期 ${MODELS.updated||'待核实'}，共 ${MODELS.models.length} 条，按类别折叠，点类别展开；搜索时自动展开命中的。</p>
+ <details><summary>价格与数据口径说明</summary><p class="muted">models.json 的 updated 字段指上次核查官网的日期；实验室启动时缓存超 24 小时尝试从仓库拉最新版，拉不到用内置版。价格口径统一为「输入 / 输出（每百万 token）」，币种随厂商（$/¥）；图片/视频/语音等按秒/字符/订阅计价的单独标注；查不到官网价标「待核实」，不估算。同一模型跨分类收录时在擅长里注明亦见哪类。</p></details>
+ <div class="searchrow"><div class="grow"><label class="fld" for="mq">搜模型 / 厂商 / 擅长</label><input id="mq" type="search" placeholder="搜模型/厂商/擅长…" oninput="filterModels()"></div>
+ <div><label class="fld" for="mcat">类别</label><select id="mcat" onchange="filterModels()"><option value="">全部类别</option>${cats.map(c=>`<option>${c}</option>`).join('')}</select></div></div>
+ <p id="m-count" class="muted" aria-live="polite"></p><div id="mlist" style="margin-top:14px"></div>`;
+ restoreForm(snap);filterModels();if(_scrollTopNext){scrollTopNow();_scrollTopNext=false;}}
 function filterModels(){const kw=($('mq')?.value||'').trim().toLowerCase();const cat=$('mcat')?.value||'';
  const list=MODELS.models.filter(m=>(!cat||m.category===cat)&&(!kw||JSON.stringify(m).toLowerCase().includes(kw)));
- $('mlist').innerHTML=list.length?list.map(m=>`<div class="card" style="border-left:4px solid #a371f7">
- <h2>${m.model} <span class="badge">${m.category}</span> <span class="badge">${m.vendor}</span></h2>
- <p>${m.strength}</p><p class="muted">上下文：${m.context||'待核实'} · 价格：${m.price||'待核实'} · <a href="${m.url}" target="_blank">官网</a></p></div>`).join('')
+ if($('m-count'))$('m-count').textContent='命中 '+list.length+' 条';
+ const byCat={};list.forEach(m=>{(byCat[m.category]=byCat[m.category]||[]).push(m);});
+ $('mlist').innerHTML=list.length?Object.entries(byCat).map(([cat,items],ci)=>`<details ${kw||cat===cat&&ci===0?'open':''}><summary><b>${esc0(cat)}（${items.length} 条）</b></summary>`+items.map(m=>`<div class="card" style="border-left:4px solid #a371f7">
+ <h3>${esc0(m.model)} <span class="badge">${esc0(m.category)}</span> <span class="badge">${esc0(m.vendor)}</span></h3>
+ <p>${esc0(m.strength)}</p><p class="muted">上下文：${esc0(m.context||'待核实')} · 价格：${esc0(m.price||'待核实')} · <a href="${esc0(m.url)}" target="_blank" rel="noopener">官网</a></p></div>`).join('')+'</details>').join('')
  :'<p class="muted">没搜到，换个关键词。</p>';}
 
-async function pitfall(i){const el=document.querySelector(`input[name=pf${i}]:checked`);if(!el){$('pf-out-'+i).textContent='先选一个预测';return}
- const r=await api('/api/pitfall','POST',{subject:SUB,chapter:chapters()[CUR].id,index:i,answer:+el.value});
- $('pf-out-'+i).innerHTML=(r.ok?'✅ 预测对了。':'❌ 预测错了。')+r.explain;refresh(true);}
+async function pitfall(i,btn){const el=document.querySelector(`input[name=pf${i}]:checked`);if(!el){$('pf-out-'+i).textContent='先选一个预测';return}
+ await withLoading(btn,'提交中…',async()=>{const r=await api('/api/pitfall','POST',{subject:SUB,chapter:chapters()[CUR].id,index:i,answer:+el.value});
+ const out=(r.ok?'✅ 预测对了。':'❌ 预测错了。')+(r.explain||r.error||'');$('pf-out-'+i).innerHTML=out;announce(out);
+ await refresh(true);if($('pf-out-'+i)&&!$('pf-out-'+i).innerHTML)$('pf-out-'+i).innerHTML=out;});}
 function reviewCard(c){const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id);
  if(!due.length)return '';
  return `<div class="card"><h2>🔁 复测到期（${due.length} 项）</h2>`+due.map((d,i)=>d.type==='ai-seen'?
-  `<p><b>${d.label}</b>（看过答案重做，≥80 分过）</p><p>${esc(d.q||'')}</p><textarea id="rv-ai-${i}" rows="6" style="width:100%;background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px">${esc(d.starter||'')}</textarea><button class="ghost" onclick="reviewAiAns('${d.exercise}',${i})">提交复测评分</button> <span id="rv-out-${i}" class="muted"></span>`:
-  `<p><b>${d.label}</b>（第 ${d.stage+1} 轮）</p><p>${d.q}</p>`+d.options.map((o,j)=>`<label><input type="radio" name="rv${i}" value="${j}"> ${o}</label>`).join('')+
-  `<button class="ghost" onclick="reviewAns('${d.node}',${i})">提交复测</button> <span id="rv-out-${i}" class="muted"></span>`).join('')+'</div>';}
-async function reviewAiAns(ex,i){const r=await api('/api/review','POST',{type:'ai-seen',exercise:ex,text:$('rv-ai-'+i).value});
- $('rv-out-'+i).innerHTML=r.notDue?('⏳ '+r.error):((r.ok?'✅ ':'❌ ')+'得分 '+r.score+'/'+r.total+'。'+r.explain);
- setTimeout(()=>refresh(),1800);}
-async function nodeRead(node,btn){const r=await api('/api/node/read','POST',{node});
- if($('nr-'+node))$('nr-'+node).textContent=r.ok?r.log:('❌ '+(r.error||''));setTimeout(()=>refresh(true),600);}
-async function reviewAns(node,i){const el=document.querySelector(`input[name=rv${i}]:checked`);if(!el){$('rv-out-'+i).textContent='先选答案';return}
- const r=await api('/api/review','POST',{node,answer:+el.value});
- $('rv-out-'+i).innerHTML=r.notDue?('⏳ '+r.error):((r.ok?'✅ 对了。':'❌ 错了，已记错因本，1天后重出。')+r.explain+(r.done?' 三轮复测完成，记掌握。':''));
- setTimeout(()=>refresh(),1500);}
+  `<p><b>${d.label}</b>（看过答案重做，≥80 分过）</p><p>${esc(d.q||'')}</p><label class="fld" for="rv-ai-${i}">复测答案（草稿自动保存）</label><textarea id="rv-ai-${i}" rows="6">${esc(d.starter||'')}</textarea><button class="ghost" onclick="reviewAiAns('${d.exercise}',${i},this)">提交复测评分</button> <span id="rv-out-${i}" class="muted" aria-live="polite"></span>`:
+  `<fieldset style="border:1px solid var(--line);border-radius:10px;margin:10px 0"><legend><b>${d.label}</b>（第 ${d.stage+1} 轮）：${d.q}</legend>`+d.options.map((o,j)=>`<label class="opt"><input type="radio" name="rv${i}" value="${j}"> ${o}</label>`).join('')+
+  `<button class="ghost" onclick="reviewAns('${d.node}',${i},this)">提交复测</button> <span id="rv-out-${i}" class="muted" aria-live="polite"></span></fieldset>`).join('')+'</div>';}
+async function reviewAiAns(ex,i,btn){await withLoading(btn,'评分中…',async()=>{const r=await api('/api/review','POST',{type:'ai-seen',exercise:ex,text:$('rv-ai-'+i).value});
+ const out=r.notDue?('⏳ '+r.error):((r.ok?'✅ ':'❌ ')+'得分 '+r.score+'/'+r.total+'。'+r.explain);
+ if($('rv-out-'+i))$('rv-out-'+i).innerHTML=out;announce(out);toast(out);
+ setTimeout(async()=>{_scrollTopNext=false;await refresh();},1800);});}
+async function nodeRead(node,btn){if(btn&&btn.disabled)return;if(btn){btn.disabled=true;btn.textContent='确认中…';}
+ const r=await api('/api/node/read','POST',{node});
+ if(r.ok){if(btn){btn.textContent='✅ 已阅读确认';btn.disabled=true;}if($('nr-'+node))$('nr-'+node).textContent=r.log||'已记为见过';announce('已阅读确认，记为见过');}
+ else{if(btn){btn.disabled=false;btn.textContent='阅读确认';}if($('nr-'+node))$('nr-'+node).textContent='❌ '+(r.error||'确认失败，再点一次');}
+ setTimeout(async()=>{await refresh(true);_scrollTopNext=false;render();},600);}
+async function reviewAns(node,i,btn){const el=document.querySelector(`input[name=rv${i}]:checked`);if(!el){$('rv-out-'+i).textContent='先选答案';return}
+ await withLoading(btn,'提交中…',async()=>{const r=await api('/api/review','POST',{node,answer:+el.value});
+ const out=r.notDue?('⏳ '+r.error):((r.ok?'✅ 对了。':'❌ 错了，已记错因本，1天后重出。')+(r.explain||'')+(r.done?' 三轮复测完成，记掌握。':''));
+ if($('rv-out-'+i))$('rv-out-'+i).innerHTML=out;announce(out);toast(out);
+ setTimeout(async()=>{_scrollTopNext=false;await refresh();},1500);});}
 let GLOSSARY=null;
-async function renderGlossary(){$('home').style.display='block';$('main').style.display='none';
- if(!GLOSSARY)GLOSSARY=await api('/api/glossary');
- $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p><h2 style="font-size:22px">📖 术语表（中英对照）</h2>
- <input id="gq" placeholder="搜术语，如 镜像 / token / 502…" style="width:60%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)" oninput="filterGlossary()"><div id="glist" style="margin-top:14px"></div>`;
- filterGlossary();}
+async function renderGlossary(){if(location.hash!=='#/glossary'&&!_applyingRoute){go('#/glossary');return;}const snap=captureForm();$('home').style.display='block';$('main').style.display='none';
+ $('home').innerHTML='<div class="card skel"><h2>正在加载术语表…</h2></div>';if(!GLOSSARY)GLOSSARY=await api('/api/glossary','GET',null,15000);if(!GLOSSARY||!GLOSSARY.terms){$('home').innerHTML='<div class="card"><h2>术语表加载失败</h2><p><button onclick="GLOSSARY=null;applyRoute(true)">重试</button></p></div>';return;}
+ $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button></p><h2 style="font-size:22px">📖 术语表（中英对照）</h2>
+ <div class="searchrow"><div class="grow"><label class="fld" for="gq">搜术语</label><input id="gq" type="search" placeholder="如 镜像 / token / 502…" oninput="filterGlossary()"></div></div>
+ <p id="g-count" class="muted" aria-live="polite"></p><div id="glist" style="margin-top:14px"></div>`;
+ restoreForm(snap);filterGlossary();if(_scrollTopNext){scrollTopNow();_scrollTopNext=false;}}
 function filterGlossary(){const kw=($('gq')?.value||'').trim().toLowerCase();
  const list=GLOSSARY.terms.filter(t=>!kw||JSON.stringify(t).toLowerCase().includes(kw));
- $('glist').innerHTML=list.length?list.map(t=>`<div class="card"><h2>${t.zh} <span class="badge">${t.en}</span> <span class="badge">${t.subject}</span></h2><p>${t.desc}</p></div>`).join(''):'<p class="muted">没搜到。</p>';}
-async function renderMistakes(){$('home').style.display='block';$('main').style.display='none';
- const m=await api('/api/mistakes');
- $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p><h2 style="font-size:22px">📕 通用错因本</h2>
+ if($('g-count'))$('g-count').textContent='命中 '+list.length+' 条';
+ $('glist').innerHTML=list.length?list.map(t=>`<div class="card"><h3>${esc0(t.zh)} <span class="badge">${esc0(t.en)}</span> <span class="badge">${esc0(t.subject)}</span></h3><p>${esc0(t.desc)}</p></div>`).join(''):'<p class="muted">没搜到。</p>';}
+async function renderMistakes(){if(location.hash!=='#/mistakes'&&!_applyingRoute){go('#/mistakes');return;}$('home').style.display='block';$('main').style.display='none';
+ $('home').innerHTML='<div class="card skel"><h2>正在加载错因本…</h2></div>';const m=await api('/api/mistakes','GET',null,15000);if(!m||m.ok===false){$('home').innerHTML='<div class="card"><h2>错因本加载失败</h2><p>'+esc0((m&&m.error)||'')+'</p><p><button onclick="applyRoute(true)">重试</button></p></div>';return;}
+ $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button></p><h2 style="font-size:22px">📕 通用错因本</h2>
  <p class="muted">共 ${m.total} 条。按科目：${Object.entries(m.bySubject).map(([k,v])=>k+'×'+v).join('；')||'无'}。按类型：${Object.entries(m.byKind).map(([k,v])=>k+'×'+v).join('；')||'无'}。AI 扣分：${Object.entries(m.aiMistakes).map(([k,v])=>k+'×'+v).join('；')||'无'}。</p>
- <p><button class="ghost" onclick="exportState()">导出进度（含错因本）</button></p>
- ${m.list.length?m.list.map(x=>`<div class="card"><b>${x.label}</b> <span class="badge">${x.subject} 第${x.chapter}章</span> <span class="badge">${x.kind}</span><p class="muted">${new Date(x.at).toLocaleString()}</p></div>`).join(''):'<p class="muted">还没有错题，继续保持。</p>'}`;}
+ <p><button class="ghost" onclick="exportState(this)">导出进度（含错因本）</button></p>
+ ${m.list.length?m.list.map(x=>{const xs=DATA.subjects.find(v=>v.id===x.subject);const xc=xs?xs.chapters.find(c=>c.id===x.chapter):null;return `<div class="card"><b>${esc0(x.label)}</b> <span class="badge">${esc0(xs?xs.title:x.subject)} ${xc?chLabel(xc):('第'+x.chapter+'章')}</span> <span class="badge">${esc0(x.kind)}</span><p class="muted">${new Date(x.at).toLocaleString()}</p>${xs&&xc?`<p><button class="ghost" onclick="enter('${xs.id}',${xc.id})">回到这一章重做 →</button></p>`:''}</div>`}).join(''):'<p class="muted">还没有错题，继续保持。</p>'}`;
+ if(_scrollTopNext){scrollTopNow();_scrollTopNext=false;}}
 
 let IMPORTED=null;
-async function renderDiff(caseName){$('home').style.display='block';$('main').style.display='none';
- const d=await api('/api/diff?case='+(caseName||'fastapi'));
+async function renderDiff(caseName){const want='#/diff'+(caseName?'/'+caseName:'');if(location.hash!==want&&!_applyingRoute){go(want);return;}$('home').style.display='block';$('main').style.display='none';
+ $('home').innerHTML='<div class="card skel"><h2>正在加载 diff…</h2></div>';const d=await api('/api/diff?case='+(caseName||'fastapi'),'GET',null,15000);if(!d||!d.original){$('home').innerHTML='<div class="card"><h2>diff 加载失败</h2><p>'+esc0((d&&d.error)||'')+'</p><p><button onclick="applyRoute(true)">重试</button></p></div>';return;}
  const files=[...new Set([...Object.keys(d.original),...Object.keys(d.teaching)])];
- $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button>
- ${['fastapi','laravel','thinkphp'].map(c=>`<button class="ghost" onclick="renderDiff('${c}')">${c}</button>`).join('')}</p>
+ $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button>
+ ${['fastapi','laravel','thinkphp'].map(c=>`<button class="ghost" ${d.case===c?'aria-current="page"':''} onclick="go('#/diff/${c}')">${c}</button>`).join('')}</p>
  <h2 style="font-size:22px">🔀 原版 / 教学版 diff（${d.case}）</h2>
- <div class="card"><h2>改动点与原因（锚定官方文档）</h2><ul>${d.notes.map(n=>`<li>${n.point} <a href="${n.doc}" target="_blank">官方文档</a></li>`).join('')}</ul></div>
- ${files.map(f=>`<div class="card"><h2>${f}</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+ <div class="card"><h2>改动点与原因（锚定官方文档）</h2><ul>${d.notes.map(n=>`<li>${esc0(n.point)} <a href="${esc0(n.doc)}" target="_blank" rel="noopener">官方文档</a></li>`).join('')}</ul></div>
+ ${files.map((f,fi)=>`<div class="card"><details ${fi===0?'open':''}><summary><b>${esc0(f)}</b>（点开/折叠对照）</summary><div class="diff-grid">
  <div><b>原版</b><pre>${esc(d.original[f]||'（原版无此文件）')}</pre></div>
- <div><b>教学版</b><pre>${esc(d.teaching[f]||'（教学版无此文件）')}</pre></div></div></div>`).join('')}`;}
-function renderImport(){$('home').style.display='block';$('main').style.display='none';
- $('home').innerHTML=`<p><button class="ghost" onclick="renderHome()">← 返回科目</button></p>
+ <div><b>教学版</b><pre>${esc(d.teaching[f]||'（教学版无此文件）')}</pre></div></div></details></div>`).join('')}`;
+ if(_scrollTopNext){scrollTopNow();_scrollTopNext=false;}}
+function renderImport(){if(location.hash!=='#/import'&&!_applyingRoute){go('#/import');return;}const snap=captureForm();$('home').style.display='block';$('main').style.display='none';
+ $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button></p>
  <h2 style="font-size:22px">📥 扔项目学（双模式·自由模式）</h2>
  <p class="muted">输入 GitHub 地址（只收 RESTful 有路由项目，含 ThinkPHP 约定式控制器）。先确定性扫描路由/框架/版本/端口，生成技术栈卡+官方文档+章节拆解+教学版编排草案（.lab 独立目录不覆盖原项目），你确认后才执行真跑。填 DeepSeek key 后附语义拆解，无 key 走模板。</p>
- <input id="imp-src" placeholder="https://github.com/owner/repo" style="width:70%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)">
- <button onclick="doImport()">扫描拆解</button>
- <p class="muted">识别不了启动方式时填（可选）：<input id="imp-cmd" placeholder="启动命令，如 uvicorn main:app --host 0.0.0.0 --port 8000" style="width:55%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)"> <input id="imp-port" placeholder="端口" style="width:80px;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f14;color:var(--text)"></p>
- <pre id="imp-out" style="display:none"></pre>
- <p><button id="imp-run" class="ghost" style="display:none" onclick="doImportRun()">确认执行生成的编排（真跑验证）</button></p>`;}
-async function doImport(){show('imp-out','克隆并扫描中…');const r=await api('/api/import','POST',{source:$('imp-src').value,command:$('imp-cmd').value,port:+$('imp-port').value||undefined});
- if(!r.ok){show('imp-out','❌ '+(r.log||r.error));return} IMPORTED=r;
+ <div class="formrow"><div style="flex:3 1 280px"><label class="fld" for="imp-src">GitHub 仓库地址</label><input id="imp-src" type="url" inputmode="url" placeholder="https://github.com/owner/repo"></div>
+ <div style="flex:0 1 auto"><button onclick="doImport(this)">扫描拆解</button></div></div>
+ <p class="muted">识别不了启动方式时才填下面两项（可选）：</p>
+ <div class="formrow"><div style="flex:3 1 280px"><label class="fld" for="imp-cmd">启动命令（可选）</label><input id="imp-cmd" placeholder="如 uvicorn main:app --host 0.0.0.0 --port 8000"></div>
+ <div style="flex:0 1 140px"><label class="fld" for="imp-port">端口（可选）</label><input id="imp-port" type="number" min="1" max="65535" inputmode="numeric" placeholder="如 8000"></div></div>
+ <pre id="imp-out" style="display:none" aria-live="polite"></pre>
+ <p><button id="imp-run" class="ghost" style="display:none" onclick="doImportRun(this)">确认执行生成的编排（真跑验证）</button></p>`;
+ restoreForm(snap);if(_scrollTopNext){scrollTopNow();_scrollTopNext=false;}}
+async function doImport(btn){const src=$('imp-src').value.trim();
+ if(!src){show('imp-out','先填 GitHub 仓库地址，例如 https://github.com/owner/repo');$('imp-src').focus();return;}
+ if(!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+/.test(src)){show('imp-out','地址看起来不对：需要 https://github.com/作者/仓库 这种完整地址。');$('imp-src').focus();return;}
+ await withLoading(btn,'扫描中…',async()=>{show('imp-out','克隆并扫描中…');const r=await api('/api/import','POST',{source:src,command:$('imp-cmd').value,port:+$('imp-port').value||undefined});
+ if(!r.ok){show('imp-out','❌ 扫描没成功：'+(r.log||r.error||'未知原因')+'\n检查：地址是否公开可访问、是不是有 HTTP 路由的项目（纯前端/纯库会被拒绝）。');return} IMPORTED=r;
  show('imp-out',r.log+'\n技术栈卡: '+r.scan.framework+' 官方文档 '+(r.scan.doc||'待核实')+'\n准入: '+r.scan.admissionNote+'\n路由样本: '+r.scan.routes.slice(0,10).map(x=>x.route).join(', ')+'\n章节拆解:\n'+r.chapters.join('\n')+'\n'+r.semantic+'\n草案: '+r.draft);
- $('imp-run').style.display=r.needsConfirm?'none':'inline-block';}
-async function doImportRun(){if(!confirm('确认执行 .lab 生成的编排？这会真跑该仓库的代码（容器内、端口只绑本机）。只对你信任的仓库执行。'))return;
- show('imp-out','构建启动中，首次拉镜像可能几分钟…');
+ $('imp-run').style.display=r.needsConfirm?'none':'inline-block';announce('扫描完成');});}
+async function doImportRun(btn){if(!await confirmDlg('确认执行生成的编排？这会真跑该仓库的代码（在容器内、端口只绑本机）。只对你信任的仓库执行。','确认执行'))return;
+ await withLoading(btn,'构建启动中…',async()=>{show('imp-out','构建启动中，首次拉镜像可能几分钟…');
  const r=await api('/api/import/run','POST',{name:IMPORTED.name,confirm:true});
- show('imp-out',(r.ok?'✅ ':'❌ ')+r.log);}
+ show('imp-out',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));});}
 async function clearWarn(){await api('/api/state-warning/clear','POST',{});if($('state-warn'))$('state-warn').innerHTML='';}
-async function restoreImportBackup(){const r=await api('/api/import-backups');if(!r.backups||!r.backups.length){alert('没有导入前备份');return}if(!confirm('恢复最近一份导入前备份 '+r.backups[0]+'？当前进度将被覆盖。'))return;const x=await api('/api/import-backups/restore','POST',{name:r.backups[0]});alert(x.log||x.error);refresh();}
-async function resetDatabases(){if(!confirm('删除练习库与案例数据库卷并轮换为随机密钥？学习进度保留，练习/案例数据清空。旧弱口令或密钥错位时用这个修复。'))return;const r=await api('/api/secrets/reset-databases','POST',{confirm:true});alert(r.log||r.error);refresh();}
-async function loadTaskAns(id,el){const box=el.parentElement.querySelector('.task-ans');if(box.dataset.done)return;const r=await api('/api/task/answer','POST',{subject:SUB,chapter:chapters()[CUR].id,task:id});box.dataset.done=1;box.innerHTML=r.ok?('<pre>'+esc(r.answer)+'</pre><p>'+esc(r.explanation||'')+'</p>'):esc(r.error||'无');}
-async function loadExAns(id,el){const box=el.parentElement.querySelector('.ex-ans');if(box.dataset.done)return;const r=await api('/api/ai/answer','POST',{exercise:id});box.dataset.done=1;box.innerHTML=r.ok?('<pre>'+esc(r.answer)+'</pre><p>讲解：'+esc(r.explanation||'')+'</p>'):esc(r.error||'无');}
-async function showResources(){show('side-out','查询残留资源与磁盘占用…');const r=await api('/api/resources');
- show('side-out',r.ok?('实验室容器 '+r.containers.length+' 个：\n'+(r.containers.map(c=>c.name+'  '+c.status+'  '+c.image).join('\n')||'（无）')+'\n\n磁盘占用（docker system df）：\n'+r.disk+'\n'+r.note):('❌ '+(r.error||'')));}
-async function cleanupResources(){if(!confirm('清理实验室残留容器/网络/lab 镜像？学习进度卷与数据库卷不动。正在跑的案例会被停掉。'))return;
- const stop=busyTimer('side-out','清理残留资源中');let r;try{r=await api('/api/cleanup','POST',{confirm:true});}finally{stop()}
- show('side-out',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));}
-async function showLogs(){const r=await api('/api/logs');show('side-out',r.ok?(r.lines.join('\n')||'（暂无日志）'):('❌ '+(r.error||'')));}
+async function restoreImportBackup(btn){await withLoading(btn,'查询中…',async()=>{const r=await api('/api/import-backups');if(!r.backups||!r.backups.length){toast('没有导入前备份。');return}if(!await confirmDlg('恢复最近一份导入前备份 '+r.backups[0]+'？当前进度将被覆盖。','确认恢复'))return;const x=await api('/api/import-backups/restore','POST',{name:r.backups[0]});toast(x.log||x.error);await refresh();});}
+async function resetDatabases(btn){if(!await confirmDlg('删除练习库与案例数据库卷并轮换为随机密钥？学习进度保留，练习/案例数据清空。旧弱口令或密钥错位时用这个修复。','确认重置'))return;await withLoading(btn,'重置中…',async()=>{const r=await api('/api/secrets/reset-databases','POST',{confirm:true});toast(r.log||r.error);await refresh();});}
+async function loadTaskAns(id,el){const box=el.parentElement.querySelector('.task-ans');if(box.dataset.done||box.dataset.loading)return;box.dataset.loading=1;box.textContent='加载中…';
+ const r=await api('/api/task/answer','POST',{subject:SUB,chapter:chapters()[CUR].id,task:id});delete box.dataset.loading;
+ if(r.ok){box.dataset.done=1;box.innerHTML='<pre>'+esc(r.answer)+'</pre><p>'+esc(r.explanation||'')+'</p>';}
+ else{box.innerHTML='❌ 加载失败：'+esc0(r.error||'未知原因')+' <button class="ghost" onclick="loadTaskAns(\''+id+'\',this.closest(\'details\').querySelector(\'summary\'))">重试</button>';}}
+async function loadExAns(id,el){const box=el.parentElement.querySelector('.ex-ans');if(box.dataset.done||box.dataset.loading)return;box.dataset.loading=1;box.textContent='加载中…';
+ const r=await api('/api/ai/answer','POST',{exercise:id});delete box.dataset.loading;
+ if(r.ok){box.dataset.done=1;box.innerHTML='<pre>'+esc(r.answer)+'</pre><p>讲解：'+esc(r.explanation||'')+'</p>';}
+ else{box.innerHTML='❌ 加载失败：'+esc0(r.error||'未知原因')+' <button class="ghost" onclick="loadExAns(\''+id+'\',this.closest(\'details\').querySelector(\'summary\'))">重试</button>';}}
+async function showResources(btn){await withLoading(btn,'查询中…',async()=>{show('side-out','查询残留资源与磁盘占用…');const r=await api('/api/resources');
+ show('side-out',r.ok?('实验室容器 '+r.containers.length+' 个：\n'+(r.containers.map(c=>c.name+'  '+c.status+'  '+c.image).join('\n')||'（无）')+'\n\n磁盘占用（docker system df）：\n'+r.disk+'\n'+r.note):('❌ '+(r.error||'')));});}
+async function cleanupResources(btn){if(!await confirmDlg('清理实验室残留容器/网络/lab 镜像？学习进度卷与数据库卷不动。正在跑的案例会被停掉。','确认清理'))return;
+ await withLoading(btn,'清理中…',async()=>{const stop=busyTimer('side-out','清理残留资源中');let r;try{r=await api('/api/cleanup','POST',{confirm:true});}finally{stop()}
+ show('side-out',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));toast(r.ok?'残留资源已清理。':'清理失败，看侧栏日志。');});}
+async function showLogs(btn){await withLoading(btn,'加载中…',async()=>{show('side-out','加载日志中…');const r=await api('/api/logs');show('side-out',r.ok?(r.lines.join('\n')||'（暂无日志）'):('❌ '+(r.error||'')));});}
 boot();
 </script></body></html>
