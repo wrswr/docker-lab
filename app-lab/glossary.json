@@ -5,397 +5,793 @@
    "zh": "镜像",
    "en": "Image",
    "desc": "只读模板，打包了程序与环境，容器由它启动。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "容器",
    "en": "Container",
    "desc": "镜像跑起来的隔离进程实例。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "数据卷",
    "en": "Volume",
    "desc": "独立于容器生命周期的数据存储，删容器不丢。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "端口映射",
    "en": "Port Mapping",
    "desc": "把容器端口暴露到宿主机，如 8000:8000。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "编排",
    "en": "Orchestration（Compose 是其单机实现之一）",
    "desc": "协调多容器/多服务的启动、网络、扩缩与恢复；Docker Compose 是单机编排工具，Kubernetes 是集群编排，两者不是编排的同义词。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "健康检查",
    "en": "Healthcheck",
    "desc": "定期探活判断服务是否真能接客。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "镜像仓库",
    "en": "Registry",
    "desc": "存放与分发镜像的仓库，如 Docker Hub/私有仓库。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "标签",
    "en": "Tag",
    "desc": "镜像版本名，如 lab-v1，回滚靠它；标签可被覆盖，锁确切内容用 digest（@sha256:…）。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "反向代理",
    "en": "Reverse Proxy",
    "desc": "网关替客户端转发请求到后端。",
-   "subject": "nginx"
+   "subject": "nginx",
+   "chapter": null
   },
   {
    "zh": "负载均衡",
    "en": "Load Balancing",
    "desc": "请求分发到多个后端分摊压力。",
-   "subject": "nginx"
+   "subject": "nginx",
+   "chapter": null
   },
   {
    "zh": "限流",
    "en": "Rate Limiting",
    "desc": "限制单位时间请求数，防刷防打崩。",
-   "subject": "nginx"
+   "subject": "nginx",
+   "chapter": null
   },
   {
    "zh": "状态码 502",
    "en": "Bad Gateway",
    "desc": "网关后面的服务没正常回应。",
-   "subject": "nginx"
+   "subject": "nginx",
+   "chapter": null
   },
   {
    "zh": "索引",
    "en": "Index",
    "desc": "加速查询的数据结构，代价是写入变慢。",
-   "subject": "mysql"
+   "subject": "mysql",
+   "chapter": null
   },
   {
    "zh": "事务",
    "en": "Transaction",
    "desc": "一组操作要么全成要么全撤销。",
-   "subject": "mysql"
+   "subject": "mysql",
+   "chapter": null
   },
   {
    "zh": "预处理",
    "en": "Prepared Statement",
    "desc": "SQL 与参数分离，防注入。",
-   "subject": "mysql"
+   "subject": "mysql",
+   "chapter": null
   },
   {
    "zh": "备份恢复",
    "en": "Backup / Restore",
    "desc": "导出数据并能还原，备份必须验证可恢复。",
-   "subject": "mysql"
+   "subject": "mysql",
+   "chapter": null
   },
   {
    "zh": "缓存",
    "en": "Cache",
    "desc": "把热数据放快存储加速读取，可过期。",
-   "subject": "redis"
+   "subject": "redis",
+   "chapter": null
   },
   {
    "zh": "缓存雪崩",
    "en": "Cache Avalanche",
    "desc": "大量缓存同时过期，请求砸向数据库。",
-   "subject": "redis"
+   "subject": "redis",
+   "chapter": null
   },
   {
    "zh": "分布式锁",
    "en": "Distributed Lock",
    "desc": "多进程/多机互斥执行的锁；Redis 实现要用随机 token+Lua 校验释放、长任务续期，主从异步复制下锁可能丢失，强一致靠数据库兜底。",
-   "subject": "redis"
+   "subject": "redis",
+   "chapter": null
   },
   {
    "zh": "持久化",
    "en": "Persistence",
    "desc": "内存数据落盘，重启不丢。",
-   "subject": "redis"
+   "subject": "redis",
+   "chapter": null
   },
   {
    "zh": "管道",
    "en": "Pipe",
    "desc": "把前命令输出喂给后命令。",
-   "subject": "shell"
+   "subject": "shell",
+   "chapter": null
   },
   {
    "zh": "退出码",
    "en": "Exit Code",
    "desc": "命令成败数字，0 为成功。",
-   "subject": "shell"
+   "subject": "shell",
+   "chapter": null
   },
   {
    "zh": "环境变量",
    "en": "Environment Variable",
    "desc": "注入配置的方式，密钥走它不进代码。",
-   "subject": "shell"
+   "subject": "shell",
+   "chapter": null
   },
   {
    "zh": "幂等",
    "en": "Idempotent",
    "desc": "重复执行结果不变，重试才安全。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "路由",
    "en": "Route",
    "desc": "URL 路径到处理函数的映射。",
-   "subject": "php"
+   "subject": "php",
+   "chapter": null
   },
   {
    "zh": "中间件",
    "en": "Middleware",
    "desc": "请求进业务前后的统一处理层。",
-   "subject": "php"
+   "subject": "php",
+   "chapter": null
   },
   {
    "zh": "协程",
    "en": "Goroutine",
    "desc": "Go 的轻量并发单元。",
-   "subject": "go"
+   "subject": "go",
+   "chapter": null
   },
   {
    "zh": "通道",
    "en": "Channel",
    "desc": "goroutine 间传数据的管道。",
-   "subject": "go"
+   "subject": "go",
+   "chapter": null
   },
   {
    "zh": "异常",
    "en": "Exception",
    "desc": "可捕获的错误信号，别裸吞。",
-   "subject": "python"
+   "subject": "python",
+   "chapter": null
   },
   {
    "zh": "虚拟环境",
    "en": "Virtualenv",
    "desc": "隔离 Python 依赖的目录。",
-   "subject": "python"
+   "subject": "python",
+   "chapter": null
   },
   {
    "zh": "Token",
    "en": "Token",
    "desc": "模型处理文本的最小计费/上下文单位，由分词器切分；输入 token（你发的）与输出 token（模型回的）分开计价，中文约 1 个汉字≈0.5~1.5 token 视模型而定，不能简单换算字数。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "上下文窗口",
    "en": "Context Window",
    "desc": "模型一次能看的文本上限。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "温度",
    "en": "Temperature",
    "desc": "控制输出随机性，低稳高散。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "幻觉",
    "en": "Hallucination",
    "desc": "模型编造看似合理的不实内容。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "提示词",
    "en": "Prompt",
    "desc": "给模型的任务说明书，要写全计划。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "函数调用",
    "en": "Function Calling（Tool Use 的一种）",
    "desc": "模型按结构化格式提出调用某个函数的参数、由你的代码执行再回喂结果；Tool Use 范围更广（含搜索、代码执行等工具），函数调用是其中最常见的一种，不完全等同。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "技能",
    "en": "Skill",
    "desc": "把做事方法写成说明书让 AI 按规矩干活。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "MCP",
    "en": "Model Context Protocol",
    "desc": "AI 工具的标准化接口协议。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "RAG",
    "en": "Retrieval-Augmented Generation",
    "desc": "先检索资料、再把片段塞进提示词让模型带出处回答；出处来自应用层检索约束与引用要求，不是模型天生会标注——没检索到就应说不知道。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "向量",
    "en": "Vector（Embedding 的产物）",
    "desc": "一串数字坐标；Embedding 是把文本映射成向量的模型/过程，向量是它的输出。相似检索比的是向量距离。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "智能体",
    "en": "Agent",
    "desc": "规划→调工具→观察→再规划的循环体。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "提示注入",
    "en": "Prompt Injection",
    "desc": "把恶意指令混进 AI 读取的内容：直接注入是用户自己在对话里下指令套话，间接注入是藏在网页/邮件/文档等外部内容里被 AI 读到时触发，后者更危险。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "微调",
    "en": "Fine-tuning",
    "desc": "用数据再训练模型改行为，贵且慢。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "量化",
    "en": "Quantization",
    "desc": "压缩模型精度换体积与速度。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "回滚",
    "en": "Rollback",
    "desc": "新版出问题切回旧标签恢复服务。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "熔断",
    "en": "Circuit Breaker",
    "desc": "后端持续失败时快速失败防拖垮。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "服务发现",
    "en": "Service Discovery",
    "desc": "按服务名找到后端地址。",
-   "subject": "docker"
+   "subject": "docker",
+   "chapter": null
   },
   {
    "zh": "最小权限",
    "en": "Least Privilege",
    "desc": "只给完成任务必需的权限。",
-   "subject": "ai"
+   "subject": "ai",
+   "chapter": null
   },
   {
    "zh": "域名",
    "en": "Domain",
    "desc": "网站的名字，如example.com，靠DNS翻译成IP",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "DNS解析",
    "en": "DNS Resolution",
    "desc": "把域名翻译成IP的电话簿系统",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "A记录",
    "en": "A Record",
    "desc": "域名指向IPv4地址的记录",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "CNAME记录",
    "en": "CNAME Record",
    "desc": "域名别名指向另一个域名；主域名（apex/@）不能配 CNAME，用 A 或 ALIAS。",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "MX记录",
    "en": "MX Record",
    "desc": "指定收邮件的服务器",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "TXT记录",
    "en": "TXT Record",
    "desc": "文本记录，用于域名验证与SPF",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "TTL",
    "en": "Time To Live",
    "desc": "DNS缓存时间秒数，越小生效越快",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "公网IP",
    "en": "Public IP",
    "desc": "全球唯一、别人能访问的地址",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "内网IP",
    "en": "Private IP",
    "desc": "只在局域网内用的地址如192.168.x.x",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "NAT",
    "en": "Network Address Translation",
    "desc": "多设备共用一个公网IP的转换",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "端口",
    "en": "Port",
    "desc": "IP后的房间号，区分不同服务",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "安全组",
    "en": "Security Group",
    "desc": "云厂商机房门口的防火墙",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "带宽",
    "en": "Bandwidth",
    "desc": "水管粗细 Mbps，下载速度除以 8：5Mbps≈0.625MB/s≈625kB/s。",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "备案",
    "en": "ICP Filing",
    "desc": "国内服务器开网站的域名登记",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "HTTPS证书",
    "en": "TLS Certificate",
    "desc": "证明域名归属并加密传输",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "子网掩码",
    "en": "Subnet Mask",
    "desc": "划分网段范围，/24是256个地址",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "网关",
    "en": "Gateway",
    "desc": "出局域网的门，通常是.1",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
   },
   {
    "zh": "快照",
    "en": "Snapshot",
    "desc": "服务器磁盘某一时刻的备份镜像",
-   "subject": "server"
+   "subject": "server",
+   "chapter": null
+  },
+  {
+   "zh": "装饰器",
+   "en": "Decorator",
+   "desc": "把函数包一层再返回的写法，@app.get 即是。",
+   "subject": "python",
+   "chapter": 2
+  },
+  {
+   "zh": "生成器",
+   "en": "Generator",
+   "desc": "用 yield 逐个产出值的函数，省内存、只能遍历一次。",
+   "subject": "python",
+   "chapter": 2
+  },
+  {
+   "zh": "类型提示",
+   "en": "Type Hints",
+   "desc": "def f(x:int)->str 标注，运行时不强制，供工具与框架校验。",
+   "subject": "python",
+   "chapter": 4
+  },
+  {
+   "zh": "虚拟环境 venv",
+   "en": "venv",
+   "desc": "每项目隔离依赖的 Python 环境。",
+   "subject": "python",
+   "chapter": 5
+  },
+  {
+   "zh": "pytest",
+   "en": "pytest",
+   "desc": "Python 测试框架，test_ 函数加 assert。",
+   "subject": "python",
+   "chapter": 5
+  },
+  {
+   "zh": "异步 async/await",
+   "en": "async/await",
+   "desc": "事件循环并发模型，阻塞调用会卡住全循环。",
+   "subject": "python",
+   "chapter": 6
+  },
+  {
+   "zh": "推导式",
+   "en": "Comprehension",
+   "desc": "[x*2 for x in xs] 一行生成新列表/字典。",
+   "subject": "python",
+   "chapter": 3
+  },
+  {
+   "zh": "Composer",
+   "en": "Composer",
+   "desc": "PHP 依赖管家，composer.lock 锁确切版本。",
+   "subject": "php",
+   "chapter": 2
+  },
+  {
+   "zh": "命名空间",
+   "en": "Namespace",
+   "desc": "给类加姓氏防重名，PSR-4 映射目录。",
+   "subject": "php",
+   "chapter": 2
+  },
+  {
+   "zh": "Session",
+   "en": "Session",
+   "desc": "服务端存登录态、cookie 带 ID。",
+   "subject": "php",
+   "chapter": 3
+  },
+  {
+   "zh": "CSRF",
+   "en": "CSRF",
+   "desc": "借登录态伪造提交，表单带随机 token 防。",
+   "subject": "php",
+   "chapter": 3
+  },
+  {
+   "zh": "JWT",
+   "en": "JWT",
+   "desc": "自带签名的令牌，无状态鉴权，难主动吊销。",
+   "subject": "php",
+   "chapter": 3
+  },
+  {
+   "zh": "CORS",
+   "en": "CORS",
+   "desc": "浏览器同源策略的跨域放行清单，后端按白名单回头。",
+   "subject": "php",
+   "chapter": 3
+  },
+  {
+   "zh": "消息队列",
+   "en": "Message Queue",
+   "desc": "慢活异步消费，任务要可重试且幂等。",
+   "subject": "php",
+   "chapter": 5
+  },
+  {
+   "zh": "password_hash",
+   "en": "password_hash",
+   "desc": "PHP 密码哈希函数，禁止 md5 裸哈希存密码。",
+   "subject": "php",
+   "chapter": 3
+  },
+  {
+   "zh": "接口 interface",
+   "en": "Interface",
+   "desc": "一组方法签名，实现方法即自动满足。",
+   "subject": "go",
+   "chapter": 2
+  },
+  {
+   "zh": "指针",
+   "en": "Pointer",
+   "desc": "&取地址、*解引用，传指针才能改调用方数据。",
+   "subject": "go",
+   "chapter": 1
+  },
+  {
+   "zh": "Context",
+   "en": "context.Context",
+   "desc": "传取消信号与超时，请求取消下游要停。",
+   "subject": "go",
+   "chapter": 3
+  },
+  {
+   "zh": "竞态",
+   "en": "Race Condition",
+   "desc": "多 goroutine 改同一变量结果随机，-race 检测。",
+   "subject": "go",
+   "chapter": 3
+  },
+  {
+   "zh": "WaitGroup",
+   "en": "sync.WaitGroup",
+   "desc": "等一组 goroutine 全部干完。",
+   "subject": "go",
+   "chapter": 3
+  },
+  {
+   "zh": "location 匹配",
+   "en": "location",
+   "desc": "nginx 路径规则，= 精确、^~ 前缀、正则、普通前缀有优先级。",
+   "subject": "nginx",
+   "chapter": 1
+  },
+  {
+   "zh": "try_files",
+   "en": "try_files",
+   "desc": "按序找文件找不到回退，单页应用常用。",
+   "subject": "nginx",
+   "chapter": 1
+  },
+  {
+   "zh": "FastCGI",
+   "en": "FastCGI",
+   "desc": "nginx 转交 PHP 给 php-fpm 的协议。",
+   "subject": "nginx",
+   "chapter": 2
+  },
+  {
+   "zh": "WebSocket",
+   "en": "WebSocket",
+   "desc": "长连接双向通信，代理要显式升级头。",
+   "subject": "nginx",
+   "chapter": 2
+  },
+  {
+   "zh": "gzip 压缩",
+   "en": "gzip",
+   "desc": "压缩文本响应省带宽，图片视频别再压。",
+   "subject": "nginx",
+   "chapter": 3
+  },
+  {
+   "zh": "JOIN",
+   "en": "JOIN",
+   "desc": "按关联条件拼两表，INNER/LEFT 保留行不同。",
+   "subject": "mysql",
+   "chapter": 1
+  },
+  {
+   "zh": "联合索引",
+   "en": "Composite Index",
+   "desc": "多列索引按最左前缀生效。",
+   "subject": "mysql",
+   "chapter": 2
+  },
+  {
+   "zh": "EXPLAIN",
+   "en": "EXPLAIN",
+   "desc": "看查询执行计划：type/key/rows/Extra。",
+   "subject": "mysql",
+   "chapter": 2
+  },
+  {
+   "zh": "MVCC",
+   "en": "MVCC",
+   "desc": "多版本并发控制，快照读不阻塞写。",
+   "subject": "mysql",
+   "chapter": 3
+  },
+  {
+   "zh": "隔离级别",
+   "en": "Isolation Level",
+   "desc": "事务并发可见性四级，InnoDB 默认可重复读。",
+   "subject": "mysql",
+   "chapter": 3
+  },
+  {
+   "zh": "淘汰策略",
+   "en": "Eviction Policy",
+   "desc": "Redis 内存满时淘汰谁，maxmemory-policy 决定。",
+   "subject": "redis",
+   "chapter": 2
+  },
+  {
+   "zh": "大 key / 热 key",
+   "en": "Big/Hot Key",
+   "desc": "单个过大或访问过热的键，阻塞与单点风险。",
+   "subject": "redis",
+   "chapter": 1
+  },
+  {
+   "zh": "SCAN",
+   "en": "SCAN",
+   "desc": "游标分批遍历键，生产替代 KEYS。",
+   "subject": "redis",
+   "chapter": 1
+  },
+  {
+   "zh": "Pipeline",
+   "en": "Pipeline",
+   "desc": "多命令打包一次往返，省延迟但非事务。",
+   "subject": "redis",
+   "chapter": 3
+  },
+  {
+   "zh": "Stream",
+   "en": "Stream",
+   "desc": "Redis 消息队列结构，消费者组加 ACK。",
+   "subject": "redis",
+   "chapter": 4
+  },
+  {
+   "zh": "引号展开",
+   "en": "Quoting",
+   "desc": "双引号展开变量、单引号原样，变量加引号防拆词。",
+   "subject": "shell",
+   "chapter": 1
+  },
+  {
+   "zh": "xargs",
+   "en": "xargs",
+   "desc": "把输入转成命令参数，配 -0 处理空格文件名。",
+   "subject": "shell",
+   "chapter": 2
+  },
+  {
+   "zh": "cron",
+   "en": "cron",
+   "desc": "定时任务，环境极简要写绝对路径。",
+   "subject": "shell",
+   "chapter": 4
+  },
+  {
+   "zh": "jq",
+   "en": "jq",
+   "desc": "命令行处理 JSON，别用 grep 硬抠。",
+   "subject": "shell",
+   "chapter": 2
+  },
+  {
+   "zh": "权限位",
+   "en": "Permissions",
+   "desc": "rwx 三组对应 4/2/1，密钥文件 600。",
+   "subject": "shell",
+   "chapter": 3
+  },
+  {
+   "zh": "ENTRYPOINT",
+   "en": "ENTRYPOINT",
+   "desc": "容器必跑程序，CMD 是其默认参数。",
+   "subject": "docker",
+   "chapter": 1
+  },
+  {
+   "zh": ".dockerignore",
+   "en": ".dockerignore",
+   "desc": "决定构建上下文传什么，排除 .git/.env。",
+   "subject": "docker",
+   "chapter": 2
+  },
+  {
+   "zh": "buildx 多架构",
+   "en": "buildx",
+   "desc": "一条命令构建 amd64/arm64 多架构镜像。",
+   "subject": "docker",
+   "chapter": 10
+  },
+  {
+   "zh": "漏洞扫描",
+   "en": "Vulnerability Scan",
+   "desc": "扫镜像已知 CVE，如 docker scout/trivy。",
+   "subject": "docker",
+   "chapter": 9
+  },
+  {
+   "zh": "Git 分支/冲突",
+   "en": "Branch/Conflict",
+   "desc": "分支隔离改动，冲突手动合并；.env 永不提交。",
+   "subject": "docker",
+   "chapter": 12
+  },
+  {
+   "zh": "采样参数",
+   "en": "Sampling",
+   "desc": "temperature/top_p/max_tokens 控制生成随机性与长度。",
+   "subject": "ai",
+   "chapter": 1
+  },
+  {
+   "zh": "RAG 评测",
+   "en": "RAG Evaluation",
+   "desc": "量检索命中率、忠实度、拒答正确率。",
+   "subject": "ai",
+   "chapter": 7
   }
- ]
+ ],
+ "note": "chapter 字段指向对应科目章节（旧术语未逐条标注为 null）；新补术语带章节。"
 }

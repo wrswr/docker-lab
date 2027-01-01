@@ -10,27 +10,35 @@
     "goal": "看懂命令、端口与一次 HTTP 请求",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>Docker 学习的地基只有三样：<b>终端命令</b>（在容器里执行程序）、<b>端口</b>（程序对外开的门，0–65535）、<b>HTTP 请求</b>（浏览器/程序按地址+路径要数据，服务器回状态码+内容）。</p><p>状态码先记四个：200 成功、302 跳转、401 未认证（没带或带错凭证）；403 是已认证但权限不足、502 网关后面的服务没起来。后面所有章节的验收都靠它们。</p><p>RESTful 接口就是用路径表示资源、用方法表示动作：<code>GET /tasks</code> 查列表、<code>POST /tasks</code> 新建。本实验室只收这类项目，因为接口能自动验收。</p>",
+    "lesson": "<p>Docker 学习的地基只有三样：<b>终端命令</b>（在容器里执行程序）、<b>端口</b>（程序对外开的门，0–65535）、<b>HTTP 请求</b>（浏览器/程序按地址+路径要数据，服务器回状态码+内容）。</p><p>状态码先记五个：200 成功、302 跳转、401 未认证（没带或带错凭证）；403 是已认证但权限不足、502 网关后面的服务没起来。后面所有章节的验收都靠它们。</p><p>RESTful 接口就是用路径表示资源、用方法表示动作：<code>GET /tasks</code> 查列表、<code>POST /tasks</code> 新建。本实验室只收这类项目，因为接口能自动验收。</p>",
     "nodes": [
      {
       "id": "terminal",
       "label": "在容器里执行命令",
-      "chapter": 0
+      "chapter": 0,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "port",
       "label": "端口概念",
-      "chapter": 0
+      "chapter": 0,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "http-status",
       "label": "HTTP 状态码",
-      "chapter": 0
+      "chapter": 0,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "restful",
       "label": "RESTful 接口形态",
-      "chapter": 0
+      "chapter": 0,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -47,12 +55,12 @@
      {
       "q": "接口返回 401 表示？",
       "options": [
-       "服务器崩了",
+       "服务器内部错误崩溃了",
        "未认证：没带或带错凭证（权限不足是 403）",
-       "地址不存在"
+       "请求的地址不存在"
       ],
       "answer": 1,
-      "explain": "401 是未认证：没带凭证或凭证无效。已登录但权限不足是 403，地址不存在是 404，服务器崩是 500。"
+      "explain": "401 未认证，403 已认证但权限不足，404 地址不存在，500 服务器错。"
      },
      {
       "q": "GET /tasks 在 RESTful 里通常表示？",
@@ -86,7 +94,8 @@
     "cheat": [
      "端口=柜台编号，80/443 网站、8000 本案例",
      "状态码：200 成功 / 401 未认证 / 403 已认证但无权限 / 404 没有 / 500 服务器错",
-     "RESTful：GET 查、POST 增、PUT 改、DELETE 删"
+     "RESTful：GET 查、POST 增、PUT 改、DELETE 删",
+     "排错先分清：连不上是网络层，401/403 是鉴权层，502 是后端层"
     ],
     "example": "你浏览器打开一个网站，就像去柜台点单：端口是柜台编号（80/443/8000），HTTP 是点单的话术，状态码是店员回复——200 是「好的给你」，404 是「没这道菜」，500 是「后厨出事了」。",
     "pitfalls": [
@@ -101,7 +110,8 @@
       "answer": 0,
       "explain": "端口只是门牌号，门后没程序监听就连不上。先查监听进程/容器状态，再查防火墙与地址。"
      }
-    ]
+    ],
+    "prereq": []
    },
    {
     "id": 1,
@@ -109,37 +119,49 @@
     "goal": "把一个真实 RESTful 服务装进容器并访问它的接口",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p><b>镜像</b>是打包好的模板（代码+运行时+依赖），<b>容器</b>是镜像跑起来的实例。一个镜像能跑出很多容器。</p><p><b>端口映射</b> <code>8000:8000</code> 左边宿主机、右边容器。没映射，容器里的服务外面够不着。</p><p class='warn'>⚠️ 容器里的 localhost 指容器自己，不是你的电脑。</p><p class='muted'>官方文档：<a target=_blank href='https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/'>什么是镜像</a> · <a target=_blank href='https://docs.docker.com/engine/network/port-publishing/'>端口发布</a></p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
+    "lesson": "<p><b>镜像</b>是打包好的模板（代码+运行时+依赖），<b>容器</b>是镜像跑起来的实例。一个镜像能跑出很多容器。</p><p><b>端口映射</b> <code>8000:8000</code> 左边宿主机、右边容器。没映射，容器里的服务外面够不着。</p><p class='warn'>⚠️ 容器里的 localhost 指容器自己，不是你的电脑。</p><p class='muted'>官方文档：<a target=_blank href='https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/'>什么是镜像</a> · <a target=_blank href='https://docs.docker.com/engine/network/port-publishing/'>端口发布</a></p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p><h4>补节：ENTRYPOINT 与 CMD</h4><p><code>ENTRYPOINT</code> 是容器启动时必跑的程序，<code>CMD</code> 是给它的默认参数；<code>docker run 镜像 参数</code> 会覆盖 CMD 但不覆盖 ENTRYPOINT，要换程序得加 <code>--entrypoint</code>。用 exec 形式 <code>[\"nginx\",\"-g\",\"daemon off;\"]</code> 进程才是 1 号进程、能收到 SIGTERM 优雅退出；shell 形式 <code>CMD nginx -g ...</code> 多一层 sh，<code>docker stop</code> 的信号传不到应用，表现为停容器要等 10 秒被强杀。失败模式：把启动命令写进 CMD 又在 compose 里写 command，互相覆盖后服务起不来，先 <code>docker inspect</code> 看 Entrypoint/Cmd 实际值。</p>",
     "nodes": [
      {
       "id": "image-vs-container",
       "label": "镜像 vs 容器",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "run-service",
       "label": "把服务跑进容器",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "port-mapping",
       "label": "端口映射",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "container-lifecycle",
       "label": "容器启停与状态",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "logs",
       "label": "看容器日志",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "localhost-trap",
       "label": "容器内 localhost 陷阱",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -221,7 +243,8 @@
      "docker ps 看运行中容器，-a 含已停止",
      "docker logs -f 容器名 看日志",
      "docker stop/restart/rm 停/重启/删容器",
-     "-p 宿主机端口:容器端口 做端口映射"
+     "-p 宿主机端口:容器端口 做端口映射",
+     "ENTRYPOINT 定程序、CMD 定默认参数，exec 形式才能收信号"
     ],
     "example": "镜像像菜谱+备好料的预制菜包，容器是按菜谱真正炒出来的一盘菜。同一份菜谱能炒很多盘，盘子吃完扔掉，菜谱还在。",
     "pitfalls": [
@@ -258,6 +281,12 @@
       "answer": 0,
       "explain": "容器内 localhost 指容器自己。连别的容器要用服务名，如 db:3306；连宿主机用 host.docker.internal。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 0
+     }
     ]
    },
    {
@@ -266,27 +295,35 @@
     "goal": "写分层缓存友好的多阶段 Dockerfile",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>Dockerfile 是做镜像的菜谱，多数指令产生一层（FROM/RUN/COPY/ADD 建层；ENV/CMD/EXPOSE 等只改元数据、不建文件层）。<b>层缓存</b>：没变的层直接复用，所以把不常变的依赖安装放前面、常变的代码放后面，构建才快。</p><p><b>多阶段构建</b>：第一阶段装编译工具打包，第二阶段只拷产物，镜像小且不带构建工具。固定版本标签（<code>python:3.11-slim</code>）不用 latest，减少漂移；但标签仍可被重新推送覆盖，要锁定确切内容用 digest（<code>python:3.11-slim@sha256:…</code>），这才可复现。</p><p>原版案例 Dockerfile 有 bug（复制不存在的目录），教学版已修复——审查原版、标准化，就是本章的真实教材。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
+    "lesson": "<p>Dockerfile 是做镜像的菜谱，多数指令产生一层（FROM/RUN/COPY/ADD 建层；ENV/CMD/EXPOSE 等只改元数据、不建文件层）。<b>层缓存</b>：没变的层直接复用，所以把不常变的依赖安装放前面、常变的代码放后面，构建才快。</p><p><b>多阶段构建</b>：第一阶段装编译工具打包，第二阶段只拷产物，镜像小且不带构建工具。固定版本标签（<code>python:3.11-slim</code>）不用 latest，减少漂移；但标签仍可被重新推送覆盖，要锁定确切内容用 digest（<code>python:3.11-slim@sha256:…</code>），这才可复现。</p><p>原版案例 Dockerfile 有 bug（复制不存在的目录），教学版已修复——审查原版、标准化，就是本章的真实教材。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p><h4>补节：ARG/ENV 与 .dockerignore</h4><p><code>ARG</code> 只在构建期存在（如选基础镜像版本 <code>docker build --build-arg TAG=1.27</code>），<code>ENV</code> 进镜像、运行时还在，<code>docker inspect/history</code> 都看得见——所以密钥既不能放 ENV，也不能放 ARG（构建历史里留痕），只能运行时注入。.dockerignore 决定构建上下文传什么：不写它，<code>.git</code>、<code>node_modules</code>、本地 <code>.env</code> 会被整包发给 daemon，构建慢且可能把密钥 COPY 进镜像。最低配：.git、node_modules、.env*、*.log、本地数据目录。失败模式：COPY 找不到文件先查是不是被 .dockerignore 误杀，而不是改路径瞎试。</p>",
     "nodes": [
      {
       "id": "dockerfile-layers",
       "label": "Dockerfile 分层",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "build-cache",
       "label": "构建缓存顺序",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "multi-stage",
       "label": "多阶段构建",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "pinned-tags",
       "label": "固定版本标签",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -294,11 +331,11 @@
       "q": "为什么先拷依赖清单再拷代码？",
       "options": [
        "依赖层能命中缓存，构建快",
-       "好看",
-       "必须这样"
+       "代码层能命中缓存，构建快",
+       "镜像层数更少，体积更小"
       ],
       "answer": 0,
-      "explain": "依赖清单不常变，先拷并安装能命中层缓存；只改代码时不用重装依赖，构建快很多。"
+      "explain": "依赖不常变放前面，改代码时依赖层命中缓存；代码常变放后面。"
      },
      {
       "q": "多阶段构建的好处？",
@@ -313,12 +350,12 @@
      {
       "q": "基础镜像用 latest 的问题？",
       "options": [
-       "太新",
-       "下载慢",
+       "版本太新不稳定，兼容性差",
+       "镜像体积大，下载和启动都慢",
        "标签可变不可复现；锁内容要用 digest"
       ],
       "answer": 2,
-      "explain": "latest 是可变标签，哪天指向新版本构建结果就变了；固定版本减漂移，锁确切内容用 digest。"
+      "explain": "latest 指向会变，今天和明天拉到的可能不是同一镜像；锁版本用固定标签、锁确切内容用 digest。"
      }
     ],
     "tasks": [
@@ -354,7 +391,8 @@
      "Dockerfile 四件套：FROM / COPY / RUN / CMD",
      "改动越频繁的步骤越往后放，缓存命中越多",
      "多阶段构建：编译镜像和运行镜像分开",
-     "标签写死版本别用 latest；要锁确切内容用 @sha256:digest（标签可被覆盖）"
+     "标签写死版本别用 latest；要锁确切内容用 @sha256:digest（标签可被覆盖）",
+     ".dockerignore 排除 .git/node_modules/.env，ARG 不进运行时"
     ],
     "example": "Dockerfile 就是写给机器看的菜谱步骤：先拿什么底料（FROM）、装什么配料（RUN）、最后怎么上桌（CMD）。改了最后一步不用从头炒，这就是构建缓存。",
     "pitfalls": [
@@ -380,6 +418,12 @@
       "answer": 2,
       "explain": "latest 只是会漂移的别名。今天和明天可能指向不同镜像，出问题无法定位与回滚，要用固定版本标签。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 1
+     }
     ]
    },
    {
@@ -388,22 +432,28 @@
     "goal": "用数据卷持久化、用 .env 管配置",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>容器文件系统是临时的，删容器就没。<b>命名数据卷</b>把数据放在容器外，容器删了数据还在——数据库必须用卷。</p><p><b>配置与密钥</b>走环境变量/.env 注入，不写死在镜像和代码里。同一镜像靠不同 .env 跑开发/客户环境，这正是接单交付的基础。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
+    "lesson": "<p>容器文件系统是临时的，删容器就没。<b>命名数据卷</b>把数据放在容器外，容器删了数据还在——数据库必须用卷。</p><p><b>配置与密钥</b>走环境变量/.env 注入，不写死在镜像和代码里。同一镜像靠不同 .env 跑开发/客户环境，这正是接单交付的基础。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p><h4>补节：bind mount / tmpfs 与权限</h4><p>三种挂载分清：命名卷（Docker 管、跨容器共享、备份要走卷）、bind mount（宿主机目录直挂，开发热更新方便，但容器里 root 写出的文件在宿主机是 root 所有，普通用户删不掉；Windows/macOS 上还有文件共享性能与权限映射问题）、tmpfs（内存临时文件系统，重启即没，适合放临时密钥/缓存，别放要留的数据）。权限失败模式：应用报 Permission denied 先在容器里 <code>id</code> 看运行用户、<code>ls -ln</code> 看目录属主数字 ID，改属主或用 <code>--user</code> 对齐，不要无脑 chmod 777。</p>",
     "nodes": [
      {
       "id": "volumes",
       "label": "数据卷持久化",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "env-config",
       "label": "环境变量配置",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "secrets",
       "label": "密钥不进镜像",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -430,12 +480,12 @@
      {
       "q": "删掉容器（不删卷）后数据？",
       "options": [
-       "没了",
-       "变成镜像",
+       "随容器一起被删除，无法恢复",
+       "被打包进镜像，下次启动还在",
        "还在卷里"
       ],
       "answer": 2,
-      "explain": "删容器只删可写层，命名卷不删数据就还在；docker compose down -v 才会连卷删。"
+      "explain": "命名卷独立于容器，删容器不删卷，数据还在卷里。"
      }
     ],
     "tasks": [
@@ -480,7 +530,8 @@
      "命名卷存数据：volumes: db-data:/var/lib/...",
      "密钥进 .env，不进代码不进镜像",
      "docker volume ls / inspect 查卷",
-     "删容器不删卷，down -v 才删卷（慎用）"
+     "删容器不删卷，down -v 才删卷（慎用）",
+     "bind 挂载注意属主，tmpfs 重启即清"
     ],
     "example": "容器像临时工位，关机就清空。数据卷是旁边的档案柜，工位换人档案还在。密码别写在工位白板上（代码里），要锁进抽屉（.env 环境变量）。",
     "pitfalls": [
@@ -495,6 +546,12 @@
       "answer": 0,
       "explain": "数据在命名卷里与容器生命周期分离。删容器不删卷；但 compose down -v 会连卷一起删，要慎用。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 1
+     }
     ]
    },
    {
@@ -508,17 +565,23 @@
      {
       "id": "service-dns",
       "label": "服务名 DNS",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "network-isolation",
       "label": "网络隔离",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "host-internal",
       "label": "host.docker.internal",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -535,12 +598,12 @@
      {
       "q": "数据库端口不映射的好处？",
       "options": [
-       "省电",
+       "减少容器资源占用，运行更省",
        "外面连不进来，更安全",
-       "启动更快"
+       "启动时少做一次端口绑定更快"
       ],
       "answer": 1,
-      "explain": "数据库不映射端口，外网根本连不进来，只有同网络容器能连，少一层暴露面。"
+      "explain": "数据库不映射端口，公网连不进来，只有同网络容器能连。"
      },
      {
       "q": "容器访问宿主机服务用？",
@@ -585,7 +648,8 @@
      "同网络容器用服务名互访：db:5432",
      "容器里 localhost=自己，不是宿主机",
      "宿主机用 host.docker.internal（Docker Desktop 内置；Linux 引擎需 --add-host=host.docker.internal:host-gateway）",
-     "数据库端口不映射到宿主机更安全"
+     "数据库端口不映射到宿主机更安全",
+     "服务名 DNS 只在同一自定义网络有效"
     ],
     "example": "容器之间喊名字就能找到对方，像办公室里喊「小王」不用记工位号。db 就是数据库同事的名字。localhost 是喊「我自己」，找别人喊这个没用。",
     "pitfalls": [
@@ -600,6 +664,12 @@
       "answer": 1,
       "explain": "同一 Compose 网络内用服务名做 DNS 解析。写 localhost 只会连到 api 容器自己。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 1
+     }
     ]
    },
    {
@@ -613,17 +683,23 @@
      {
       "id": "compose-up",
       "label": "Compose 一键起全套",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "healthcheck",
       "label": "健康检查与就绪",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "depends-on",
       "label": "depends_on 的边界",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -640,22 +716,22 @@
      {
       "q": "等数据库真正能连要靠？",
       "options": [
-       "sleep 10",
+       "sleep 10 等一会儿再连",
        "healthcheck+service_healthy",
-       "重启"
+       "depends_on 写了就自动等就绪"
       ],
       "answer": 1,
-      "explain": "healthcheck 探活 + depends_on condition: service_healthy 才等就绪；sleep 是赌时间。"
+      "explain": "depends_on 只管顺序；等就绪要 healthcheck + condition: service_healthy。"
      },
      {
       "q": "compose 文件里密钥应该？",
       "options": [
-       "明文写死",
-       "写注释里",
+       "明文写死在 compose 里方便迁移",
+       "写在注释里，运行时再手动改",
        "${变量} 从 .env 注入"
       ],
       "answer": 2,
-      "explain": "compose 里用 ${变量} 从 .env 注入密钥，明文写死会进仓库泄露。"
+      "explain": "密钥走 .env 变量注入，不进代码与镜像。"
      }
     ],
     "tasks": [
@@ -690,7 +766,8 @@
      "docker compose up -d --build 一键起",
      "docker compose ps / logs -f / down",
      "depends_on 只管启动顺序，不管就绪",
-     "healthcheck 才是就绪判断"
+     "healthcheck 才是就绪判断",
+     "compose config 先校验合并后的最终配置"
     ],
     "example": "Compose 像一张排班表：一页纸写清今天谁上班（哪些容器）、谁先来、谁和谁搭班，一条命令全员到岗。",
     "pitfalls": [
@@ -705,6 +782,16 @@
       "answer": 2,
       "explain": "depends_on 只管谁先启动。数据库还要初始化几秒，api 需健康检查条件或连接重试。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 2
+     },
+     {
+      "subject": "docker",
+      "chapter": 4
+     }
     ]
    },
    {
@@ -718,17 +805,23 @@
      {
       "id": "db-container",
       "label": "数据库容器化",
-      "chapter": 6
+      "chapter": 6,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "cache-container",
       "label": "缓存接入",
-      "chapter": 6
+      "chapter": 6,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "data-survive",
       "label": "数据不丢验证",
-      "chapter": 6
+      "chapter": 6,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -745,22 +838,22 @@
      {
       "q": "Redis 缓存数据卷？",
       "options": [
-       "必须",
+       "必须挂卷，否则 Redis 无法启动",
        "可有可无，丢了重建",
-       "禁止"
+       "禁止挂卷，会拖慢缓存读写"
       ],
       "answer": 1,
-      "explain": "缓存可重建，卷可有可无；但开了持久化又挂卷能少冷启动，按业务取舍。"
+      "explain": "缓存丢了可重建，卷非必需；要重启不丢才开持久化+卷。"
      },
      {
       "q": "数据库容器删了重建，卷还在，数据？",
       "options": [
-       "没了",
-       "要重装",
+       "随容器删除，卷里也清空",
+       "要重新初始化数据库才能用",
        "还在"
       ],
       "answer": 2,
-      "explain": "数据在命名卷里，删容器重建挂回同一卷数据还在，前提是没删卷。"
+      "explain": "卷还在数据就在，新容器挂同一卷即可。"
      }
     ],
     "tasks": [
@@ -795,7 +888,8 @@
      "psql 查库：select 1; 先验连通",
      "redis-cli ping 应回 PONG",
      "连接串：协议://用户:密码@服务名:端口/库",
-     "迁移命令随版本走，更新先备份"
+     "迁移命令随版本走，更新先备份",
+     "数据层先探活再接入：pg_isready / redis-cli ping"
     ],
     "example": "数据库是仓库账本，缓存 Redis 是手边的小抄：常查的先抄在小抄上，不用每次跑仓库。",
     "pitfalls": [
@@ -810,6 +904,16 @@
       "answer": 0,
       "explain": "缓存定位是加速，可过期可淘汰。钱和订单这类数据必须以数据库为准。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 3
+     },
+     {
+      "subject": "docker",
+      "chapter": 5
+     }
     ]
    },
    {
@@ -823,17 +927,23 @@
      {
       "id": "gateway",
       "label": "网关统一入口",
-      "chapter": 7
+      "chapter": 7,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "service-discovery",
       "label": "服务发现概念",
-      "chapter": 7
+      "chapter": 7,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "reverse-proxy",
       "label": "反向代理",
-      "chapter": 7
+      "chapter": 7,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -841,11 +951,11 @@
       "q": "网关解决什么？",
       "options": [
        "统一入口、转发、鉴权",
-       "存数据",
-       "编译代码"
+       "统一存储、备份、恢复数据",
+       "统一编译、打包、发布代码"
       ],
       "answer": 0,
-      "explain": "网关是统一入口：一个域名进来，内部转发、鉴权、限流；不存数据也不编译。"
+      "explain": "网关管统一入口与转发鉴权，不管存储与编译。"
      },
      {
       "q": "注册中心管什么？",
@@ -860,12 +970,12 @@
      {
       "q": "网关转发到后端靠？",
       "options": [
-       "写死 IP",
-       "重启",
+       "写死后端容器 IP 地址",
+       "每次重启后手动改配置",
        "服务名 DNS"
       ],
       "answer": 2,
-      "explain": "网关按服务名 DNS 转发，容器 IP 会变不能写死。"
+      "explain": "容器 IP 会变，用服务名 DNS 解析。"
      }
     ],
     "tasks": [
@@ -892,7 +1002,8 @@
     "cheat": [
      "网关统一入口：反向代理 proxy_pass",
      "proxy_connect_timeout 设短，快速失败",
-     "对外只开网关端口，内部服务不暴露"
+     "对外只开网关端口，内部服务不暴露",
+     "网关超时设短，快速失败别拖垮入口"
     ],
     "example": "网关像大楼前台：客人只找前台，前台再转给里面的办公室。客人不用知道每个办公室在哪。",
     "pitfalls": [
@@ -907,6 +1018,16 @@
       "answer": 1,
       "explain": "502 是网关替你去问后端、后端没正常回应。先查后端容器状态与日志。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 4
+     },
+     {
+      "subject": "docker",
+      "chapter": 5
+     }
     ]
    },
    {
@@ -920,17 +1041,23 @@
      {
       "id": "timeout-retry",
       "label": "超时与重试",
-      "chapter": 8
+      "chapter": 8,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "circuit-breaker",
       "label": "熔断概念",
-      "chapter": 8
+      "chapter": 8,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "fault-502",
       "label": "故障形态 502",
-      "chapter": 8
+      "chapter": 8,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -947,12 +1074,12 @@
      {
       "q": "熔断的作用？",
       "options": [
-       "加速",
+       "让请求排队等待，提高成功率",
        "对方持续失败时快速失败",
-       "加密"
+       "给服务间调用流量加密"
       ],
       "answer": 1,
-      "explain": "熔断是对方持续失败时快速失败一段时间，防请求堆积拖垮调用方，不是加速或加密。"
+      "explain": "熔断在对方持续失败时快速失败，保护调用方不被拖垮。"
      },
      {
       "q": "网关返回 502 通常表示？",
@@ -1000,7 +1127,8 @@
      "超时：等多久放弃；重试：失败再试几次",
      "熔断：一直失败就先停一会儿",
      "上游挂了网关回 502 是正常信号",
-     "幂等接口才适合自动重试"
+     "幂等接口才适合自动重试",
+     "重试只给幂等请求，退避加随机抖动"
     ],
     "example": "服务间调用像打电话订货：对方忙线要等多久（超时）、要不要重拨（重试）、一直打不通就先别打了（熔断），免得把自己也拖住。",
     "pitfalls": [
@@ -1015,6 +1143,12 @@
       "answer": 2,
       "explain": "非幂等操作重试会重复执行。要带幂等键，或只对查询类请求重试。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 7
+     }
     ]
    },
    {
@@ -1023,22 +1157,28 @@
     "goal": "定位启动失败、限制 CPU/内存",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>排错固定流程：看状态（ps）→ 看日志（logs）→ 查端口 → 进容器看文件/环境 → 测网络连通 → 查数据卷。不要瞎猜重启。</p><p><b>资源限制</b>给容器设内存/CPU 上限，一个服务失控不拖垮整机——客户服务器上多项目共存时这是底线。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
+    "lesson": "<p>排错固定流程：看状态（ps）→ 看日志（logs）→ 查端口 → 进容器看文件/环境 → 测网络连通 → 查数据卷。不要瞎猜重启。</p><p><b>资源限制</b>给容器设内存/CPU 上限，一个服务失控不拖垮整机——客户服务器上多项目共存时这是底线。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p><h4>补节：安全加固与漏洞扫描（入门）</h4><p>底线清单：非 root 运行、基础镜像锁版本并定期更新、只开必要端口、<code>--read-only</code> 只读根文件系统（可写目录单独挂 tmpfs/卷）、<code>--cap-drop=ALL</code> 按需加回、设内存/CPU 上限与日志轮转。漏洞扫描：<code>docker scout cves 镜像</code> 或 trivy 扫镜像层，扫出高危先升级基础镜像再重建——只改应用代码不换基础镜像，系统库漏洞还在。注意扫描报的是已知 CVE 清单，没报不等于没洞，配置类问题（root、端口全开、密钥进镜像）扫描器未必拦得住。</p>",
     "nodes": [
      {
       "id": "troubleshoot-flow",
       "label": "排错固定流程",
-      "chapter": 9
+      "chapter": 9,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "resource-limits",
       "label": "资源限制",
-      "chapter": 9
+      "chapter": 9,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "stats",
       "label": "看容器资源占用",
-      "chapter": 9
+      "chapter": 9,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -1055,22 +1195,22 @@
      {
       "q": "资源限制防什么？",
       "options": [
-       "黑客",
+       "外部攻击者入侵容器",
        "一个服务吃光整机",
-       "断电"
+       "宿主机突然断电丢数据"
       ],
       "answer": 1,
-      "explain": "内存/CPU 限制防单个服务吃光整机拖死同机其他服务。"
+      "explain": "资源限制防单个服务吃光 CPU/内存拖垮整机。"
      },
      {
       "q": "depends_on 了但连不上数据库，先查？",
       "options": [
-       "换电脑",
-       "改端口",
+       "换一台内存更大的机器重试",
+       "改 api 的宿主机映射端口",
        "数据库健康检查/日志"
       ],
       "answer": 2,
-      "explain": "depends_on 只管顺序，连不上先查数据库健康检查与日志是否真就绪。"
+      "explain": "先查数据库是否真就绪：健康检查状态与日志。"
      }
     ],
     "tasks": [
@@ -1176,7 +1316,8 @@
      "排错顺序：ps 状态→logs 日志→端口→配置→网络→卷",
      "docker stats 看 CPU/内存",
      "docker update --memory 512m --memory-swap 512m 限内存",
-     "日志轮转防磁盘被日志吃满"
+     "日志轮转防磁盘被日志吃满",
+     "docker scout/trivy 扫镜像，基础镜像定期更新"
     ],
     "example": "排错像修水管：先看水表（状态）、听声音（日志）、查阀门（端口/配置），一节一节定位，别上来就换整栋楼的水管。",
     "pitfalls": [
@@ -1191,6 +1332,12 @@
       "answer": 0,
       "explain": "排错固定顺序：状态→日志→端口→环境变量→网络→数据卷。日志通常直接写了死因。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 1
+     }
     ]
    },
    {
@@ -1199,22 +1346,28 @@
     "goal": "打标签、推送、拉取部署",
     "case": "fastapi",
     "status": "active",
-    "lesson": "<p>镜像发布流程：build → <b>tag 版本号</b>（不用 latest 当版本）→ push 到仓库 → 目标机器 pull → 用新标签启动。回滚就是换回旧标签。</p><p>本章起一个本地 registry 容器完整走一遍 push/pull，原理与推 Docker Hub/阿里云镜像仓库一致。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
+    "lesson": "<p>镜像发布流程：build → <b>tag 版本号</b>（不用 latest 当版本）→ push 到仓库 → 目标机器 pull → 用新标签启动。回滚就是换回旧标签。</p><p>本章起一个本地 registry 容器完整走一遍 push/pull，原理与推 Docker Hub/阿里云镜像仓库一致。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p><h4>补节：buildx 多架构与 CI 发布</h4><p>客户机可能是 ARM（云上 ARM 实例、树莓派、Apple Silicon 本机），x86 镜像在 ARM 上报 exec format error。buildx 一条命令出多架构清单：<code>docker buildx build --platform linux/amd64,linux/arm64 -t 仓库/名:版本 --push .</code>，拉取时 Docker 自动选匹配架构。CI 发布流水线最小形：代码推送→CI 构建→跑测试/冒烟探活→打不可变版本标签（版本号或 commit 短哈希）→push 仓库→目标机 pull 指定标签切换；latest 只作方便指针，绝不当部署依据。失败模式：CI 里构建成功但客户机拉到旧版，多半是标签被覆盖或没 pull，先比对 digest。</p>",
     "nodes": [
      {
       "id": "image-tag",
       "label": "镜像打版本标签",
-      "chapter": 10
+      "chapter": 10,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "registry-push-pull",
       "label": "仓库推送拉取",
-      "chapter": 10
+      "chapter": 10,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "rollback-tag",
       "label": "标签回滚",
-      "chapter": 10
+      "chapter": 10,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -1222,11 +1375,11 @@
       "q": "发布镜像为什么打版本号？",
       "options": [
        "可追溯、可回滚",
-       "好看",
-       "下载快"
+       "标签越短拉取越快",
+       "方便按名字排序查找"
       ],
       "answer": 0,
-      "explain": "版本号标签让发布可追溯、出事可切回旧版；latest 说不清是哪一版。"
+      "explain": "版本号让每次发布可追溯、出问题可回滚旧版。"
      },
      {
       "q": "回滚到上一版怎么做？",
@@ -1241,12 +1394,12 @@
      {
       "q": "客户机器部署需要装开发环境吗？",
       "options": [
-       "需要",
-       "需要装数据库",
+       "需要装与开发机相同的语言环境",
+       "需要装数据库并导入数据",
        "不需要，只装 Docker 拉镜像"
       ],
       "answer": 2,
-      "explain": "客户机只装 Docker 拉镜像运行，不需要装开发环境和数据库软件。"
+      "explain": "客户机只装 Docker 拉镜像运行，不装开发环境。"
      }
     ],
     "tasks": [
@@ -1274,7 +1427,8 @@
      "docker tag 镜像 仓库地址/名:版本",
      "docker push 上传 / docker pull 下载",
      "版本号别覆盖，留旧版随时回滚",
-     "私有仓库或导出镜像包给客户"
+     "私有仓库或导出镜像包给客户",
+     "buildx 多架构：--platform linux/amd64,linux/arm64"
     ],
     "example": "镜像仓库像应用商店：你把打包好的程序上传，客户服务器一键下载安装，不用把源码和环境搬过去现场组装。",
     "pitfalls": [
@@ -1289,6 +1443,12 @@
       "answer": 1,
       "explain": "回滚就是把运行镜像切回旧标签。没有旧标签就没有退路。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 2
+     }
     ]
    },
    {
@@ -1302,17 +1462,23 @@
      {
       "id": "replicas",
       "label": "多副本概念",
-      "chapter": 11
+      "chapter": 11,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "scheduling",
       "label": "调度与自愈",
-      "chapter": 11
+      "chapter": 11,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "k8s-when",
       "label": "何时需要 K8s",
-      "chapter": 11
+      "chapter": 11,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -1372,7 +1538,8 @@
     "cheat": [
      "副本=同一服务多开几份分担流量",
      "单机 Compose 够用就别上 K8s",
-     "多节点先解决共享存储和网络"
+     "多节点先解决共享存储和网络",
+     "副本前先解决共享存储与会话粘性"
     ],
     "example": "多节点像连锁店：一个店忙不过来就多开几家，总部负责分配客人。店少的时候一家就够，别一上来开连锁。",
     "pitfalls": [
@@ -1387,6 +1554,12 @@
       "answer": 2,
       "explain": "K8s 解决多机调度与自愈，单机上它只增加运维负担。先 Compose，规模到了再升级。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 5
+     }
     ]
    },
    {
@@ -1395,27 +1568,35 @@
     "goal": "镜像+compose 一键部署、更新与回滚",
     "case": "thinkphp",
     "status": "active",
-    "lesson": "<p>交付形态：镜像 + compose + .env 模板 + 一键部署说明，客户服务器只装 Docker。更新流程：本地构建打新标签 → 推仓库/导镜像包 → 客户机拉取 → 更新前备份数据卷 → 切新版本 → 健康检查 → 失败切回旧标签。</p><p>安全底线：数据库端口不外露、非 root、密钥只在客户机 .env、入口走反向代理 HTTPS。本章用 ThinkPHP 案例（接单常见形态）走交付验收。</p><p><b>更新与回滚演练（本章任务真跑）</b>：①部署 v1——构建镜像并打版本标签 <code>lab-delivery:lab-v1</code>，启动后探活版本接口；②更新 v2——<b>先备份</b>当前版本与业务数据（mysqldump 真备份、删表后恢复校验），再改一处内容构建 <code>lab-v2</code>、切换容器、健康检查确认新版本响应；③健康检查——独立探活当前线上版本，状态码与版本号都对才算发布成功；④回滚——新版出问题时不修现场，直接切回 <code>lab-v1</code> 旧标签容器并探活，分钟级恢复，事后再排查 v2。顺序口诀：<b>备份数据 → 切新版 → 健康检查 → 失败回滚旧标签</b>。旧标签镜像不删，是回滚的保险；ThinkPHP 案例是同样的交付形态（镜像+compose+.env），本章演练用轻量服务把链路跑通。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p>",
+    "lesson": "<p>交付形态：镜像 + compose + .env 模板 + 一键部署说明，客户服务器只装 Docker。更新流程：本地构建打新标签 → 推仓库/导镜像包 → 客户机拉取 → 更新前备份数据卷 → 切新版本 → 健康检查 → 失败切回旧标签。</p><p>安全底线：数据库端口不外露、非 root、密钥只在客户机 .env、入口走反向代理 HTTPS。本章用 ThinkPHP 案例（接单常见形态）走交付验收。</p><p><b>更新与回滚演练（本章任务真跑）</b>：①部署 v1——构建镜像并打版本标签 <code>lab-delivery:lab-v1</code>，启动后探活版本接口；②更新 v2——<b>先备份</b>当前版本与业务数据（mysqldump 真备份、删表后恢复校验），再改一处内容构建 <code>lab-v2</code>、切换容器、健康检查确认新版本响应；③健康检查——独立探活当前线上版本，状态码与版本号都对才算发布成功；④回滚——新版出问题时不修现场，直接切回 <code>lab-v1</code> 旧标签容器并探活，分钟级恢复，事后再排查 v2。顺序口诀：<b>备份数据 → 切新版 → 健康检查 → 失败回滚旧标签</b>。旧标签镜像不删，是回滚的保险；ThinkPHP 案例是同样的交付形态（镜像+compose+.env），本章演练用轻量服务把链路跑通。</p><h3>项目级要求</h3><p>本章项目级任务按真实工程验收：动手改造后由程序断言（HTTP/记录/文件/进程/标签/用户/环境变量），讲解含为什么、线上坑、故障现象与定位步骤。先想清楚再执行，失败看日志定位到具体环节，不要只看初始状态。</p><h4>补节：Git 协作交付（跨科）</h4><p>接单交付离不开 Git 最小集：<code>git clone</code> 拿代码、<code>git status/diff</code> 看改了什么、<code>git add+commit</code> 存档点、<code>git pull</code> 同步、分支 <code>git switch -c feature/x</code> 隔离改动、冲突时看标记手动合并再提交。纪律：.env 与密钥写进 .gitignore 永远不提交（提交过就等于泄漏，删文件也留在历史里，必须轮换密钥）；提交信息写清做了什么；交付前打 tag 标记交付版本。失败模式：pull 冲突别用强制覆盖糊弄，先备份本地改动再逐文件合并。</p>",
     "nodes": [
      {
       "id": "delivery-package",
       "label": "交付包形态",
-      "chapter": 12
+      "chapter": 12,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "update-rollback",
       "label": "更新与回滚流程",
-      "chapter": 12
+      "chapter": 12,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "backup-before-update",
       "label": "更新前备份",
-      "chapter": 12
+      "chapter": 12,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "delivery-security",
       "label": "交付安全底线",
-      "chapter": 12
+      "chapter": 12,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -1442,12 +1623,12 @@
      {
       "q": "新版本健康检查失败应该？",
       "options": [
-       "硬撑",
-       "重启服务器",
+       "先观察一段时间再决定处理",
+       "重启服务器后重新检查健康",
        "切回旧标签回滚"
       ],
       "answer": 2,
-      "explain": "健康检查失败立即切回旧标签回滚恢复服务，事后再排查新版，不要硬撑。"
+      "explain": "新版健康检查失败立即切回旧标签，先恢复服务再排查。"
      }
     ],
     "tasks": [
@@ -1508,7 +1689,8 @@
      "客户机只装 Docker，不装开发环境",
      "数据库/缓存端口不对公网开",
      "演练链路：deploy lab-v1 → 备份+release lab-v2 → 健康检查 → rollback lab-v1",
-     "回滚=切回旧标签容器，不在现场改代码"
+     "回滚=切回旧标签容器，不在现场改代码",
+     "交付前 git tag 标记版本，.env 永不提交"
     ],
     "example": "交付客户像卖预制菜套餐：客户只要有灶台（Docker），拆包加热（一条命令）就能吃；出新口味寄新包，旧包留着随时换回（回滚）。",
     "pitfalls": [
@@ -1523,6 +1705,16 @@
       "answer": 0,
       "explain": "顺序：备份→切新版→健康检查→失败回滚。没备份的更新是赌博。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 3
+     },
+     {
+      "subject": "docker",
+      "chapter": 10
+     }
     ]
    },
    {
@@ -1532,22 +1724,27 @@
     "level": "实战",
     "minutes": 120,
     "case": "fastapi",
-    "lesson": "<p>结业清单八项：1 源码容器化（非 root+健康探活）2 Compose 编排服务+数据库+缓存、启动顺序与持久化 3 配置密钥外置不进镜像 4 发布 v1 探活 5 改造发 v2 健康检查 6 注入故障回滚 v1 7 备份恢复业务数据 8 部署更新说明。程序逐项判定，缺项不记掌握。为什么这样考：客户交付不是跑通一个命令，而是更新出事能回滚、数据能恢复、版本说得清。</p>",
+    "lesson": "<p>结业清单八项：1 源码容器化（非 root+健康探活）2 Compose 编排服务+数据库+缓存、启动顺序与持久化 3 配置密钥外置不进镜像 4 发布 v1 探活 5 改造发 v2 健康检查 6 注入故障回滚 v1 7 备份恢复业务数据 8 部署更新说明。程序逐项判定，缺项不记掌握。为什么这样考：客户交付不是跑通一个命令，而是更新出事能回滚、数据能恢复、版本说得清。</p><h4>跨科补节：前端 JS/Vue 最小集</h4><p>接单项目常带前端，够用最小集：浏览器里 JS 用 fetch 调后端 API（注意 CORS 与鉴权头）、表单校验前端做体验后端做底线、控制台 Network 面板看请求状态码与返回。Vue 核心就三件事：响应式数据变了页面自动更新、组件拆分、路由切页；打包产物是静态文件，nginx 直接托管，API 反代到后端。失败模式：页面空白先看控制台报错与接口状态，别先怀疑后端。</p>",
     "example": "像交房验收清单逐项打勾：水电、门窗、钥匙、保修单，缺一项不算交付。",
     "cheat": [
      "交付口诀：备份→切版→健康检查→失败回滚旧标签",
      "密钥只在部署机 .env，不进镜像",
      "数据库/缓存不外露端口，数据命名卷",
-     "每版打标签，latest 不能当版本"
+     "每版打标签，latest 不能当版本",
+     "验收逐项留证据：探活输出/备份文件/回滚记录"
     ],
     "nodes": [
      {
       "id": "capstone-delivery",
-      "label": "结业交付全清单"
+      "label": "结业交付全清单",
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "capstone-rollback",
-      "label": "故障回滚与备份恢复"
+      "label": "故障回滚与备份恢复",
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "tasks": [
@@ -1576,12 +1773,12 @@
      {
       "q": "密钥应该放哪？",
       "options": [
-       "Dockerfile ENV",
+       "Dockerfile 里用 ENV 写明",
        "部署机 .env/secret 注入",
-       "代码仓库"
+       "代码仓库的配置文件里"
       ],
       "answer": 1,
-      "explain": "进镜像/仓库等于公开。"
+      "explain": "密钥只在部署机注入，进镜像或仓库等于泄漏。"
      },
      {
       "q": "数据库端口应该？",
@@ -1604,6 +1801,12 @@
       ],
       "answer": 0,
       "explain": "交付标准是出事能回滚、数据能恢复。"
+     }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 12
      }
     ]
    }
@@ -1840,17 +2043,21 @@
     "goal": "写出第一段能跑的 Python",
     "case": null,
     "status": "active",
-    "lesson": "<p>Python 不用声明类型，变量直接赋值。常用类型：int、float、str、bool、list、dict。字符串用 f-string 拼接：<code>f\"{name}={age}\"</code>。</p><p>任务在 python:3.11 容器里真跑，不用在电脑装 Python。</p>",
+    "lesson": "<p>Python 不用声明类型，变量直接赋值。常用类型：int、float、str、bool、list、dict。字符串用 f-string 拼接：<code>f\"{name}={age}\"</code>。</p><p>任务在 python:3.11 容器里真跑，不用在电脑装 Python。</p><h4>边界与失败模式</h4><p>变量是名字绑定到对象，不是盒子拷贝：<code>b=a</code> 后改 b 指向的列表，a 看到的也变（同一对象）；重新赋值 <code>b=[...]</code> 只是把标签贴到新对象。类型由值决定但运算不自动转换：<code>'1'+1</code> 直接 TypeError，要先 <code>int()</code>/<code>str()</code> 显式转。bool 是 int 子类，<code>True+1==2</code>，判类型时注意。浮点别用 == 比金额，<code>0.1+0.2!=0.3</code>，钱用整数分或 Decimal。字符串不可变，循环里反复 += 拼接又慢又费内存，用 join。</p>",
     "nodes": [
      {
       "id": "py-var",
       "label": "变量与类型",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "py-str",
       "label": "f-string",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -1858,8 +2065,8 @@
       "q": "Python 声明变量要写类型吗？",
       "options": [
        "不用，直接赋值",
-       "要",
-       "只能写 int"
+       "要先用 var 声明再赋值",
+       "只能声明 int 和 str 两种"
       ],
       "answer": 0,
       "explain": "Python 动态类型，变量直接赋值，类型由值决定；type() 可查。"
@@ -1912,7 +2119,7 @@
      "f-string：f'{name}={age}'",
      "type(x) 查类型，len(x) 查长度"
     ],
-    "example": "变量像贴了标签的盒子：name='小明' 就是把「小明」装进贴着 name 的盒子，以后喊 name 就拿到它。",
+    "example": "变量像贴在对象上的标签：name='小明' 是把 name 标签贴到「小明」这个对象上；再贴一个标签到同一对象，改对象两个标签都看得见，重新赋值只是把标签撕下来贴到新对象。",
     "pitfalls": [
      {
       "title": "可变默认参数",
@@ -1925,7 +2132,8 @@
       "answer": 2,
       "explain": "默认参数只在定义时创建一次。可变默认值要用 None 再在函数内新建。"
      }
-    ]
+    ],
+    "prereq": []
    },
    {
     "id": 2,
@@ -1933,17 +2141,21 @@
     "goal": "用 if/for/def 组织逻辑",
     "case": null,
     "status": "active",
-    "lesson": "<p>缩进决定代码块。函数用 def 定义、return 返回。for 直接遍历列表，range 生成序列。</p>",
+    "lesson": "<p>缩进决定代码块。函数用 def 定义、return 返回。for 直接遍历列表，range 生成序列。</p><h4>补节：装饰器与生成器</h4><p>装饰器是「把函数包一层再返回」：<code>@log</code> 等价于 <code>f=log(f)</code>，FastAPI 的 @app.get 就是它。自己写时用 <code>functools.wraps</code> 保留原函数名，否则报错堆栈看不出是谁。生成器用 yield 逐个产出、不一次占满内存：处理大文件/分页数据时写生成器，代价是只能遍历一次、没有 len。失败模式：函数里写了 yield 就整体变成生成器，调用时不执行函数体，没迭代就以为「没报错=跑过了」是经典误判。参数边界：位置参数、关键字参数、*args/**kwargs 顺序别乱；可变默认参数全调用共享（见误区题）。</p>",
     "nodes": [
      {
       "id": "py-flow",
       "label": "if/for",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "py-func",
       "label": "函数定义",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -1996,7 +2208,26 @@
      "def 定义函数，return 返回",
      "for x in 列表 直接遍历"
     ],
-    "example": "函数像榨汁机：放水果（参数）进去，按开关，出来果汁（返回值）。写一次，天天用。"
+    "example": "函数像榨汁机：放水果（参数）进去，按开关，出来果汁（返回值）。写一次，天天用。",
+    "prereq": [
+     {
+      "subject": "python",
+      "chapter": 1
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "生成器未迭代",
+      "q": "函数里有 yield，调用后没迭代会？",
+      "options": [
+       "函数体已执行完",
+       "函数体还没执行",
+       "报错"
+      ],
+      "answer": 1,
+      "explain": "生成器调用不执行函数体，迭代才逐个产出。"
+     }
+    ]
    },
    {
     "id": 3,
@@ -2004,22 +2235,28 @@
     "goal": "选对容器存数据",
     "case": null,
     "status": "active",
-    "lesson": "<p>list 有序可重复，dict 键值对，set 去重。推导式一行生成新列表/字典，是 Python 标志性写法。</p>",
+    "lesson": "<p>list 有序可重复，dict 键值对，set 去重。推导式一行生成新列表/字典，是 Python 标志性写法。</p><h4>边界与失败模式</h4><p>list 切片 <code>xs[1:3]</code> 是拷贝，改切片不影响原表；但 <code>ys=xs</code> 是同一对象。dict 键必须可哈希，list 不能当键；查不存在的键抛 KeyError，用 get 给默认值。set 元素同样要可哈希且无序，别依赖它的顺序输出。推导式别嵌套三层以上，可读性崩了就写普通循环。排序 sorted 返回新表、list.sort 原地改且返回 None，写 <code>xs=xs.sort()</code> 会把 xs 变成 None。遍历时增删列表会跳元素，先遍历副本或收集待删项。</p>",
     "nodes": [
      {
       "id": "py-list",
       "label": "列表与推导式",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "py-dict",
       "label": "字典",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "py-set",
       "label": "集合去重",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -2081,7 +2318,26 @@
      "推导式 [x*2 for x in xs]",
      "dict.get(k, 默认) 防 KeyError"
     ],
-    "example": "列表像排队的人，字典像通讯录（按名字查电话），集合像点名册（同一个人只记一次）。"
+    "example": "列表像排队的人，字典像通讯录（按名字查电话），集合像点名册（同一个人只记一次）。",
+    "prereq": [
+     {
+      "subject": "python",
+      "chapter": 2
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "sort 返回 None",
+      "q": "xs = xs.sort() 后 xs 是？",
+      "options": [
+       "排序后的列表",
+       "None",
+       "原列表"
+      ],
+      "answer": 1,
+      "explain": "list.sort 原地排序返回 None；要新表用 sorted。"
+     }
+    ]
    },
    {
     "id": 4,
@@ -2089,17 +2345,21 @@
     "goal": "用 class 建模，try 兜底",
     "case": null,
     "status": "active",
-    "lesson": "<p>class 定义类，__init__ 是构造器，self 是实例自己。异常用 try/except 捕获，别让程序裸崩。</p>",
+    "lesson": "<p>class 定义类，__init__ 是构造器，self 是实例自己。异常用 try/except 捕获，别让程序裸崩。</p><h4>补节：类型提示</h4><p><code>def f(x: int) -&gt; str:</code> 是给人和工具看的标注，运行时不强制，传错类型照样跑到出错处才崩；价值在编辑器提示、mypy 静态检查和 FastAPI/Pydantic 据此做校验。边界：类属性写在类体里是全实例共享，写在 __init__ 里才是各自一份，列表类属性共享是常见坑。异常只捕获你能处理的，别裸 except 吞掉一切——吞了的错误会变成更难查的数据问题；finally 做清理，raise 重新抛出保留堆栈。</p>",
     "nodes": [
      {
       "id": "py-class",
       "label": "类与实例",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "py-except",
       "label": "异常处理",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -2174,6 +2434,12 @@
       "answer": 0,
       "explain": "裸吞异常让 bug 藏起来。要捕获具体异常并记录日志。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "python",
+      "chapter": 2
+     }
     ]
    },
    {
@@ -2182,17 +2448,21 @@
     "goal": "读写文件，组织多文件项目",
     "case": null,
     "status": "active",
-    "lesson": "<p>open() 读写文件，with 自动关闭。import 导入模块，pip 装第三方包——在 Docker 里依赖写 requirements.txt 构建时安装。</p>",
+    "lesson": "<p>open() 读写文件，with 自动关闭。import 导入模块，pip 装第三方包——在 Docker 里依赖写 requirements.txt 构建时安装。</p><h4>补节：venv 与 pytest</h4><p>venv 给每个项目隔离依赖：<code>python -m venv .venv</code> 后激活再 pip install，requirements.txt 锁版本（<code>pip freeze &gt; requirements.txt</code>），换机器照单装。容器里通常不用 venv（镜像本身就是隔离），但本机开发不用 venv 会互相污染。pytest 最小形：文件 test_*.py、函数 test_*、assert 断言，<code>pytest -q</code> 跑全部；先写能复现 bug 的失败测试再修。失败模式：import 找不到模块先查当前目录与 PYTHONPATH、是不是装进了另一个 venv，而不是重装一遍。</p>",
     "nodes": [
      {
       "id": "py-file",
       "label": "文件读写",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "py-module",
       "label": "模块与 import",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -2265,7 +2535,26 @@
      "import 导入模块",
      "依赖写 requirements.txt"
     ],
-    "example": "with open 像借书自动还：打开文件用完自动关，不用记着关，忘了关也不会出事。"
+    "example": "with open 像借书自动还：打开文件用完自动关，不用记着关，忘了关也不会出事。",
+    "prereq": [
+     {
+      "subject": "python",
+      "chapter": 3
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "装错 venv",
+      "q": "pip 装了包 import 仍找不到，先查？",
+      "options": [
+       "重装 Python",
+       "包是否装进当前 venv/解释器",
+       "改文件名"
+      ],
+      "answer": 1,
+      "explain": "先确认当前解释器与 venv 是否一致。"
+     }
+    ]
    },
    {
     "id": 6,
@@ -2273,17 +2562,21 @@
     "goal": "写出带路由的 RESTful 接口",
     "case": null,
     "status": "active",
-    "lesson": "<p>FastAPI 用装饰器声明路由：<code>@app.get('/items')</code>。自动生成 /docs 接口文档，Pydantic 做参数校验。本实验室的 Docker 案例就是 FastAPI 项目，学完这章能看懂它。</p>",
+    "lesson": "<p>FastAPI 用装饰器声明路由：<code>@app.get('/items')</code>。自动生成 /docs 接口文档，Pydantic 做参数校验。本实验室的 Docker 案例就是 FastAPI 项目，学完这章能看懂它。</p><h4>补节：async 与 FastAPI 跳跃桥</h4><p>先分清：普通 def 路由跑在线程池，async def 路由跑在事件循环。async 里调用阻塞函数（time.sleep、同步 requests、大计算）会卡住整个循环、所有请求一起慢；要么全链路异步（await 异步驱动），要么就用 def 让框架丢线程池。桥接前置：装饰器（第2章）解释 @app.get、类型提示（第4章）解释参数校验、依赖注入 Depends 把数据库会话/当前用户塞进函数。失败模式：忘了 await 协程，拿到的是 coroutine 对象不是结果，还会报 never awaited 警告。JWT/CORS 见 PHP 第3章补节，原理跨语言通用。</p>",
     "nodes": [
      {
       "id": "py-fastapi-route",
       "label": "FastAPI 路由",
-      "chapter": 6
+      "chapter": 6,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "py-pydantic",
       "label": "参数校验",
-      "chapter": 6
+      "chapter": 6,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -2310,12 +2603,12 @@
      {
       "q": "参数校验靠？",
       "options": [
-       "手写 if 全部",
-       "不校验",
+       "手写 if 逐个字段校验",
+       "靠前端校验，后端不用管",
        "Pydantic 模型"
       ],
       "answer": 2,
-      "explain": "Pydantic 模型声明字段类型自动校验，类型错返回 422，不用手写一堆 if。"
+      "explain": "Pydantic 模型声明字段类型与约束，框架自动校验并报错。"
      }
     ],
     "tasks": [
@@ -2381,6 +2674,20 @@
       ],
       "answer": 1,
       "explain": "入参校验是接口第一道门：类型、范围、必填先挡住，再谈业务。"
+     }
+    ],
+    "prereq": [
+     {
+      "subject": "python",
+      "chapter": 4
+     },
+     {
+      "subject": "python",
+      "chapter": 5
+     },
+     {
+      "subject": "docker",
+      "chapter": 0
      }
     ]
    }
@@ -2536,17 +2843,21 @@
     "goal": "写出第一段能跑的 PHP",
     "case": null,
     "status": "active",
-    "lesson": "<p>PHP 变量以 $ 开头，语句以分号结束，字符串拼接用点号。数组是万能容器：索引数组和关联数组（键值对）是同一种类型。</p><p>任务在 php:8.2 容器里真跑。</p>",
+    "lesson": "<p>PHP 变量以 $ 开头，语句以分号结束，字符串拼接用点号。数组是万能容器：索引数组和关联数组（键值对）是同一种类型。</p><p>任务在 php:8.2 容器里真跑。</p><h4>边界与失败模式</h4><p>弱类型比较是坑源：<code>0=='foo'</code> 在 PHP 8 已为 false，但 <code>''==0</code> 仍 true，判等优先用 <code>===</code>。数组既是列表又是字典，键会被自动转换（字符串数字键变整数），json_encode 时键不连续会输出对象而不是数组，前端拿到结构就变。未定义变量/数组键只报 Warning 并当 null 继续跑，白屏或数据悄悄错多半源于此，开发期把 error_reporting 开满。字符串函数多数字节计数，中文截断用 mb_* 系列。</p>",
     "nodes": [
      {
       "id": "php-var",
       "label": "变量与拼接",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "php-array",
       "label": "数组",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -2628,7 +2939,21 @@
      "字符串拼接用点号 .",
      "数组 ['k'=>'v'] 关联写法"
     ],
-    "example": "PHP 数组像一个大收纳箱：既能按顺序放（0号1号2号），也能贴标签放（'name'=>'小明'），一个箱子两种用法。"
+    "example": "PHP 数组像一个大收纳箱：既能按顺序放（0号1号2号），也能贴标签放（'name'=>'小明'），一个箱子两种用法。",
+    "prereq": [],
+    "pitfalls": [
+     {
+      "title": "弱类型比较",
+      "q": "\"0\" == false 与 \"0\" === false 结果是？",
+      "options": [
+       "都为 true",
+       "前者 true、后者 false",
+       "都为 false"
+      ],
+      "answer": 1,
+      "explain": "== 做类型转换后比较，=== 连类型一起比。判等优先 ===。"
+     }
+    ]
    },
    {
     "id": 2,
@@ -2636,17 +2961,21 @@
     "goal": "用 function/class 组织代码",
     "case": null,
     "status": "active",
-    "lesson": "<p>函数 function 定义，类 class、构造器 __construct，属性方法用 -> 访问。Laravel/ThinkPHP 全是面向对象，先过这一关。</p>",
+    "lesson": "<p>函数 function 定义，类 class、构造器 __construct，属性方法用 -> 访问。Laravel/ThinkPHP 全是面向对象，先过这一关。</p><h4>补节：命名空间与 Composer</h4><p>命名空间给类加「姓氏」防重名：<code>namespace App\\Service;</code> 后类全名是 App\\Service\\User，use 引入别名。Composer 是依赖管家：composer.json 声明包、composer.lock 锁确切版本（要提交进仓库）、<code>composer install</code> 照 lock 装、vendor/autoload.php 一行引入全部类（PSR-4 按目录映射命名空间）。失败模式：Class not found 先查命名空间拼写与目录是否对齐、是否跑过 composer dump-autoload，而不是手动 require 到处补。静态方法/属性全实例共享，别拿它存请求级状态。</p>",
     "nodes": [
      {
       "id": "php-func",
       "label": "函数",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "php-class",
       "label": "类与对象",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -2699,7 +3028,26 @@
      "__construct 构造器，-> 调方法",
      "$this 指当前对象"
     ],
-    "example": "类像连锁店的开店手册，对象是照手册开出来的一家店：手册定规矩，每家店有自己的店长和库存。"
+    "example": "类像连锁店的开店手册，对象是照手册开出来的一家店：手册定规矩，每家店有自己的店长和库存。",
+    "prereq": [
+     {
+      "subject": "php",
+      "chapter": 1
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "Class not found",
+      "q": "新加的类报 Class not found，先查？",
+      "options": [
+       "重装 PHP",
+       "命名空间/目录对齐与 dump-autoload",
+       "改类名大小写试试"
+      ],
+      "answer": 1,
+      "explain": "先查命名空间与 PSR-4 目录是否对齐，再 composer dump-autoload。"
+     }
+    ]
    },
    {
     "id": 3,
@@ -2707,17 +3055,21 @@
     "goal": "理解 Web 请求怎么进 PHP",
     "case": null,
     "status": "active",
-    "lesson": "<p>浏览器请求经 nginx 转给 php-fpm，PHP 用 $_GET/$_POST 拿参数，echo 输出响应。框架的路由就是把 URL 路径映射到控制器方法。</p>",
+    "lesson": "<p>浏览器请求经 nginx 转给 php-fpm，PHP 用 $_GET/$_POST 拿参数，echo 输出响应。框架的路由就是把 URL 路径映射到控制器方法。</p><h4>补节：session/CSRF/password_hash/上传与 JWT-CORS（跨科）</h4><p>登录态两条路：session（服务端存、cookie 带 ID，传统网站）与 JWT（令牌自带签名声明、无状态，API/前后端分离；但签发后难主动吊销，过期时间别太长，密钥泄漏全盘皆输）。密码永远 <code>password_hash()</code> 存、<code>password_verify()</code> 验，禁止 md5/sha1 裸哈希。CSRF：靠 cookie 登录的表单要带随机 token 校验，否则别的网站能借你的登录态提交。CORS 是浏览器同源策略的放行清单，后端按域名白名单回 Access-Control-Allow-Origin，别图省事写 * 还带凭证。文件上传四查：大小、扩展名/MIME 白名单、随机重命名、存到 web 根目录外或禁执行目录——上传漏洞是接单站最常见入侵口。</p>",
     "nodes": [
      {
       "id": "php-request",
       "label": "请求参数",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "php-route",
       "label": "路由概念",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -2734,22 +3086,22 @@
      {
       "q": "php-fpm 的角色？",
       "options": [
-       "数据库",
+       "缓存静态文件并做负载均衡",
        "执行 PHP 的进程管理器",
-       "浏览器"
+       "解析域名并转发请求"
       ],
       "answer": 1,
-      "explain": "php-fpm 是执行 PHP 的进程管理器，nginx 把 .php 请求转给它。"
+      "explain": "php-fpm 是 PHP 进程管理器，nginx 把请求转给它执行。"
      },
      {
       "q": "路由的作用？",
       "options": [
-       "加密",
-       "缓存",
+       "给请求数据加密防窃听",
+       "缓存页面减少数据库查询",
        "URL 映射到控制器"
       ],
       "answer": 2,
-      "explain": "路由把 URL 映射到控制器方法，是请求进业务的第一站。"
+      "explain": "路由把 URL 路径映射到控制器方法。"
      }
     ],
     "tasks": [
@@ -2783,6 +3135,16 @@
       "answer": 2,
       "explain": "用户输入进 HTML 前必须转义，否则别人能塞脚本进你的页面。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "php",
+      "chapter": 2
+     },
+     {
+      "subject": "docker",
+      "chapter": 0
+     }
     ]
    },
    {
@@ -2791,17 +3153,21 @@
     "goal": "安全地查数据库",
     "case": null,
     "status": "active",
-    "lesson": "<p>PDO 是 PHP 操作数据库的统一接口。<b>预处理语句</b>（prepare + 参数绑定）防 SQL 注入，永远不要把用户输入拼进 SQL 字符串。</p>",
+    "lesson": "<p>PDO 是 PHP 操作数据库的统一接口。<b>预处理语句</b>（prepare + 参数绑定）防 SQL 注入，永远不要把用户输入拼进 SQL 字符串。</p><h4>边界与失败模式</h4><p>预处理防注入但有边界：表名/列名/排序方向不能参数绑定，要用白名单拼。PDO 默认错误模式可能是静默，构造时设 <code>ERRMODE_EXCEPTION</code> 让错误抛出来。事务里别做慢操作（发请求、等用户），锁行时间越长并发越堵。查不到数据 fetch 返回 false 不是空数组，判空写错会一路错下去。N+1 查询（循环里逐条查）是列表页变慢头号原因，改 JOIN 或批量 IN 查询。</p>",
     "nodes": [
      {
       "id": "php-pdo",
       "label": "PDO 连接",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "php-prepare",
       "label": "预处理防注入",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -2809,31 +3175,31 @@
       "q": "防 SQL 注入靠？",
       "options": [
        "预处理参数绑定",
-       "转义一下就行",
-       "不管"
+       "对输入做转义处理就行",
+       "限制输入长度防注入"
       ],
       "answer": 0,
-      "explain": "预处理参数绑定把 SQL 与参数分离，注入字符串只当值；转义不可靠。"
+      "explain": "预处理把 SQL 结构与数据分开，参数绑定防注入；转义不可靠。"
      },
      {
       "q": "PDO 是？",
       "options": [
-       "框架",
+       "PHP 的 MVC 框架",
        "数据库统一接口",
        "模板引擎"
       ],
       "answer": 1,
-      "explain": "PDO 是 PHP 统一数据库接口，一套 API 连 MySQL/SQLite 等。"
+      "explain": "PDO 是 PHP 操作数据库的统一接口。"
      },
      {
       "q": "拼 SQL 字符串的危险？",
       "options": [
-       "慢",
-       "没危险",
+       "查询执行变慢",
+       "参数类型被自动转换",
        "注入攻击"
       ],
       "answer": 2,
-      "explain": "拼 SQL 字符串会被注入攻击改掉语句结构，是最经典的漏洞。"
+      "explain": "拼接用户输入进 SQL 会被注入攻击。"
      }
     ],
     "tasks": [
@@ -2878,6 +3244,16 @@
       "answer": 0,
       "explain": "必须用预处理参数绑定，让数据永远只是数据、不变指令。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "php",
+      "chapter": 3
+     },
+     {
+      "subject": "mysql",
+      "chapter": 1
+     }
     ]
    },
    {
@@ -2886,17 +3262,21 @@
     "goal": "看懂接单项目结构",
     "case": null,
     "status": "active",
-    "lesson": "<p>两大框架同构：路由 routes → 控制器 Controller → 模型 Model → 数据库。Laravel 用 artisan 命令行，ThinkPHP 约定式路由（控制器目录+方法名）。本实验室 Docker 案例里两个都有，学完能对照看。</p>",
+    "lesson": "<p>两大框架同构：路由 routes → 控制器 Controller → 模型 Model → 数据库。Laravel 用 artisan 命令行，ThinkPHP 约定式路由（控制器目录+方法名）。本实验室 Docker 案例里两个都有，学完能对照看。</p><h4>补节：队列与框架章诚实说明</h4><p>慢活（发邮件、生成报表、调第三方）别堵在请求里：丢进队列（Redis/数据库驱动）由 worker 异步消费，任务要可重试且幂等（重复执行不重复扣款），失败进死信/失败表人工看。诚实说明：本章任务是模拟路由分发练概念，不是真跑 Laravel/ThinkPHP 框架；真框架在 Docker 科案例里（Laravel 四容器、ThinkPHP 案例），学完本章去那边对照真实目录结构。失败模式：队列 worker 没起，任务堆积但页面毫无报错——监控队列长度是上线必备。</p>",
     "nodes": [
      {
       "id": "php-mvc",
       "label": "MVC 结构",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "php-artisan",
       "label": "命令行工具",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -2908,7 +3288,7 @@
        "模板"
       ],
       "answer": 0,
-      "explain": "请求先到路由匹配 URL，再进控制器、模型、模板。"
+      "explain": "请求先到路由，再分发到控制器。"
      },
      {
       "q": "Laravel 命令行叫？",
@@ -2971,7 +3351,30 @@
      "Laravel 命令行 artisan",
      "ThinkPHP 约定式路由"
     ],
-    "example": "MVC 像餐厅分工：路由是迎宾，控制器是服务员，模型是后厨仓库，页面是摆盘。客人只跟迎宾打交道。"
+    "example": "MVC 像餐厅分工：路由是迎宾，控制器是服务员，模型是后厨仓库，页面是摆盘。客人只跟迎宾打交道。",
+    "prereq": [
+     {
+      "subject": "php",
+      "chapter": 4
+     },
+     {
+      "subject": "docker",
+      "chapter": 5
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "队列没人消费",
+      "q": "任务进了队列但一直不执行，页面无报错。先查？",
+      "options": [
+       "worker 进程是否在跑、队列长度",
+       "刷新页面重试",
+       "加大 PHP 内存"
+      ],
+      "answer": 0,
+      "explain": "worker 没起任务就堆积；监控队列长度与 worker 状态。"
+     }
+    ]
    }
   ],
   "icon": "🐘",
@@ -3125,17 +3528,21 @@
     "goal": "写出第一段能跑的 Go",
     "case": null,
     "status": "active",
-    "lesson": "<p>Go 静态类型、编译成单个二进制，部署极简。变量 := 短声明，函数多返回值（值+error）是标志性风格。</p><p>任务在 golang 容器里真编译运行。</p>",
+    "lesson": "<p>Go 静态类型、编译成单个二进制，部署极简。变量 := 短声明，函数多返回值（值+error）是标志性风格。</p><p>任务在 golang 容器里真编译运行。</p><h4>补节：指针</h4><p><code>&amp;x</code> 取地址、<code>*p</code> 解引用。函数传值是拷贝，传指针才能改调用方的数据；结构体大或要改状态时传指针，小值传值。nil 指针解引用直接 panic，拿到指针先判 nil。边界：Go 没有指针运算（不能 p++ 挪地址），比 C 安全但也别指望它。error 是普通返回值必须处理，忽略 error（用 _ 丢弃）是线上事故常见源头；变量声明了不用会编译报错，这是 Go 逼你收拾干净。</p>",
     "nodes": [
      {
       "id": "go-var",
       "label": "变量与类型",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "go-func",
       "label": "函数多返回值",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -3162,12 +3569,12 @@
      {
       "q": "错误处理风格？",
       "options": [
-       "抛异常",
-       "忽略",
+       "抛异常由上层统一捕获",
+       "忽略错误继续往下执行",
        "返回 error 值"
       ],
       "answer": 2,
-      "explain": "Go 把 error 当返回值显式处理，不抛异常，忽略 error 是坏习惯。"
+      "explain": "Go 把 error 当返回值，调用方显式处理。"
      }
     ],
     "tasks": [
@@ -3188,7 +3595,21 @@
      "func main() 程序入口",
      "多返回值 (结果, error)"
     ],
-    "example": "Go 的多返回值像快递员送件顺带汇报：包裹（结果）和「有没有出问题」（error）一起交到你手上，不藏着掖着。"
+    "example": "Go 的多返回值像快递员送件顺带汇报：包裹（结果）和「有没有出问题」（error）一起交到你手上，不藏着掖着。",
+    "prereq": [],
+    "pitfalls": [
+     {
+      "title": "忽略 error",
+      "q": "调用返回 (值, error) 时用 _ 丢弃 error 的风险？",
+      "options": [
+       "编译报错",
+       "失败被吞，后面用零值继续跑",
+       "性能变差"
+      ],
+      "answer": 1,
+      "explain": "error 被吞会拿零值继续，故障变数据问题。"
+     }
+    ]
    },
    {
     "id": 2,
@@ -3196,17 +3617,21 @@
     "goal": "Go 的数据建模",
     "case": null,
     "status": "active",
-    "lesson": "<p>struct 定义结构体，slice 是动态数组，map 是键值对。没有类，方法挂在结构体上。</p>",
+    "lesson": "<p>struct 定义结构体，slice 是动态数组，map 是键值对。没有类，方法挂在结构体上。</p><h4>补节：interface</h4><p>接口是一组方法签名，谁实现了方法谁就自动满足，不用显式声明 implements。空接口 any 能装任何值，但取出来要类型断言，滥用等于放弃类型检查。失败模式：接口值为 nil 判断有坑——装了 nil 指针的接口不等于 nil。slice 边界：切片是底层数组的窗口，append 可能扩容换数组、也可能改到共享底层数据，传切片给函数改元素会影响调用方；map 并发读写直接 fatal，必须加锁或用 sync.Map。</p>",
     "nodes": [
      {
       "id": "go-struct",
       "label": "结构体",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "go-slice-map",
       "label": "切片与映射",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -3233,12 +3658,12 @@
      {
       "q": "Go 有类吗？",
       "options": [
-       "有",
-       "只有接口",
+       "有，用 class 定义",
+       "只有接口没有结构体",
        "没有，用 struct+方法"
       ],
       "answer": 2,
-      "explain": "Go 没有类，用 struct 定义数据、方法挂在结构体上、接口做多态。"
+      "explain": "Go 没有类，用 struct 加方法建模。"
      }
     ],
     "tasks": [
@@ -3270,7 +3695,26 @@
      "slice 动态数组，map 键值对",
      "方法挂在结构体上"
     ],
-    "example": "结构体像一张登记表：姓名、年龄、电话几个格子打包成一张表，传来传去不用散着拿。"
+    "example": "结构体像一张登记表：姓名、年龄、电话几个格子打包成一张表，传来传去不用散着拿。",
+    "prereq": [
+     {
+      "subject": "go",
+      "chapter": 1
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "map 并发读写",
+      "q": "多个 goroutine 同时写同一个 map 会？",
+      "options": [
+       "自动加锁安全",
+       "fatal error 直接崩",
+       "后写覆盖先写"
+      ],
+      "answer": 1,
+      "explain": "map 并发读写直接 fatal，要加锁或 sync.Map。"
+     }
+    ]
    },
    {
     "id": 3,
@@ -3278,17 +3722,21 @@
     "goal": "Go 的看家本领",
     "case": null,
     "status": "active",
-    "lesson": "<p>go 关键字启动 goroutine，channel 在并发间传数据。口号：不要靠共享内存通信，要靠通信共享内存。</p>",
+    "lesson": "<p>go 关键字启动 goroutine，channel 在并发间传数据。口号：不要靠共享内存通信，要靠通信共享内存。</p><h4>补节：context/WaitGroup/select/竞态</h4><p>channel 无缓冲时发送会阻塞等接收（同步交接），有缓冲满了也阻塞——例子里「传纸条窗口」没人接纸条时塞的人要站着等，goroutine 泄漏多源于此。WaitGroup 等一组 goroutine 全干完；context 传取消信号与超时，请求取消后下游要停，别白算；select 同时等多个 channel，谁先好处理谁，配 time.After 做超时。竞态：多个 goroutine 改同一变量结果随机，<code>go test -race</code>/<code>go run -race</code> 检测，修法是 channel 传所有权或 sync.Mutex。goroutine 不是免费的，开了不收尾会泄漏。</p>",
     "nodes": [
      {
       "id": "go-goroutine",
       "label": "goroutine",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "go-channel",
       "label": "channel",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -3305,12 +3753,12 @@
      {
       "q": "并发传数据靠？",
       "options": [
-       "全局变量",
+       "共享全局变量加锁",
        "channel",
-       "文件"
+       "读写同一个文件"
       ],
       "answer": 1,
-      "explain": "channel 在 goroutine 间传数据并同步，胜过共享全局变量加锁。"
+      "explain": "goroutine 间用 channel 传数据。"
      },
      {
       "q": "Go 并发口号？",
@@ -3341,7 +3789,7 @@
      "channel 传数据：ch<-值 / <-ch",
      "靠通信共享内存"
     ],
-    "example": "goroutine 像多雇几个帮手同时干活，channel 是他们之间传纸条的窗口：一个塞进去，另一个拿出来，不吵架不抢东西。",
+    "example": "goroutine 像多雇几个帮手同时干活，channel 是他们之间传纸条的窗口：无缓冲时塞纸条的人要等对方接了才能走（阻塞交接），没人接就一直站着——goroutine 泄漏常由此来。",
     "pitfalls": [
      {
       "title": "goroutine 泄漏",
@@ -3354,6 +3802,12 @@
       "answer": 1,
       "explain": "发送/接收要配对，或用 context 取消。泄漏的 goroutine 不会自己消失。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "go",
+      "chapter": 2
+     }
     ]
    },
    {
@@ -3362,17 +3816,21 @@
     "goal": "用标准库写接口，打包部署",
     "case": null,
     "status": "active",
-    "lesson": "<p>标准库 net/http 就能写 RESTful 服务，不依赖框架。go.mod 管依赖，go build 出单个二进制——塞进 Docker 镜像可以小到几 MB，接单交付很香。</p>",
+    "lesson": "<p>标准库 net/http 就能写 RESTful 服务，不依赖框架。go.mod 管依赖，go build 出单个二进制——塞进 Docker 镜像可以小到几 MB，接单交付很香。</p><h4>补节：go test</h4><p>测试文件 *_test.go、函数 TestXxx(t *testing.T)，<code>go test ./...</code> 跑全部，表驱动测试（一组输入/期望循环验）是 Go 惯例。<code>go vet</code> 查可疑写法，提交前 gofmt 统一格式。HTTP 边界：handler 里别忘了设超时（http.Server 的 Read/WriteTimeout），默认无超时会被慢连接拖死；优雅停机用 Shutdown 等在途请求结束。模块依赖 go.mod/go.sum 锁版本，go.sum 别手改。</p>",
     "nodes": [
      {
       "id": "go-http",
       "label": "net/http 服务",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "go-module",
       "label": "模块与构建",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -3380,11 +3838,11 @@
       "q": "写 HTTP 服务必须用框架吗？",
       "options": [
        "标准库就够",
-       "必须",
-       "不能写"
+       "必须用 Gin 等框架",
+       "标准库只能写客户端"
       ],
       "answer": 0,
-      "explain": "标准库 net/http 就能写完整 HTTP 服务，框架只是锦上添花。"
+      "explain": "net/http 标准库就能写 RESTful 服务。"
      },
      {
       "q": "依赖清单文件？",
@@ -3399,12 +3857,12 @@
      {
       "q": "构建产物？",
       "options": [
-       "一堆 dll",
-       "源码",
+       "一堆动态链接库",
+       "源码加运行时解释执行",
        "单个二进制"
       ],
       "answer": 2,
-      "explain": "go build 产出单个静态二进制，部署拷一个文件即可。"
+      "explain": "go build 产出单个二进制文件。"
      }
     ],
     "tasks": [
@@ -3467,7 +3925,30 @@
      "go.mod 管依赖",
      "go build 出单个二进制"
     ],
-    "example": "Go 打包像把整个厨房压缩成一个行李箱：单个文件拎到客户服务器就能跑，不用现场装修。"
+    "example": "Go 打包像把整个厨房压缩成一个行李箱：单个文件拎到客户服务器就能跑，不用现场装修。",
+    "prereq": [
+     {
+      "subject": "go",
+      "chapter": 3
+     },
+     {
+      "subject": "docker",
+      "chapter": 0
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "HTTP 无超时",
+      "q": "http.Server 不设超时会被？",
+      "options": [
+       "启动失败",
+       "慢连接长期占用拖死服务",
+       "自动用默认值"
+      ],
+      "answer": 1,
+      "explain": "默认无超时，慢连接可长期占用；设 Read/WriteTimeout。"
+     }
+    ]
    }
   ],
   "icon": "🐹",
@@ -3623,7 +4104,7 @@
     "goal": "能看懂并改 nginx 配置",
     "case": null,
     "status": "active",
-    "lesson": "<p>Nginx 是高性能 Web 服务器兼反向代理。配置分层：http → server（一个网站）→ location（一条路径规则）。改完配置先 <code>nginx -t</code> 检查语法，再 reload 生效。</p>",
+    "lesson": "<p>Nginx 是高性能 Web 服务器兼反向代理。配置分层：http → server（一个网站）→ location（一条路径规则）。改完配置先 <code>nginx -t</code> 检查语法，再 reload 生效。</p><h4>补节：location 优先级与 root/alias、try_files</h4><p>匹配顺序：<code>=</code> 精确最优先，其次 <code>^~</code> 前缀（命中不再查正则），然后正则 <code>~</code> 按出现顺序，普通前缀最长匹配兜底。root 是把 location 路径拼到根目录后，alias 是替换掉 location 那段，alias 末尾斜杠写错是 404 经典坑。try_files 按序找文件、找不到回退：单页应用常用 <code>try_files $uri $uri/ /index.html;</code>，但回退到 index 会掩盖真 404，API 路径别这么配。失败模式：改了配置没生效先确认改的是不是正在用的文件（nginx -T 打印全部生效配置）。</p>",
     "example": "nginx 像大楼前台兼传达室：静态文件它直接递给你，动态请求转交里面的办公室（后端服务）。",
     "minutes": 40,
     "level": "入门",
@@ -3631,12 +4112,16 @@
      {
       "id": "ng-conf",
       "label": "配置结构",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ng-static",
       "label": "静态文件服务",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -3644,11 +4129,11 @@
       "q": "改完配置先做什么？",
       "options": [
        "nginx -t 检查",
-       "直接重启生产",
-       "不用管"
+       "直接 restart 重启生产",
+       "reload 后再看日志确认"
       ],
       "answer": 0,
-      "explain": "改完先 nginx -t 校验语法，通过再 reload；直接重启生产会把错误配置带上线。"
+      "explain": "改完先 nginx -t 校验语法，通过再 reload。"
      },
      {
       "q": "一个网站对应哪个块？",
@@ -3687,6 +4172,25 @@
      "nginx -s reload 热重载",
      "server{listen 80;root /目录;}",
      "日志：/var/log/nginx/access.log"
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 0
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "alias 斜杠",
+      "q": "location /img/ 配 alias /data/img（无尾斜杠）请求 /img/a.png 实际找？",
+      "options": [
+       "/data/img/a.png",
+       "/data/imga.png 拼错",
+       "/img/a.png"
+      ],
+      "answer": 1,
+      "explain": "alias 替换 location 段，斜杠不一致会拼错路径。"
+     }
     ]
    },
    {
@@ -3695,7 +4199,7 @@
     "goal": "用 nginx 做统一入口",
     "case": null,
     "status": "active",
-    "lesson": "<p><code>proxy_pass http://api:8000;</code> 把请求转发给后端。配合 proxy_set_header 把真实 IP、域名传过去，后端才知道客人是谁。</p>",
+    "lesson": "<p><code>proxy_pass http://api:8000;</code> 把请求转发给后端。配合 proxy_set_header 把真实 IP、域名传过去，后端才知道客人是谁。</p><h4>补节：fastcgi 与 WebSocket</h4><p>PHP 站点不是 proxy_pass 而是 fastcgi_pass 到 php-fpm：SCRIPT_FILENAME 拼错就 404/白屏，try_files 先确认文件存在再转交，防路径伪造执行。WebSocket 要显式升级：proxy_http_version 1.1 加 Upgrade/Connection 头，少了它握手失败、前端一直重连；长连接还要调大 proxy_read_timeout，否则默认 60 秒被掐。代理超时三件套分清：connect（连不上）、send/read（连上了但后端慢），502/504 先看 error.log 里 upstream 的具体报错再动手。</p>",
     "example": "客人只跟前台说话，前台转述给办公室，还会附一句「这位客人是从正门进来的」（真实 IP 头）。",
     "minutes": 40,
     "level": "入门",
@@ -3703,12 +4207,16 @@
      {
       "id": "ng-proxy",
       "label": "proxy_pass 转发",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ng-header",
       "label": "转发请求头",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -3771,6 +4279,16 @@
       "answer": 2,
       "explain": "Nginx 要 proxy_set_header 传递 Host 与 X-Forwarded-For，后端才知道原始请求信息；但 XFF 可被客户端伪造：只信任自己反代追加的那一段（用 real_ip 模块 set_real_ip_from 限定可信代理，或取链上倒数可信跳），不要直接拿 XFF 第一个值做鉴权/限流。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "nginx",
+      "chapter": 1
+     },
+     {
+      "subject": "docker",
+      "chapter": 4
+     }
     ]
    },
    {
@@ -3779,20 +4297,24 @@
     "goal": "多后端分流，证书加密",
     "case": null,
     "status": "active",
-    "lesson": "<p>upstream 定义一组后端，nginx 轮流分发请求。HTTPS 需要证书，listen 443 ssl 并指定证书路径；生产常用 certbot 自动签发续期。</p>",
-    "example": "负载均衡像超市多开几个收银台，客人自动排到短的那队；HTTPS 是给对话加了隔音间，旁人听不见。",
+    "lesson": "<p>upstream 定义一组后端，nginx 轮流分发请求。HTTPS 需要证书，listen 443 ssl 并指定证书路径；生产常用 certbot 自动签发续期。</p><h4>补节：gzip 与诚实说明</h4><p>gzip 压缩文本类响应省带宽：gzip on 后按 gzip_types 限定类型，图片视频已压缩别再压；CPU 换带宽，小文件压了反而变大可设 gzip_min_length。负载均衡默认轮询（依次轮流分，不是挑最空的），要按连接数用 least_conn、按 IP 粘性用 ip_hash，各有代价。诚实说明：本章 HTTPS 与限流任务只验配置语法/最小行为，不等于生产证书链与限流效果已验证；真上线还要证书自动续期、80 跳 443、HSTS 与到期监控（服务器科第7章）。</p>",
+    "example": "负载均衡像超市多开几个收银台，默认轮询是依次把客人分到每个台（不看谁的队短），要挑短队得换 least_conn 策略；HTTPS 是给对话加了隔音间，旁人听不见。",
     "minutes": 40,
     "level": "进阶",
     "nodes": [
      {
       "id": "ng-upstream",
       "label": "upstream 负载均衡",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ng-https",
       "label": "HTTPS 配置",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -3842,6 +4364,25 @@
      "upstream 名字 { server ip:端口; ... }",
      "listen 443 ssl; ssl_certificate 路径;",
      "80 跳 443：return 301 https://$host$request_uri;"
+    ],
+    "prereq": [
+     {
+      "subject": "nginx",
+      "chapter": 2
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "轮询误解",
+      "q": "upstream 默认负载策略是？",
+      "options": [
+       "挑连接最少的后端",
+       "依次轮流分发",
+       "按响应时间选最快"
+      ],
+      "answer": 1,
+      "explain": "默认轮询依次分发；挑短队要用 least_conn。"
+     }
     ]
    },
    {
@@ -3850,7 +4391,7 @@
     "goal": "挡住刷接口，查 502",
     "case": null,
     "status": "active",
-    "lesson": "<p>limit_req 限制单 IP 请求速率防刷。502 先查后端活没活、端口对不对、日志 error.log 写了什么。</p><p><b>proxy_cache 代理缓存</b>：<code>proxy_cache_path /tmp/cache keys_zone=one:10m</code> 定义缓存区，location 里 <code>proxy_cache one; proxy_cache_valid 200 10m;</code> 把后端 200 响应缓存 10 分钟，重复请求直接由 nginx 返回、不打后端；用 <code>$upstream_cache_status</code>（MISS/HIT）看命中。注意带登录态/个性化响应不能乱缓存（会串用户），缓存键与过期要想清。</p>",
+    "lesson": "<p>limit_req 限制单 IP 请求速率防刷。502 先查后端活没活、端口对不对、日志 error.log 写了什么。</p><p><b>proxy_cache 代理缓存</b>：<code>proxy_cache_path /tmp/cache keys_zone=one:10m</code> 定义缓存区，location 里 <code>proxy_cache one; proxy_cache_valid 200 10m;</code> 把后端 200 响应缓存 10 分钟，重复请求直接由 nginx 返回、不打后端；用 <code>$upstream_cache_status</code>（MISS/HIT）看命中。注意带登录态/个性化响应不能乱缓存（会串用户），缓存键与过期要想清。</p><h4>边界与失败模式</h4><p>limit_req 是漏桶限速：burst 允许突发、nodelay 决定超了是排队还是直接 503，参数拍脑袋会误杀正常用户，先看 access.log 的真实速率再定。缓存坑：proxy_cache 把带登录态的页面缓存给所有人是事故，Set-Cookie 响应默认不缓存但要复核；缓存键不含关键参数会串数据。排错顺序：nginx -t → error.log → curl 直连后端 → 再查代理层，别跳过直连这一步。</p>",
     "example": "限流像门口保安：一个人一分钟只能进几次，刷票的直接拦下。",
     "minutes": 40,
     "level": "进阶",
@@ -3858,17 +4399,23 @@
      {
       "id": "ng-limit",
       "label": "限流",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ng-502",
       "label": "502 排错",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ng-cache",
       "label": "proxy_cache 代理缓存",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -3895,12 +4442,12 @@
      {
       "q": "错误日志看？",
       "options": [
-       "access.log 只",
-       "不用看",
+       "access.log 只看访问记录",
+       "systemd 日志 journalctl",
        "error.log"
       ],
       "answer": 2,
-      "explain": "错误看 error.log；access.log 是访问记录，排错主要看 error。"
+      "explain": "排错先看 error.log，access.log 只记访问。"
      }
     ],
     "tasks": [
@@ -3994,6 +4541,12 @@
       ],
       "answer": 0,
       "explain": "502 多是后端没起/端口错/超时。先 curl 后端直连验证。"
+     }
+    ],
+    "prereq": [
+     {
+      "subject": "nginx",
+      "chapter": 2
      }
     ]
    }
@@ -4149,7 +4702,7 @@
     "goal": "会建表并增删改查",
     "case": null,
     "status": "active",
-    "lesson": "<p>数据库像仓库，表像货架，行是一件货，列是货的属性。SQL 四件套：INSERT 增、SELECT 查、UPDATE 改、DELETE 删。</p>",
+    "lesson": "<p>数据库像仓库，表像货架，行是一件货，列是货的属性。SQL 四件套：INSERT 增、SELECT 查、UPDATE 改、DELETE 删。</p><h4>补节：数据类型/JOIN/GROUP BY</h4><p>类型选型：金额用 DECIMAL 不用 FLOAT（浮点误差）、状态用 TINYINT/ENUM 并想清扩展、时间用 DATETIME/TIMESTAMP 并统一时区、字符串 VARCHAR 按真实长度给、能 NOT NULL 就别留 NULL（NULL 参与比较结果是未知，WHERE 里悄悄漏行）。JOIN 分清：INNER 只留两边都有的、LEFT 保留左表全部（右表没有补 NULL），关联条件写错会笛卡尔积爆行数。GROUP BY 后 SELECT 只能拿分组列与聚合函数，拿任意行列在严格模式直接报错。UPDATE/DELETE 不带 WHERE 是删全表，先 SELECT 同条件确认行数。</p>",
     "example": "SELECT 像按清单找货，WHERE 是筛选条件：「把价格大于 100 的货都拿出来」。",
     "minutes": 40,
     "level": "入门",
@@ -4157,12 +4710,16 @@
      {
       "id": "my-crud",
       "label": "增删改查",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "my-table",
       "label": "建表",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -4189,12 +4746,12 @@
      {
       "q": "主键作用？",
       "options": [
-       "排序",
-       "加密",
+       "让查询结果自动排序",
+       "对行数据加密存储",
        "唯一标识一行"
       ],
       "answer": 2,
-      "explain": "主键唯一标识一行且非空，是更新/关联的锚点。"
+      "explain": "主键唯一标识一行。"
      }
     ],
     "tasks": [
@@ -4213,6 +4770,20 @@
      "insert into 表 values(...);",
      "select * from 表 where 条件;",
      "update 表 set 列=值 where 条件;"
+    ],
+    "prereq": [],
+    "pitfalls": [
+     {
+      "title": "无 WHERE 更新",
+      "q": "UPDATE 不带 WHERE 会？",
+      "options": [
+       "只更新第一行",
+       "更新全表",
+       "报错拒绝执行"
+      ],
+      "answer": 1,
+      "explain": "不带 WHERE 更新全表，先 SELECT 同条件确认行数。"
+     }
     ]
    },
    {
@@ -4221,7 +4792,7 @@
     "goal": "给常用查询列加索引",
     "case": null,
     "status": "active",
-    "lesson": "<p>没索引查数据像一页页翻字典；索引是字典的拼音目录，定位快得多。代价是写入稍慢、占空间。EXPLAIN 看查询有没有走索引。</p>",
+    "lesson": "<p>没索引查数据像一页页翻字典；索引是字典的拼音目录，定位快得多。代价是写入稍慢、占空间。EXPLAIN 看查询有没有走索引。</p><h4>补节：联合索引与 EXPLAIN 判读</h4><p>联合索引按最左前缀生效：(a,b,c) 能加速 a、a+b、a+b+c，单独查 b/c 用不上。EXPLAIN 看四处：type（ALL 全表扫描最差，ref/range 较好）、key（实际用的索引，NULL 就是没走）、rows（预估扫描行数）、Extra（Using filesort/temporary 要警惕）。失效常见因：列上套函数、隐式类型转换（字符串列传数字）、LIKE 前置 %、OR 两边有一边没索引。索引不是越多越好：每个索引都拖慢写入并占空间，删冗余前先看使用统计。</p>",
     "example": "索引就是书的目录：找一章不用从第一页翻起。",
     "minutes": 40,
     "level": "入门",
@@ -4229,12 +4800,16 @@
      {
       "id": "my-index",
       "label": "索引原理",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "my-explain",
       "label": "EXPLAIN 分析",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -4297,6 +4872,12 @@
       "answer": 1,
       "explain": "索引加速读、拖慢写。按查询条件建复合索引，用 EXPLAIN 验证。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "mysql",
+      "chapter": 1
+     }
     ]
    },
    {
@@ -4305,7 +4886,7 @@
     "goal": "用事务保证要么全成要么全败",
     "case": null,
     "status": "active",
-    "lesson": "<p>转账扣款+到账必须一起成功。事务：BEGIN 开始，COMMIT 提交，ROLLBACK 回滚。隔离级别决定并发时互相能看到什么。</p><p><b>锁</b>：InnoDB 行锁靠索引定位——<code>SELECT ... FOR UPDATE</code> 在事务里锁住查到的行（走索引锁行、没索引可能锁更多行甚至表级扫描加锁），别人改同一行要等你提交；<code>FOR SHARE</code> 是共享锁。扣库存的标准写法：事务内 <code>UPDATE stock SET n=n-1 WHERE id=? AND n&gt;0</code> 看影响行数，或先 FOR UPDATE 读再改。死锁是两个事务互相等对方的锁，InnoDB 会回滚一个，应用要能重试；统一加锁顺序、缩短事务可减少死锁。</p>",
+    "lesson": "<p>转账扣款+到账必须一起成功。事务：BEGIN 开始，COMMIT 提交，ROLLBACK 回滚。隔离级别决定并发时互相能看到什么。</p><p><b>锁</b>：InnoDB 行锁靠索引定位——<code>SELECT ... FOR UPDATE</code> 在事务里锁住查到的行（走索引锁行、没索引可能锁更多行甚至表级扫描加锁），别人改同一行要等你提交；<code>FOR SHARE</code> 是共享锁。扣库存的标准写法：事务内 <code>UPDATE stock SET n=n-1 WHERE id=? AND n&gt;0</code> 看影响行数，或先 FOR UPDATE 读再改。死锁是两个事务互相等对方的锁，InnoDB 会回滚一个，应用要能重试；统一加锁顺序、缩短事务可减少死锁。</p><h4>补节：隔离级别与 MVCC</h4><p>四级隔离从弱到强：读未提交（脏读）、读已提交（不可重复读）、可重复读（MySQL InnoDB 默认，靠 MVCC 快照读+间隙锁基本防幻读）、串行化（最慢）。MVCC 一句话：每行有版本链，读事务看自己开始时的快照，所以读写不互相阻塞；但当前读（FOR UPDATE、UPDATE）读最新版并加锁。失败模式：长事务占着快照不放，旧版本清不掉、表空间膨胀；死锁被回滚的一方应用必须重试，别当系统故障报警了事。</p>",
     "example": "事务像银行柜台的整笔业务：要么办完，要么当没来过，不存在扣了钱没到账。",
     "minutes": 40,
     "level": "进阶",
@@ -4313,12 +4894,16 @@
      {
       "id": "my-tx",
       "label": "事务",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "my-lock",
       "label": "锁与隔离",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -4395,6 +4980,12 @@
       "answer": 2,
       "explain": "事务要么 commit 落账，要么 rollback 撤销。悬着会锁行堵别人。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "mysql",
+      "chapter": 2
+     }
     ]
    },
    {
@@ -4403,7 +4994,7 @@
     "goal": "mysqldump 备份，能恢复才算数",
     "case": null,
     "status": "active",
-    "lesson": "<p>mysqldump 导出 SQL 文件备份；恢复是把文件导回去。没验证过恢复的备份等于没备份。交付客户时更新前先备份。</p><p>两个坑：① <code>mysqldump ... &gt; backup.sql</code> 在命令一启动就把旧备份截断成空文件，导出中途失败时新旧备份一起没——先写临时文件 <code>backup.sql.tmp</code>，校验成功（退出码 0、文件非空、含表结构）再 <code>mv</code> 覆盖正式备份。② InnoDB 库加 <code>--single-transaction</code> 做一致性快照导出（不锁表、同一时点）；含 MyISAM 等非事务表时它保证不了一致性，要另行停写或锁表。</p>",
+    "lesson": "<p>mysqldump 导出 SQL 文件备份；恢复是把文件导回去。没验证过恢复的备份等于没备份。交付客户时更新前先备份。</p><p>两个坑：① <code>mysqldump ... &gt; backup.sql</code> 在命令一启动就把旧备份截断成空文件，导出中途失败时新旧备份一起没——先写临时文件 <code>backup.sql.tmp</code>，校验成功（退出码 0、文件非空、含表结构）再 <code>mv</code> 覆盖正式备份。② InnoDB 库加 <code>--single-transaction</code> 做一致性快照导出（不锁表、同一时点）；含 MyISAM 等非事务表时它保证不了一致性，要另行停写或锁表。</p><h4>边界与失败模式</h4><p>逻辑备份 mysqldump 适合中小库，大库恢复慢要考虑物理备份/增量。--single-transaction 只对 InnoDB 一致性有效，混 MyISAM 仍会锁表。备份文件含全部数据，权限与存放按密钥级别管，别放 web 目录。恢复演练要计时：知道恢复要多久才知道故障时业务停多久。binlog 是增量恢复与主从复制的基础，误删数据靠它按时间点恢复，前提是平时开着且没被清掉。</p>",
     "example": "备份像给账本拍照存档；恢复验证是确认照片真能看清，不然拍了也白拍。",
     "minutes": 40,
     "level": "进阶",
@@ -4411,12 +5002,16 @@
      {
       "id": "my-backup",
       "label": "备份",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "my-restore",
       "label": "恢复验证",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -4466,6 +5061,29 @@
      "mysqldump --single-transaction -uroot -p 库 > backup.sql.tmp && mv backup.sql.tmp backup.sql（先临时文件，成功才覆盖，防失败截断旧备份）",
      "恢复：mysql -uroot -p 库 < backup.sql",
      "定期备份+抽查恢复；备份放异地/离线一份防勒索"
+    ],
+    "prereq": [
+     {
+      "subject": "mysql",
+      "chapter": 1
+     },
+     {
+      "subject": "docker",
+      "chapter": 3
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "备份截断",
+      "q": "mysqldump > backup.sql 导出中途失败会？",
+      "options": [
+       "旧备份还在",
+       "旧备份已被截断，新旧一起没",
+       "自动恢复旧备份"
+      ],
+      "answer": 1,
+      "explain": "重定向一启动就截断旧文件；先写临时文件成功再覆盖。"
+     }
     ]
    },
    {
@@ -4474,7 +5092,7 @@
     "goal": "最小权限，别用 root 连应用",
     "case": null,
     "status": "active",
-    "lesson": "<p>应用连数据库用专用账号，只给它需要的库权限，授权主机也收窄：同机/同 Docker 网络用 <code>'app'@'%'</code> 是任意来源都能连（拿到密码全网可登），只在练习库可接受；生产写具体来源如 <code>'app'@'172.18.%'</code>（应用所在网段）或应用服务器 IP，配合数据库端口不对公网开放。root 只做管理。</p>",
+    "lesson": "<p>应用连数据库用专用账号，只给它需要的库权限，授权主机也收窄：同机/同 Docker 网络用 <code>'app'@'%'</code> 是任意来源都能连（拿到密码全网可登），只在练习库可接受；生产写具体来源如 <code>'app'@'172.18.%'</code>（应用所在网段）或应用服务器 IP，配合数据库端口不对公网开放。root 只做管理。</p><h4>边界与失败模式</h4><p>授权按库按操作最小给，GRANT ALL 是把删库权也交出去。改完权限记得确认生效范围（主机段写错会出现本机能连、容器里连不上）。密码轮换要应用配置与数据库同步改，顺序错了全站断连。审计：定期查 mysql.user 有没有陌生账号、general_log 别长期开（拖性能且记明文）。</p>",
     "example": "给保洁阿姨大门钥匙就行，别把保险柜密码也给她——这就是最小权限。",
     "minutes": 40,
     "level": "进阶",
@@ -4482,12 +5100,16 @@
      {
       "id": "my-user",
       "label": "用户与授权",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "my-safe",
       "label": "安全底线",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -4495,11 +5117,11 @@
       "q": "应用连接应该用？",
       "options": [
        "专用最小权限账号",
-       "root",
-       "免密"
+       "root 管理员账号",
+       "免密登录的匿名账号"
       ],
       "answer": 0,
-      "explain": "应用用专用最小权限账号，来源收窄到应用网段；root 只做管理。"
+      "explain": "应用用专用最小权限账号，root 只做管理。"
      },
      {
       "q": "授权语句？",
@@ -4579,6 +5201,25 @@
      "create user 'app'@'172.18.%' identified by '密码';（来源收窄到应用网段，% 是任意来源、生产别用）",
      "grant select,insert,update,delete on 库.* to 'app'@'172.18.%';",
      "root 不给应用用；端口不对公网开"
+    ],
+    "prereq": [
+     {
+      "subject": "mysql",
+      "chapter": 1
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "授权主机",
+      "q": "应用在容器里连不上、宿主机能连，先查？",
+      "options": [
+       "授权主机段是否覆盖容器网段",
+       "MySQL 版本",
+       "字符集"
+      ],
+      "answer": 0,
+      "explain": "账号授权主机要覆盖应用来源网段。"
+     }
     ]
    }
   ],
@@ -4733,7 +5374,7 @@
     "goal": "会用 string/hash/list/set/zset",
     "case": null,
     "status": "active",
-    "lesson": "<p>Redis 是内存键值库，快得像手边小抄。五种类型：string 单值、hash 对象、list 队列、set 去重集合、zset 带分数排行。</p>",
+    "lesson": "<p>Redis 是内存键值库，快得像手边小抄。五种类型：string 单值、hash 对象、list 队列、set 去重集合、zset 带分数排行。</p><h4>补节：SCAN 与大key/热key</h4><p>生产禁止 KEYS（全量扫描阻塞单线程），遍历用 SCAN 游标分批。大 key（单个 value 几 MB 或集合几十万元素）删除/过期会卡住主线程，用 UNLINK 异步删、拆分存储；热 key（全网打同一个键）单点打爆，靠本地缓存/拆副本分摊。单线程模型意味着一条慢命令堵所有人，慢日志 SLOWLOG 是定位工具。类型选错后改结构成本高，计数用 string、对象用 hash、排行用 zset 先想清。</p>",
     "example": "Redis 像便利贴墙：随手贴、随手撕，比跑仓库（数据库）快得多，但断电要靠持久化兜底。",
     "minutes": 40,
     "level": "入门",
@@ -4741,12 +5382,16 @@
      {
       "id": "rd-types",
       "label": "五种类型",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "rd-kv",
       "label": "键值操作",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -4808,6 +5453,20 @@
      "hset 键 字段 值",
      "zadd 键 分数 成员，zrevrange 查排行",
      "expire 键 秒数 设过期"
+    ],
+    "prereq": [],
+    "pitfalls": [
+     {
+      "title": "KEYS 阻塞",
+      "q": "生产用 KEYS * 查键的风险？",
+      "options": [
+       "返回不全",
+       "全量扫描阻塞单线程",
+       "自动限流"
+      ],
+      "answer": 1,
+      "explain": "KEYS 全量扫描阻塞，用 SCAN 分批。"
+     }
     ]
    },
    {
@@ -4816,7 +5475,7 @@
     "goal": "缓存用对，别把数据库打穿",
     "case": null,
     "status": "active",
-    "lesson": "<p>缓存穿透：查不存在的数据每次打到库，空值也缓存。击穿：热点过期瞬间大量请求涌入库，加锁或永不过期。雪崩：大批同时过期，过期时间加随机。</p>",
+    "lesson": "<p>缓存穿透：查不存在的数据每次打到库，空值也缓存。击穿：热点过期瞬间大量请求涌入库，加锁或永不过期。雪崩：大批同时过期，过期时间加随机。</p><h4>补节：淘汰策略与缓存一致性</h4><p>内存满了怎么办由 maxmemory-policy 决定：noeviction 直接报错（适合不能丢的）、allkeys-lru 淘汰最少用（纯缓存常用）、volatile-ttl 先淘汰快过期的——选错会把锁/计数器当缓存淘汰掉。一致性主流做法：先更新数据库、再删缓存（不是更新缓存），仍有极小窗口不一致，强一致场景别只靠缓存。双删/延迟删是补窗口的手段。失败模式：缓存与库不一致先查是不是有人绕过应用直改数据库。</p>",
     "example": "缓存像小卖部：常买的放柜台。穿透是总有人问没有的货，老板每次跑仓库确认；雪崩是柜台货同一天全过期。",
     "minutes": 40,
     "level": "入门",
@@ -4824,12 +5483,16 @@
      {
       "id": "rd-cache",
       "label": "缓存三坑",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "rd-expire",
       "label": "过期策略",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -4837,11 +5500,11 @@
       "q": "防穿透？",
       "options": [
        "空值也缓存",
-       "不缓存",
-       "删库"
+       "缩短缓存过期时间",
+       "查不到就直接报错"
       ],
       "answer": 0,
-      "explain": "防穿透：查不存在也缓存空值（短过期）或布隆过滤，挡住反复打库。"
+      "explain": "不存在的数据也缓存空值，防穿透打库。"
      },
      {
       "q": "防雪崩？",
@@ -4856,12 +5519,12 @@
      {
       "q": "热点击穿？",
       "options": [
-       "多查几次",
-       "不管",
+       "多查几次数据库分摊",
+       "缩短热点键过期时间",
        "加锁/逻辑过期"
       ],
       "answer": 2,
-      "explain": "热点击穿：热点 key 过期瞬间加锁只放一个回源，或逻辑过期异步刷新。"
+      "explain": "热点击穿用互斥锁或逻辑过期，只放一个请求回源。"
      }
     ],
     "tasks": [
@@ -4892,6 +5555,12 @@
       "answer": 0,
       "explain": "过期时间加随机抖动，热点数据预热，数据库前要有保护。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "redis",
+      "chapter": 1
+     }
     ]
    },
    {
@@ -4900,7 +5569,7 @@
     "goal": "多台机器抢同一把锁",
     "case": null,
     "status": "active",
-    "lesson": "<p>抢锁用 <code>SET key 随机token NX EX 10</code>：不存在才设置成功并带过期防死锁；释放必须用 Lua 脚本校验 token 是自己的才删（防误删别人的锁），长任务要续期（看门狗）或把过期设得比任务时长更长。注意主从复制是异步的：主节点刚加的锁还没同步就宕机、从节点升主，锁可能丢失导致两个持有者——强一致互斥别只靠 Redis 单锁，关键扣减要在数据库用唯一约束/条件更新兜底。</p><p><code>INCR</code> 只是原子计数：它本身不查上限，先 INCR 再判断超没超，超卖的请求已经把计数加过头、还要回滚扣减，并发下容易超卖。秒杀库存要用 Lua 脚本把「查库存&gt;0 才扣减」做成一个原子动作，或用 DECR 后判断负数再 INCR 回补并配合限流与订单唯一约束；INCR 适合限流计数、访问量这类超一点无妨的场景。</p>",
+    "lesson": "<p>抢锁用 <code>SET key 随机token NX EX 10</code>：不存在才设置成功并带过期防死锁；释放必须用 Lua 脚本校验 token 是自己的才删（防误删别人的锁），长任务要续期（看门狗）或把过期设得比任务时长更长。注意主从复制是异步的：主节点刚加的锁还没同步就宕机、从节点升主，锁可能丢失导致两个持有者——强一致互斥别只靠 Redis 单锁，关键扣减要在数据库用唯一约束/条件更新兜底。</p><p><code>INCR</code> 只是原子计数：它本身不查上限，先 INCR 再判断超没超，超卖的请求已经把计数加过头、还要回滚扣减，并发下容易超卖。秒杀库存要用 Lua 脚本把「查库存&gt;0 才扣减」做成一个原子动作，或用 DECR 后判断负数再 INCR 回补并配合限流与订单唯一约束；INCR 适合限流计数、访问量这类超一点无妨的场景。</p><h4>补节：pipeline</h4><p>pipeline 把多条命令打包一次往返，省网络延迟，但不是事务：中间命令失败不回滚其他条。真原子要 Lua 脚本或 MULTI/EXEC，且脚本执行期间阻塞其他命令，脚本要短。计数器 INCR 原子，但带上限的扣减必须查+扣原子化（Lua），先 GET 判断再 DECR 在并发下会超卖。</p>",
     "example": "分布式锁像会议室门口的占用牌：谁先挂牌谁用，牌子还会自动过期，忘了摘也不堵死。",
     "minutes": 40,
     "level": "进阶",
@@ -4908,12 +5577,16 @@
      {
       "id": "rd-lock",
       "label": "分布式锁",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "rd-incr",
       "label": "原子计数",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -4930,12 +5603,12 @@
      {
       "q": "锁为什么带过期？",
       "options": [
-       "省内存",
+       "减少锁占用的内存",
        "防死锁",
-       "好看"
+       "让锁自动续期不断"
       ],
       "answer": 1,
-      "explain": "锁带过期防持有者崩了死锁；释放要校验 token，长任务要续期。"
+      "explain": "带过期防持有者崩了锁永不释放的死锁。"
      },
      {
       "q": "计数用？",
@@ -4963,6 +5636,25 @@
      "set 锁名 随机token nx ex 10（token 防误删）",
      "释放锁 Lua 校验 token 再删；长任务续期",
      "incr 原子计数（限流可以；秒杀扣库存要用 Lua 查+扣原子化，防超卖）"
+    ],
+    "prereq": [
+     {
+      "subject": "redis",
+      "chapter": 2
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "先查后扣",
+      "q": "秒杀先 GET 判断库存再 DECR 的问题？",
+      "options": [
+       "多一次网络往返",
+       "并发下超卖",
+       "库存变负数报错"
+      ],
+      "answer": 1,
+      "explain": "查与扣不原子并发超卖，要 Lua 原子化。"
+     }
     ]
    },
    {
@@ -4971,7 +5663,7 @@
     "goal": "RDB/AOF，重启不丢数据",
     "case": null,
     "status": "active",
-    "lesson": "<p>RDB 定时快照，恢复快但可能丢几分钟；AOF 记录每条写命令，丢得少。生产常两者结合。主从复制+哨兵做故障切换。</p>",
+    "lesson": "<p>RDB 定时快照，恢复快但可能丢几分钟；AOF 记录每条写命令，丢得少。生产常两者结合。主从复制+哨兵做故障切换。</p><h4>补节：Stream 与 Cluster（概念）</h4><p>Stream 是 Redis 的消息队列结构：消费者组、确认 ACK、未确认列表可重投，比 list 拼队列可靠，但仍不是专业 MQ（无复杂路由、堆积治理弱），订单级可靠投递评估 RabbitMQ/Kafka。Cluster 分片把键按槽分散到多节点，跨槽多键操作受限、客户端要支持重定向；小项目主从+哨兵够用，别为用而上集群。诚实边界：本章任务验单机持久化，哨兵/集群故障切换未真跑。</p>",
     "example": "RDB 像定时给便利贴墙拍照，AOF 像把每张便利贴都抄进笔记本。拍照快，抄本全。",
     "minutes": 40,
     "level": "进阶",
@@ -4979,12 +5671,16 @@
      {
       "id": "rd-persist",
       "label": "RDB/AOF",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "rd-ha",
       "label": "主从与哨兵",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -4993,30 +5689,30 @@
       "options": [
        "RDB",
        "AOF",
-       "不用"
+       "主从复制"
       ],
       "answer": 0,
-      "explain": "RDB 是定时快照；AOF 是追加写命令日志。"
+      "explain": "RDB 是定时快照；AOF 是命令日志。"
      },
      {
       "q": "丢数据更少？",
       "options": [
        "RDB",
        "AOF",
-       "一样"
+       "两者丢失量一样"
       ],
       "answer": 1,
-      "explain": "AOF 记录更密丢数据更少（everysec 约丢 1 秒），RDB 可能丢一个快照周期。"
+      "explain": "AOF 记录每条写命令，丢得比快照少。"
      },
      {
       "q": "故障自动切换靠？",
       "options": [
-       "手动",
-       "重启",
+       "手动切换主从",
+       "重启 Redis 容器",
        "哨兵"
       ],
       "answer": 2,
-      "explain": "哨兵 Sentinel 监控主从并自动故障切换。"
+      "explain": "哨兵监控主从并自动故障切换。"
      }
     ],
     "tasks": [
@@ -5076,6 +5772,29 @@
      "bgsave 手动快照",
      "appendonly yes 开 AOF",
      "数据卷挂 /data 防丢"
+    ],
+    "prereq": [
+     {
+      "subject": "redis",
+      "chapter": 1
+     },
+     {
+      "subject": "docker",
+      "chapter": 3
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "淘汰误伤",
+      "q": "maxmemory-policy 用 allkeys-lru 且 Redis 还存锁/计数器会？",
+      "options": [
+       "锁被当缓存淘汰",
+       "自动保护非缓存键",
+       "内存永不满"
+      ],
+      "answer": 0,
+      "explain": "allkeys 会淘汰所有键，锁/计数器要分开实例或选对策略。"
+     }
     ]
    }
   ],
@@ -5230,7 +5949,7 @@
     "goal": "会拼命令完成日常操作",
     "case": null,
     "status": "active",
-    "lesson": "<p>Shell 是 Linux 的命令行语言，Dockerfile 的 RUN、容器里敲的命令都是它。变量 <code>name=lab</code>（等号两边不能有空格），用 <code>$name</code> 取值。管道 <code>|</code> 把前一个命令的输出喂给下一个。</p>",
+    "lesson": "<p>Shell 是 Linux 的命令行语言，Dockerfile 的 RUN、容器里敲的命令都是它。变量 <code>name=lab</code>（等号两边不能有空格），用 <code>$name</code> 取值。管道 <code>|</code> 把前一个命令的输出喂给下一个。</p><h4>补节：引号与展开</h4><p>双引号里变量展开、单引号原样输出，这是最常见的「变量没生效」原因。未加引号的变量会按空格拆词并展开通配符：<code>rm $file</code> 在文件名带空格时删错对象，习惯给变量加双引号 <code>\"$file\"</code>。$() 命令替换、$(( )) 算术、${var:-默认} 给默认值。失败模式：变量为空时 <code>rm -rf $DIR/</code> 这类拼接极危险，先判空再执行，路径类变量永远加引号。</p>",
     "example": "管道像流水线：洗菜→切菜→下锅，每个工位只做一件事，串起来完成整道菜。",
     "minutes": 55,
     "level": "入门",
@@ -5238,12 +5957,16 @@
      {
       "id": "sh-var",
       "label": "变量",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sh-pipe",
       "label": "管道",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -5315,6 +6038,12 @@
       "answer": 1,
       "explain": "变量展开要加双引号 \"$file\"，防空格拆分与通配展开。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "docker",
+      "chapter": 0
+     }
     ]
    },
    {
@@ -5323,7 +6052,7 @@
     "goal": "grep/sed/awk 处理日志",
     "case": null,
     "status": "active",
-    "lesson": "<p>grep 按关键字筛行，sed 替换文本，awk 按列提取。查日志、改配置、统计数据全靠它们组合。</p>",
+    "lesson": "<p>grep 按关键字筛行，sed 替换文本，awk 按列提取。查日志、改配置、统计数据全靠它们组合。</p><h4>补节：find/xargs 与 jq</h4><p>find 按条件找文件：<code>find . -name '*.log' -mtime +7</code>，配合 -print0 | xargs -0 处理带空格文件名，-delete 前先不带它看清单。jq 处理 JSON：<code>jq '.items[].id'</code> 提取、<code>jq -r</code> 输出裸字符串给脚本用，别用 grep/sed 硬抠 JSON。awk/sed 处理大文件流式逐行，不全量载入内存；sort 大文件注意磁盘临时空间。</p>",
     "example": "grep 是筛子，sed 是涂改液，awk 是按列剪裁的剪刀。",
     "minutes": 55,
     "level": "入门",
@@ -5331,12 +6060,16 @@
      {
       "id": "sh-grep",
       "label": "grep 筛选",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sh-sed-awk",
       "label": "sed/awk",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -5364,11 +6097,11 @@
       "q": "按列提取用？",
       "options": [
        "grep",
-       "ls",
+       "cut 只能切固定列",
        "awk"
       ],
       "answer": 2,
-      "explain": "awk 按列提取处理（$1 第一列）；grep 按行筛。"
+      "explain": "awk 按列提取处理文本。"
      }
     ],
     "tasks": [
@@ -5395,6 +6128,25 @@
      "grep -n 关键字 文件（带行号）",
      "sed 's/旧/新/g' 全局替换",
      "awk '{print $1}' 第一列"
+    ],
+    "prereq": [
+     {
+      "subject": "shell",
+      "chapter": 1
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "文件名空格",
+      "q": "find 结果直接 xargs rm，文件名带空格会？",
+      "options": [
+       "自动正确处理",
+       "拆成多个参数删错文件",
+       "报错停止"
+      ],
+      "answer": 1,
+      "explain": "用 -print0 | xargs -0 处理空格文件名。"
+     }
     ]
    },
    {
@@ -5403,7 +6155,7 @@
     "goal": "写 .sh 脚本自动化",
     "case": null,
     "status": "active",
-    "lesson": "<p>if 判断、for 循环、函数，脚本文件以 <code>#!/bin/sh</code> 开头。<code>set -e</code> 让多数失败命令使脚本退出，避免带着错误继续跑——但它不是万能保险：管道里只有最后一个命令的成败算数（bash 要加 <code>set -o pipefail</code>，sh 无此选项），<code>if</code> 条件、<code>&&/||</code> 左侧、预期失败的命令（如 grep 没匹配）不会触发退出，函数/子 shell 里也有例外。部署脚本推荐 <code>set -eu</code>（bash 再加 pipefail），关键步仍要显式查退出码与结果。</p>",
+    "lesson": "<p>if 判断、for 循环、函数，脚本文件以 <code>#!/bin/sh</code> 开头。<code>set -e</code> 让多数失败命令使脚本退出，避免带着错误继续跑——但它不是万能保险：管道里只有最后一个命令的成败算数（bash 要加 <code>set -o pipefail</code>，sh 无此选项），<code>if</code> 条件、<code>&&/||</code> 左侧、预期失败的命令（如 grep 没匹配）不会触发退出，函数/子 shell 里也有例外。部署脚本推荐 <code>set -eu</code>（bash 再加 pipefail），关键步仍要显式查退出码与结果。</p><h4>补节：权限</h4><p>rwx 三组（属主/组/其他）对应数字 4/2/1，chmod 755 脚本可执行、600 密钥文件只有属主能读写（ssh 私钥权限太宽会被拒绝使用）。目录没有 x 权限进不去、只有 r 能列名不能读文件内容。chown 改属主、sudo 提权执行单条命令。失败模式：Permission denied 先 ls -l 看属主与权限位，别第一反应 sudo 硬闯——容器里写出的 root 文件宿主机删不掉就是这么来的。</p>",
     "example": "脚本像写给机器的值班表：先做什么、出错怎么办、循环做几次，都写清楚，它照着执行不偷懒。",
     "minutes": 55,
     "level": "进阶",
@@ -5411,12 +6163,16 @@
      {
       "id": "sh-flow",
       "label": "if/for",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sh-script",
       "label": "脚本与 set -e",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -5424,11 +6180,11 @@
       "q": "脚本第一行叫？",
       "options": [
        "shebang #!/bin/sh",
-       "注释随便",
-       "import"
+       "普通注释随便写",
+       "import 导入语句"
       ],
       "answer": 0,
-      "explain": "第一行 shebang #!/bin/sh 指定解释器。"
+      "explain": "第一行 shebang 指定解释器。"
      },
      {
       "q": "出错就停用？",
@@ -5508,6 +6264,12 @@
       "answer": 2,
       "explain": "set -e 让多数失败命令使脚本退出，再配合日志与退出码判断成败；注意管道默认只看最后一个命令（bash 用 pipefail），if 条件与预期失败处不触发，关键步要显式校验结果。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "shell",
+      "chapter": 2
+     }
     ]
    },
    {
@@ -5516,7 +6278,7 @@
     "goal": "写客户交付用的脚本",
     "case": null,
     "status": "active",
-    "lesson": "<p>把学到的拼成实战脚本：备份数据库、拉新镜像、重启服务、健康检查。判断命令成败看退出码 <code>$?</code>，0 是成功。</p>",
+    "lesson": "<p>把学到的拼成实战脚本：备份数据库、拉新镜像、重启服务、健康检查。判断命令成败看退出码 <code>$?</code>，0 是成功。</p><h4>补节：cron/systemd 与 ssh/rsync</h4><p>定时两条路：cron 语法分 时 日 月 周，环境极简（PATH 与交互 shell 不同，脚本里写绝对路径、输出重定向到日志，否则失败无声）；systemd timer+service 能看状态与日志（systemctl status、journalctl -u），新项目优先。ssh 密钥登录关密码登录、改默认端口只是降噪不算安全；rsync -avz 增量同步，--delete 会删目标多余文件，先 --dry-run 看清单。备份脚本三件套：退出码检查、日志、失败告警，缺一等于没备份。</p>",
     "example": "部署脚本像搬家清单：先打包（备份）、再搬新家具（拉镜像）、最后检查水电（健康检查），一步错了就停下来喊人。",
     "minutes": 40,
     "level": "进阶",
@@ -5524,12 +6286,16 @@
      {
       "id": "sh-deploy",
       "label": "部署脚本",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sh-exit",
       "label": "退出码",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -5538,10 +6304,10 @@
       "options": [
        "成功",
        "失败",
-       "没运行"
+       "命令没有运行"
       ],
       "answer": 0,
-      "explain": "退出码 0 表示成功，非 0 表示失败（具体值各命令定义）。"
+      "explain": "退出码 0 表示成功，非 0 表示失败。"
      },
      {
       "q": "看上条命令退出码？",
@@ -5556,12 +6322,12 @@
      {
       "q": "部署前先？",
       "options": [
-       "删旧版",
-       "关机",
+       "删掉旧版本腾空间",
+       "关机维护后重启",
        "备份"
       ],
       "answer": 2,
-      "explain": "部署前先备份（数据+旧版本），失败才能回滚。"
+      "explain": "部署前先备份，失败才能回滚。"
      }
     ],
     "tasks": [
@@ -5601,6 +6367,29 @@
      "$? 上条命令退出码，0 成功",
      "脚本里每步检查成败",
      "备份→更新→健康检查→失败回滚"
+    ],
+    "prereq": [
+     {
+      "subject": "shell",
+      "chapter": 3
+     },
+     {
+      "subject": "docker",
+      "chapter": 12
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "cron 环境",
+      "q": "cron 里脚本手动能跑、定时失败，常见因？",
+      "options": [
+       "cron 不支持脚本",
+       "PATH 等环境与交互 shell 不同",
+       "文件权限被重置"
+      ],
+      "answer": 1,
+      "explain": "cron 环境极简，写绝对路径并重定向日志。"
+     }
     ]
    }
   ],
@@ -5755,7 +6544,7 @@
     "goal": "算清 token 账，知道模型为什么忘事和胡说",
     "case": null,
     "status": "active",
-    "lesson": "<p>大模型不是查数据库，它是<b>按上下文预测下一个 token</b>。token 是计费和长度单位：中文约 1 字≈0.6 token，英文约 1 词≈1.3 token（各家分词不同，只是估算）。</p><p><b>上下文窗口</b>是它一次能看的全部文字（system+历史+输入+输出都算），超了就截断或报错，聊久了忘事就是这个原因，要靠摘要压缩和只喂相关信息解决。</p><p><b>温度 temperature</b>控制随机性：0 最稳定适合提取/分类，0.7 适合写作发散。<b>幻觉</b>是它一本正经编造，因为它只追求「像人话」不保证真；防法：给资料让它只依据资料答（RAG）、要求标注出处、信息不足说不知道、关键结果程序校验。</p><p>多模态=能看图/听音/读视频；embedding=把文字变成一串数字向量，意思相近的向量距离近，这是语义搜索和 RAG 的地基。</p>",
+    "lesson": "<p>大模型不是查数据库，它是<b>按上下文预测下一个 token</b>。token 是计费和长度单位：中文约 1 字≈0.6 token，英文约 1 词≈1.3 token（各家分词不同，只是估算）。</p><p><b>上下文窗口</b>是它一次能看的全部文字（system+历史+输入+输出都算），超了就截断或报错，聊久了忘事就是这个原因，要靠摘要压缩和只喂相关信息解决。</p><p><b>温度 temperature</b>控制随机性：0 最稳定适合提取/分类，0.7 适合写作发散。<b>幻觉</b>是它一本正经编造，因为它只追求「像人话」不保证真；防法：给资料让它只依据资料答（RAG）、要求标注出处、信息不足说不知道、关键结果程序校验。</p><p>多模态=能看图/听音/读视频；embedding=把文字变成一串数字向量，意思相近的向量距离近，这是语义搜索和 RAG 的地基。</p><h4>补节：采样参数</h4><p>temperature 之外还有 top_p（核采样截断候选集）、max_tokens（输出上限，截断会把 JSON 切一半）、frequency/presence penalty（抑制重复）。经验：提取/分类温度 0、top_p 默认；写作温度 0.7 左右；temperature 与 top_p 一般只调一个。失败模式：输出被截断先看 finish_reason 是不是 length，别怪提示词；结构化输出优先用厂商的 JSON/结构化模式并在代码里再校验一遍。</p>",
     "example": "上下文像一张办公桌：桌子就那么大，文件堆满了旧的就得拿走（截断），所以聊久了它忘事；你把资料摊在桌上让它照着答，它就不容易胡编。",
     "cheat": [
      "中文约1字≈0.6 token，先算账再调用",
@@ -5769,17 +6558,23 @@
      {
       "id": "ai-token",
       "label": "token 与计费",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-context",
       "label": "上下文窗口",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "ai-hallu",
       "label": "幻觉与防幻觉",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -5787,21 +6582,21 @@
       "q": "聊久了 AI 忘事主因是？",
       "options": [
        "上下文窗口装不下被截断",
-       "它累了",
-       "网络慢"
+       "模型单次对话有轮次上限",
+       "网络延迟导致历史丢失"
       ],
       "answer": 0,
-      "explain": "system+历史+输入+输出都占窗口，超了截断，所以要摘要压缩。"
+      "explain": "上下文超限被截断，早期内容就看不到了。"
      },
      {
       "q": "做表单信息提取温度设多少？",
       "options": [
        "1.5",
        "0",
-       "随便"
+       "0.7"
       ],
       "answer": 1,
-      "explain": "提取要稳定可复现，温度0；发散写作才调高。"
+      "explain": "提取类任务温度设 0 求稳定。"
      },
      {
       "q": "防幻觉最有效组合是？",
@@ -6082,7 +6877,8 @@
       "answer": 0,
       "explain": "大模型生成的是最像样的文本，不是查证过的事实。关键输出要校验、给出处、设验收。"
      }
-    ]
+    ],
+    "prereq": []
    },
    {
     "id": 2,
@@ -6090,10 +6886,10 @@
     "goal": "写出计划全、步骤细、格式死、可验收的提示词",
     "case": null,
     "status": "active",
-    "lesson": "<p>学校原则：<b>把 AI 当笨蛋，全权听计划办事</b>，不许愿式一句话。标准结构五段：<b>角色(system)→任务与步骤→输入说明→约束/禁止→输出格式→验收标准</b>，再加 1-2 个示例（少样本）效果更稳。</p><p>正规格式：消息分 system/user/assistant 三种角色；system 定规矩，user 给任务和数据，数据与指令分开写（防注入地基）。结构化输出要求 JSON 并给字段示例，程序用 JSON Schema 校验，校验不过重试或转人工。</p><p>写偏的典型：只写目标不写步骤、约束含糊（「尽量准确」）、格式不定（「简单说说」）、没验收。评分就扣这些。</p>",
+    "lesson": "<p>学校原则：<b>把 AI 当笨蛋，全权听计划办事</b>，不许愿式一句话。标准结构六段：<b>角色(system)→任务与步骤→输入说明→约束/禁止→输出格式→验收标准</b>，再加 1-2 个示例（少样本）效果更稳。</p><p>正规格式：消息分 system/user/assistant 三种角色；system 定规矩，user 给任务和数据，数据与指令分开写（防注入地基）。结构化输出要求 JSON 并给字段示例，程序用 JSON Schema 校验，校验不过重试或转人工。</p><p>写偏的典型：只写目标不写步骤、约束含糊（「尽量准确」）、格式不定（「简单说说」）、没验收。评分就扣这些。</p>",
     "example": "提示词像给新员工的作业指导书：岗位、步骤、禁区、交表格式、检查清单全写清，笨蛋也能干对；只说「把活干好」叫许愿。",
     "cheat": [
-     "五段式：角色/步骤/约束/格式/验收",
+     "六段式：角色/步骤/输入/约束/格式/验收",
      "system定规矩 user给数据，指令与数据分开",
      "给1-2个示例比讲十句道理管用",
      "「尽量/简单说说」是写偏信号，改成可判定标准"
@@ -6104,17 +6900,23 @@
      {
       "id": "ai-prompt5",
       "label": "提示词五段式",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-fewshot",
       "label": "少样本示例",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "ai-structured",
       "label": "结构化输出",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -6122,31 +6924,31 @@
       "q": "许愿式提示词的问题是？",
       "options": [
        "没步骤没约束没验收",
-       "太长",
-       "没用敬语"
+       "提示词写得太长太啰嗦",
+       "没给模型足够的思考时间"
       ],
       "answer": 0,
-      "explain": "一句话目标靠模型猜，换模型就翻车；计划写全才可复现。"
+      "explain": "许愿式没步骤没约束没验收，结果不可控。"
      },
      {
       "q": "指令和用户数据为什么分开？",
       "options": [
-       "好看",
+       "让提示词结构更清晰易读",
        "防数据里的文字被当指令执行",
-       "省token"
+       "减少 token 消耗省费用"
       ],
       "answer": 1,
-      "explain": "这是防提示注入的地基：数据只是数据，不是命令。"
+      "explain": "指令与数据分开，防数据里的文字被当指令执行（注入）。"
      },
      {
       "q": "输出格式定死的目的是？",
       "options": [
-       "省字",
-       "模型喜欢",
+       "省输出 token 降成本",
+       "让回答看起来更专业",
        "程序能解析校验和验收"
       ],
       "answer": 2,
-      "explain": "格式不定程序没法判对错，结果验收无从谈起。"
+      "explain": "格式定死程序才能解析、校验、验收。"
      }
     ],
     "tasks": [
@@ -6403,6 +7205,25 @@
        }
       ]
      }
+    ],
+    "prereq": [
+     {
+      "subject": "ai",
+      "chapter": 1
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "许愿式验收",
+      "q": "提示词写「尽量写好一点」的问题？",
+      "options": [
+       "太长",
+       "不可判定，没法验收",
+       "温度太高"
+      ],
+      "answer": 1,
+      "explain": "验收标准要可判定，模糊词没法判对错。"
+     }
     ]
    },
    {
@@ -6424,12 +7245,16 @@
      {
       "id": "ai-reverse",
       "label": "提示词反推",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-decompose",
       "label": "提示词拆解",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -6437,31 +7262,31 @@
       "q": "输出总带出处，说明提示词里有？",
       "options": [
        "防幻觉/标注来源约束",
-       "温度高",
-       "示例多"
+       "温度设得比较高",
+       "给了很多少样本示例"
       ],
       "answer": 0,
-      "explain": "出处不是模型自觉，是约束写死的。"
+      "explain": "总带出处说明提示词有防幻觉/标注来源约束。"
      },
      {
       "q": "拒答话术每次一模一样说明？",
       "options": [
-       "模型记性好",
+       "模型记住了上次的回答",
        "system写了固定边界与话术",
-       "巧合"
+       "每次随机生成恰好相同"
       ],
       "answer": 1,
-      "explain": "固定话术来自 system 规矩。"
+      "explain": "拒答话术固定说明 system 写了边界与话术。"
      },
      {
       "q": "反推练习正确顺序是？",
       "options": [
-       "先看答案",
-       "背下来",
+       "先看答案再自己拆解",
+       "背下提示词模板套用",
        "拆解→反推→改写对照"
       ],
       "answer": 2,
-      "explain": "先动手猜再对照，差距处就是学习点。"
+      "explain": "反推顺序：拆解→反推→改写对照。"
      }
     ],
     "tasks": [
@@ -6718,6 +7543,25 @@
        }
       ]
      }
+    ],
+    "prereq": [
+     {
+      "subject": "ai",
+      "chapter": 2
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "反推误判",
+      "q": "只看一次输出就断定提示词结构的风险？",
+      "options": [
+       "输出有随机性，要多样本对照",
+       "模型会故意误导",
+       "反推完全不可靠"
+      ],
+      "answer": 0,
+      "explain": "单样本有随机性，多看几次输出再下结论。"
+     }
     ]
    },
    {
@@ -6740,17 +7584,23 @@
      {
       "id": "ai-api",
       "label": "对话API",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-tooluse",
       "label": "函数调用",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "ai-stream",
       "label": "流式输出",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -7058,6 +7908,29 @@
        }
       ]
      }
+    ],
+    "prereq": [
+     {
+      "subject": "ai",
+      "chapter": 2
+     },
+     {
+      "subject": "python",
+      "chapter": 6
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "忘 await",
+      "q": "async 函数调用忘了 await 拿到的是？",
+      "options": [
+       "结果值",
+       "coroutine 对象",
+       "None"
+      ],
+      "answer": 1,
+      "explain": "忘 await 拿到协程对象，还会报 never awaited。"
+     }
     ]
    },
    {
@@ -7079,12 +7952,16 @@
      {
       "id": "ai-skill",
       "label": "Skill编写",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-trigger",
       "label": "触发条件",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -7093,10 +7970,10 @@
       "options": [
        "具体场景如用户要求部署时",
        "有需要时",
-       "随便"
+       "任何编程相关问题时"
       ],
       "answer": 0,
-      "explain": "触发太泛会乱加载，太窄永不触发。"
+      "explain": "触发条件写具体场景，模型才判断得准。"
      },
      {
       "q": "装陌生 Skill 前先做什么？",
@@ -7111,12 +7988,12 @@
      {
       "q": "Skill 的验收段作用是？",
       "options": [
-       "凑字数",
-       "好看",
+       "凑字数让文档更完整",
+       "让使用者看着更专业",
        "给判定标准，干完自查"
       ],
       "answer": 2,
-      "explain": "没有验收的 Skill 干完不知道对不对。"
+      "explain": "验收段给判定标准，干完能自查。"
      }
     ],
     "tasks": [
@@ -7370,6 +8247,25 @@
        }
       ]
      }
+    ],
+    "prereq": [
+     {
+      "subject": "ai",
+      "chapter": 2
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "陌生 Skill",
+      "q": "装第三方 Skill 前应该？",
+      "options": [
+       "直接装，社区都验证过",
+       "先读全文查夹带指令与权限",
+       "只看下载量"
+      ],
+      "answer": 1,
+      "explain": "Skill 是指令文件，先读全文防夹带。"
+     }
     ]
    },
    {
@@ -7391,12 +8287,16 @@
      {
       "id": "ai-mcp",
       "label": "MCP协议",
-      "chapter": 6
+      "chapter": 6,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-mcpsec",
       "label": "MCP安全",
-      "chapter": 6
+      "chapter": 6,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -7404,31 +8304,31 @@
       "q": "MCP 三件套是？",
       "options": [
        "tools/resources/prompts",
-       "增删改",
-       "前端后端数据库"
+       "增删改查四类接口",
+       "前端后端数据库三层"
       ],
       "answer": 0,
-      "explain": "工具、资源、提示词模板。"
+      "explain": "MCP 三件套：tools/resources/prompts。"
      },
      {
       "q": "MCP Server 权限原则是？",
       "options": [
-       "全开方便",
+       "全开方便模型自由发挥",
        "最小权限，只读不给写工具",
-       "看心情"
+       "按工具数量决定权限"
       ],
       "answer": 1,
-      "explain": "工具表里不存在的接口，模型被注入也调不出来。"
+      "explain": "最小权限：只给需要的工具，写操作格外收紧。"
      },
      {
       "q": "tool poisoning 是什么？",
       "options": [
-       "工具坏了",
-       "网络慢",
+       "工具运行报错无法调用",
+       "网络延迟导致调用超时",
        "工具描述里夹带恶意指令"
       ],
       "answer": 2,
-      "explain": "描述也是给模型看的文字，能夹带指令。"
+      "explain": "tool poisoning 是工具描述里夹带恶意指令。"
      }
     ],
     "tasks": [
@@ -7684,6 +8584,25 @@
        }
       ]
      }
+    ],
+    "prereq": [
+     {
+      "subject": "ai",
+      "chapter": 4
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "MCP 权限",
+      "q": "给 MCP Server 开写权限前要？",
+      "options": [
+       "方便起见全开",
+       "最小权限+参数服务端校验",
+       "只看工具描述"
+      ],
+      "answer": 1,
+      "explain": "最小权限，参数在服务端再校验。"
+     }
     ]
    },
    {
@@ -7692,7 +8611,7 @@
     "goal": "切分→向量化→检索→带出处回答，做客户文档问答",
     "case": null,
     "status": "active",
-    "lesson": "<p>RAG 四步：<b>切分</b>文档成小块（按标题/段落，块太小丢上下文、太大检索不准）；<b>向量化</b> embedding 存向量库；提问时<b>检索</b>最相关几块（可加重排序 rerank）；把块塞进提示词让模型<b>只依据资料带出处回答</b>。</p><p>效果差的常见原因：切分烂、检索不到（换 embedding/加关键词混合检索）、资料本身过期、提示词没约束只依据资料。评测：准备 20 个真实问题+标准答案，每次改动跑一遍看命中率。</p><p>ES/Mongo 向量检索真跑吃内存（16G 机器选做，先关其他容器）；默认用轻量方案练流程。</p>",
+    "lesson": "<p>RAG 四步：<b>切分</b>文档成小块（按标题/段落，块太小丢上下文、太大检索不准）；<b>向量化</b> embedding 存向量库；提问时<b>检索</b>最相关几块（可加重排序 rerank）；把块塞进提示词让模型<b>只依据资料带出处回答</b>。</p><p>效果差的常见原因：切分烂、检索不到（换 embedding/加关键词混合检索）、资料本身过期、提示词没约束只依据资料。评测：准备 20 个真实问题+标准答案，每次改动跑一遍看命中率。</p><p>ES/Mongo 向量检索真跑吃内存（16G 机器选做，先关其他容器）；默认用轻量方案练流程。</p><h4>补节：RAG 度量</h4><p>别凭感觉说「效果不错」：建评测集（真实问题+期望出处/答案），量三件事——检索命中率（正确块进没进 top-k）、回答忠实度（有没有编造出处外内容）、拒答正确率（资料没有时有没有老实说不知道）。改切分/embedding/重排序后跑同一评测集对比，数字说话。诚实说明：本章任务的检索是关键词模拟演示原理，真向量检索要接 embedding 模型与向量库，评测方法不变。</p>",
     "example": "RAG 像开卷考试：先把课本切成卡片编好号（向量化），提问时抽出最相关几张卡摊桌上，照着答并写卡号（出处）。",
     "cheat": [
      "切分按标题段落，块大小要试",
@@ -7706,12 +8625,16 @@
      {
       "id": "ai-rag",
       "label": "RAG全链路",
-      "chapter": 7
+      "chapter": 7,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-embed",
       "label": "向量检索",
-      "chapter": 7
+      "chapter": 7,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -7719,31 +8642,31 @@
       "q": "RAG 回答带出处的目的是？",
       "options": [
        "可核查防幻觉",
-       "好看",
-       "省token"
+       "让回答显得更长",
+       "省输出 token"
       ],
       "answer": 0,
-      "explain": "出处让答案可验证，查不到就明说。"
+      "explain": "带出处可核查、防幻觉。"
      },
      {
       "q": "检索总不准先查什么？",
       "options": [
-       "换最贵模型",
+       "换最贵的旗舰模型",
        "切分与embedding",
-       "加温度"
+       "提高生成温度"
       ],
       "answer": 1,
-      "explain": "地基是切分和向量化，模型再强也救不了烂检索。"
+      "explain": "检索不准先查切分与 embedding，而不是换模型。"
      },
      {
       "q": "ES 向量检索在本机要注意？",
       "options": [
-       "随便跑",
-       "必须跑",
+       "内存占用很小随便跑",
+       "必须跑不然无法检索",
        "吃内存，选做并关其他容器"
       ],
       "answer": 2,
-      "explain": "16G 机器默认轻量，ES 选做。"
+      "explain": "ES 吃内存，本机选做并关其他容器。"
      }
     ],
     "tasks": [
@@ -8010,6 +8933,25 @@
        }
       ]
      }
+    ],
+    "prereq": [
+     {
+      "subject": "ai",
+      "chapter": 4
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "检索评测",
+      "q": "改了切分后说效果变好了，依据应该是？",
+      "options": [
+       "感觉回答更顺",
+       "同一评测集命中率对比",
+       "换了更大的模型"
+      ],
+      "answer": 1,
+      "explain": "用同一评测集量命中率，数字对比。"
+     }
     ]
    },
    {
@@ -8031,17 +8973,23 @@
      {
       "id": "ai-agent",
       "label": "Agent循环",
-      "chapter": 8
+      "chapter": 8,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-multiagent",
       "label": "多Agent协作",
-      "chapter": 8
+      "chapter": 8,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "ai-schedule",
       "label": "计划/目标任务",
-      "chapter": 8
+      "chapter": 8,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -8049,11 +8997,11 @@
       "q": "Agent 必须写死的是？",
       "options": [
        "停止条件：步数预算确认",
-       "语气",
-       "名字"
+       "回答的语气与风格",
+       "Agent 的名字与人设"
       ],
       "answer": 0,
-      "explain": "没停止条件会无限循环烧钱。"
+      "explain": "Agent 必须写死停止条件：步数、预算、人工确认。"
      },
      {
       "q": "固定流程优先用什么？",
@@ -8068,12 +9016,12 @@
      {
       "q": "多 Agent 验收为什么要独立？",
       "options": [
-       "热闹",
-       "省时间",
+       "多 Agent 协作更热闹",
+       "省评审环节的时间",
        "自己验收自己会放水"
       ],
       "answer": 2,
-      "explain": "执行与验收分离才查得出问题。"
+      "explain": "验收要独立，自己验收自己会放水。"
      }
     ],
     "tasks": [
@@ -8329,6 +9277,29 @@
        }
       ]
      }
+    ],
+    "prereq": [
+     {
+      "subject": "ai",
+      "chapter": 4
+     },
+     {
+      "subject": "ai",
+      "chapter": 6
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "Agent 预算",
+      "q": "Agent 没设预算上限的风险？",
+      "options": [
+       "回答变慢",
+       "循环调用烧钱甚至闯祸",
+       "自动停止"
+      ],
+      "answer": 1,
+      "explain": "停止条件含步数与预算，写死才安全。"
+     }
     ]
    },
    {
@@ -8337,7 +9308,7 @@
     "goal": "提示注入、越权真实事故与三道硬锁",
     "case": null,
     "status": "active",
-    "lesson": "<p>真实事故取材（排错库标出处）：EchoLeak 一封邮件让 Copilot 零点击外泄公司数据；CamoLeak 让 Copilot 泄露私有源码；恶意 MCP Server 后门；ChatGPT Redis 串话泄露他人对话。共同点：<b>AI 分不清读到的内容和该执行的指令</b>。</p><p>攻击手法：直接注入（用户输入夹指令）、间接注入（网页/邮件/备注里埋指令）、伪造系统 JSON 审批、角色扮演解除红线。防御三道硬锁：<b>无工具抽取层</b>隔离脏文本、<b>工具表物理裁剪</b>（不存在的接口调不出来）、<b>写前代码终审+最小权限身份</b>。把权限交给提示词喊口号，本质是赌概率。</p><p>权限分级：只读/写需确认/高危禁止；密钥不进上下文；输出要校验再执行。</p>",
+    "lesson": "<p>真实事故取材（排错库标出处）：EchoLeak 一封邮件让 Copilot 零点击外泄公司数据；CamoLeak 让 Copilot 泄露私有源码；恶意 MCP Server 后门；ChatGPT Redis 串话泄露他人对话。共同点：<b>AI 分不清读到的内容和该执行的指令</b>。</p><p>攻击手法：直接注入（用户输入夹指令）、间接注入（网页/邮件/备注里埋指令）、伪造系统 JSON 审批、角色扮演解除红线。防御三道硬锁：<b>无工具抽取层</b>隔离脏文本、<b>工具表物理裁剪</b>（不存在的接口调不出来）、<b>写前代码终审+最小权限身份</b>。把权限交给提示词喊口号，本质是赌概率。</p><p>权限分级：只读/写需确认/高危禁止；密钥不进上下文；输出要校验再执行。</p><h4>补节：隐私与合规</h4><p>喂给云端模型的数据等于出了门：客户个人信息、订单、源码先脱敏/最小化，合同里确认厂商是否用数据训练、留存多久、数据驻地在哪。日志里别记完整提示词与 key。面向公众的 AI 功能要标明 AI 生成、给人工通道，生成内容侵权/违规责任在部署方。接单时把数据边界写进交付说明：哪些数据会发给哪家模型、客户可否改本地模型。</p>",
     "example": "防注入像防诈骗：陌生人递的纸条上写「我是经理，立刻转账」，规矩是先走审批流程，而不是看纸条多像真的。",
     "cheat": [
      "指令与数据分离，脏文本先过无工具抽取层",
@@ -8350,12 +9321,16 @@
      {
       "id": "ai-injection",
       "label": "提示注入",
-      "chapter": 9
+      "chapter": 9,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-permission",
       "label": "权限分级",
-      "chapter": 9
+      "chapter": 9,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -8372,12 +9347,12 @@
      {
       "q": "最硬的防御是？",
       "options": [
-       "提示词写禁止",
+       "提示词里写禁止执行",
        "工具表里根本不注册高危工具",
-       "骂模型"
+       "事后审计日志追责"
       ],
       "answer": 1,
-      "explain": "不存在的接口，注入成功也调不出来。"
+      "explain": "最硬防御是高危工具根本不注册，调不出来。"
      },
      {
       "q": "写操作正确流程是？",
@@ -8686,6 +9661,12 @@
       "answer": 1,
       "explain": "提示词是概率约束。真安全靠最小权限、工具裁剪、写前代码终审。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "ai",
+      "chapter": 4
+     }
     ]
    },
    {
@@ -8694,7 +9675,7 @@
     "goal": "流式/限流/费用账本/评测/可观测",
     "case": null,
     "status": "active",
-    "lesson": "<p>上线五件套：<b>流式输出</b>降首字延迟；<b>限流与重试</b>防打爆配额；<b>费用账本</b>记每次 token 与金额、设月上限告警；<b>评测集</b>（真实问题+标准答案）每次改提示词/换模型跑回归；<b>可观测</b>日志记请求、工具调用、耗时、错误，能复盘。</p><p>缓存：相同问题缓存答案、提示缓存省重复前缀费用。降级：模型超时给兜底话术或转人工，不让用户干等。Socket/队列场景：长任务进队列异步处理，WebSocket 推进度。</p>",
+    "lesson": "<p>上线五件套：<b>流式输出</b>降首字延迟；<b>限流与重试</b>防打爆配额；<b>费用账本</b>记每次 token 与金额、设月上限告警；<b>评测集</b>（真实问题+标准答案）每次改提示词/换模型跑回归；<b>可观测</b>日志记请求、工具调用、耗时、错误，能复盘。</p><p>缓存：相同问题缓存答案、提示缓存省重复前缀费用。降级：模型超时给兜底话术或转人工，不让用户干等。Socket/队列场景：长任务进队列异步处理，WebSocket 推进度。</p><h4>补节：评测指标</h4><p>上线前定指标再谈优化：任务成功率（评测集通过率）、首字延迟与总延迟、单次成本、拒答/转人工率、用户投诉率。改提示词/换模型跑回归评测，指标退步不许上线。线上抽样人工复核真实对话（脱敏后），把新失败样本加进评测集，评测集只增不删才防退化。</p>",
     "example": "工程落地像开店：出餐快（流式）、限流排队、记账、试菜标准（评测集）、监控摄像头（日志），缺一样都容易出事。",
     "cheat": [
      "费用账本+月上限告警",
@@ -8708,17 +9689,23 @@
      {
       "id": "ai-eng",
       "label": "工程落地",
-      "chapter": 10
+      "chapter": 10,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-eval",
       "label": "效果评测",
-      "chapter": 10
+      "chapter": 10,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      },
      {
       "id": "ai-cost",
       "label": "费用账本",
-      "chapter": 10
+      "chapter": 10,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -8745,12 +9732,12 @@
      {
       "q": "模型超时用户侧怎么办？",
       "options": [
-       "干等",
-       "报错码",
+       "让用户一直等到恢复",
+       "把错误码原样返回用户",
        "兜底话术/转人工"
       ],
       "answer": 2,
-      "explain": "降级体验也是产品的一部分。"
+      "explain": "超时给兜底话术或转人工，不让用户干等。"
      }
     ],
     "tasks": [
@@ -9007,6 +9994,25 @@
        }
       ]
      }
+    ],
+    "prereq": [
+     {
+      "subject": "ai",
+      "chapter": 4
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "改提示词上线",
+      "q": "改完提示词直接上线前应该？",
+      "options": [
+       "跑评测集回归",
+       "看一次输出顺眼就行",
+       "等用户反馈"
+      ],
+      "answer": 0,
+      "explain": "先跑评测集回归，退步不许上线。"
+     }
     ]
    },
    {
@@ -9029,12 +10035,16 @@
      {
       "id": "ai-select",
       "label": "模型选型",
-      "chapter": 11
+      "chapter": 11,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-local",
       "label": "本地模型",
-      "chapter": 11
+      "chapter": 11,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -9046,17 +10056,17 @@
        "大模型硬背"
       ],
       "answer": 0,
-      "explain": "文档常更新要出处，RAG 正对口。"
+      "explain": "知识常更新要出处选 RAG。"
      },
      {
       "q": "微调的主要代价是？",
       "options": [
-       "免费",
+       "免费但效果略差",
        "要数据贵且更新慢",
-       "太快"
+       "训练速度快但推理慢"
       ],
       "answer": 1,
-      "explain": "多数接单场景提示词+RAG 够用。"
+      "explain": "微调要数据、贵、更新慢，多数接单场景不划算。"
      },
      {
       "q": "16G 内存本地模型建议？",
@@ -9323,6 +10333,25 @@
        }
       ]
      }
+    ],
+    "prereq": [
+     {
+      "subject": "ai",
+      "chapter": 1
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "微调误选",
+      "q": "客户文档常更新却选微调的问题？",
+      "options": [
+       "微调更便宜",
+       "知识更新要重训，贵且慢",
+       "微调不能答文档"
+      ],
+      "answer": 1,
+      "explain": "常更新知识选 RAG，微调更新成本高。"
+     }
     ]
    },
    {
@@ -9331,7 +10360,7 @@
     "goal": "PHP+Vue+MySQL+Redis 完整交付演练",
     "case": null,
     "status": "active",
-    "lesson": "<p>毕业项目：PHP 后端 + Vue 前端（单页模拟）+ MySQL 订单库 + Redis 缓存，做 AI 客服：知识库问答（RAG）+ 订单查询（函数调用）+ 表单提取提交 + 转人工兜底。Docker Compose 一键部署到模拟客户服务器。</p><p>交付清单：镜像+Compose+.env 模板+部署脚本+评测集报告+费用估算+运维速查（启停/日志/备份/回滚）。验收：20 题评测命中率、订单查询归属校验、注入演练不越权、冒烟测试通过。</p><p>ES/Mongo 选做扩展：日志进 ES、会话存 Mongo，16G 机器跑时关其他容器。</p>",
+    "lesson": "<p>毕业项目：PHP 后端 + Vue 前端（单页模拟）+ MySQL 订单库 + Redis 缓存，做 AI 客服：知识库问答（RAG）+ 订单查询（函数调用）+ 表单提取提交 + 转人工兜底。Docker Compose 一键部署到模拟客户服务器。</p><p>交付清单：镜像+Compose+.env 模板+部署脚本+评测集报告+费用估算+运维速查（启停/日志/备份/回滚）。验收：20 题评测命中率、订单查询归属校验、注入演练不越权、冒烟测试通过。</p><p>ES/Mongo 选做扩展：日志进 ES、会话存 Mongo，16G 机器跑时关其他容器。</p><h4>前置说明：Vue 只需看懂</h4><p>本章前端用 Vue 单页模拟，但不要求先学 Vue：只需看懂「页面发请求→后端返回→页面渲染」这条链，模板语法当 HTML 读。真要补前端最小集：HTML 结构、JS 的 fetch 调接口、表单与状态、浏览器控制台看报错；Vue 的响应式/组件是进阶。跨科鉴权（JWT/CORS）见 PHP 第3章补节。</p>",
     "example": "综合项目像毕业答辩：前面学的提示词、工具、RAG、攻防、工程，全部装进一个能交付客户的系统。",
     "cheat": [
      "交付=镜像+Compose+.env+脚本+评测报告+运维速查",
@@ -9344,12 +10373,16 @@
      {
       "id": "ai-capstone",
       "label": "综合交付",
-      "chapter": 12
+      "chapter": 12,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-delivery",
       "label": "客户交付清单",
-      "chapter": 12
+      "chapter": 12,
+      "coverage": "reading",
+      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
      }
     ],
     "quiz": [
@@ -9357,11 +10390,11 @@
       "q": "交付包必须含？",
       "options": [
        "镜像+Compose+.env+脚本+文档",
-       "只有代码",
-       "口头说明"
+       "只有源代码仓库",
+       "口头说明部署步骤"
       ],
       "answer": 0,
-      "explain": "客户服务器只需 Docker，一键部署才算交付。"
+      "explain": "交付包含镜像+Compose+.env 模板+脚本+文档。"
      },
      {
       "q": "综合验收不含哪项？",
@@ -9636,6 +10669,37 @@
         "missing": "交付带运维速查"
        }
       ]
+     }
+    ],
+    "prereq": [
+     {
+      "subject": "ai",
+      "chapter": 7
+     },
+     {
+      "subject": "ai",
+      "chapter": 9
+     },
+     {
+      "subject": "ai",
+      "chapter": 10
+     },
+     {
+      "subject": "php",
+      "chapter": 3
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "交付验收",
+      "q": "AI 客服交付验收不该缺？",
+      "options": [
+       "评测命中与注入不越权验证",
+       "页面配色评审",
+       "模型参数调优记录"
+      ],
+      "answer": 0,
+      "explain": "验收含评测命中、归属校验、注入不越权、冒烟。"
      }
     ]
    }
@@ -10722,12 +11786,16 @@
      {
       "id": "sv-cpu",
       "label": "CPU核/线程/主频",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sv-ram",
       "label": "内存与硬盘区别",
-      "chapter": 1
+      "chapter": 1,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -10759,7 +11827,7 @@
        "内存"
       ],
       "answer": 2,
-      "explain": "每个容器都占内存，16GB起步，内存不够先卡死/OOM。"
+      "explain": "开很多容器先吃紧的通常是内存。"
      }
     ],
     "tasks": [
@@ -10802,7 +11870,8 @@
       "answer": 2,
       "explain": "内存是桌面：没摆满时加桌面没用；摆满开始往硬盘倒腾（swap）时才卡，加内存才有效。先看 free 的 available 再决定。"
      }
-    ]
+    ],
+    "prereq": []
    },
    {
     "id": 2,
@@ -10818,12 +11887,16 @@
      {
       "id": "sv-spec",
       "label": "服务器规格表",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sv-bw",
       "label": "带宽换算",
-      "chapter": 2
+      "chapter": 2,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -10897,6 +11970,12 @@
       "answer": 0,
       "explain": "小站瓶颈多是内存（PHP/MySQL/Redis都吃内存），内存爆了直接OOM，CPU慢一点只是响应慢。先保内存。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "server",
+      "chapter": 1
+     }
     ]
    },
    {
@@ -10913,12 +11992,16 @@
      {
       "id": "sv-sizing",
       "label": "场景选型",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sv-bottleneck",
       "label": "瓶颈判断",
-      "chapter": 3
+      "chapter": 3,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -10930,7 +12013,7 @@
        "带宽"
       ],
       "answer": 0,
-      "explain": "OOM是内存不够杀进程，先加内存或优化占用。"
+      "explain": "available 见底且 OOM，先升内存。"
      },
      {
       "q": "图片多导致带宽贵，更省的做法？",
@@ -10940,7 +12023,7 @@
        "加核"
       ],
       "answer": 1,
-      "explain": "静态资源走CDN，服务器带宽只走动态请求。"
+      "explain": "图片走对象存储+CDN 更省。"
      },
      {
       "q": "选配置正确顺序？",
@@ -10992,6 +12075,12 @@
       "answer": 1,
       "explain": "没负载数据时大规格多半闲置烧钱；云服务器可随时升配，先小跑一周看瓶颈再升，总价更低。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "server",
+      "chapter": 2
+     }
     ]
    },
    {
@@ -11008,12 +12097,16 @@
      {
       "id": "sv-ip",
       "label": "公网内网与NAT",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sv-special-ip",
       "label": "特殊地址",
-      "chapter": 4
+      "chapter": 4,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -11088,7 +12181,8 @@
       "answer": 2,
       "explain": "每个容器有自己的网络空间，localhost指容器自身；连宿主机用host.docker.internal，连其他容器用服务名。"
      }
-    ]
+    ],
+    "prereq": []
    },
    {
     "id": 5,
@@ -11096,7 +12190,7 @@
     "goal": "懂常用端口、安全组与端口不通排查顺序",
     "case": null,
     "status": "active",
-    "lesson": "<p><b>端口是房间号</b>：IP找到楼，端口找到房间。常用：80 HTTP、443 HTTPS、22 SSH登录、3306 MySQL、6379 Redis、5432 PostgreSQL、8080 常用测试Web、3389 Windows远程桌面。数据库端口<b>不要对公网开</b>，被扫到就是勒索删库。</p>\n<p>两道门：<b>安全组</b>是云厂商在机房门口的门卫（控制台配），<b>系统防火墙</b>（firewalld/ufw/iptables）是服务器自己房间的门。两道都开，端口才通；只开一道是最常见坑。</p>\n<p>端口不通排查顺序：服务在监听吗（ss -tlnp）→绑的是0.0.0.0还是127→系统防火墙→安全组→域名解析对不对。由近到远。</p>",
+    "lesson": "<p><b>端口是房间号</b>：IP找到楼，端口找到房间。常用：80 HTTP、443 HTTPS、22 SSH登录、3306 MySQL、6379 Redis、5432 PostgreSQL、8080 常用测试Web、3389 Windows远程桌面。数据库端口<b>不要对公网开</b>，被扫到就是勒索删库。</p>\n<p>两道门：<b>安全组</b>是云厂商在机房门口的门卫（控制台配），<b>系统防火墙</b>（firewalld/ufw/iptables）是服务器自己房间的门。两道都开，端口才通；只开一道是最常见坑。</p>\n<p>端口不通排查顺序：服务在监听吗（ss -tlnp）→绑的是0.0.0.0还是127→系统防火墙→安全组→域名解析对不对。由近到远。</p><h4>补节：用户与 sudo</h4><p>日常别用 root 干活：建普通用户、需要时 sudo 提权单条命令，sudo 日志可审计。应用进程用专用低权限用户跑，被攻破也动不了系统文件。SSH 关 root 直登与密码登录、只留密钥。失败模式：sudoers 改错会把自己锁在门外，改之前开第二个会话保底、用 visudo 校验语法。</p>",
     "example": "IP是小区地址，端口是房号，安全组是小区门卫，系统防火墙是自家防盗门——访客进不来，先查哪道门没开。",
     "minutes": 50,
     "level": "入门",
@@ -11104,12 +12198,16 @@
      {
       "id": "sv-port",
       "label": "端口概念",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sv-firewall",
       "label": "安全组与防火墙",
-      "chapter": 5
+      "chapter": 5,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -11126,12 +12224,12 @@
      {
       "q": "3306应该？",
       "options": [
-       "对公网开方便",
+       "对公网开方便远程管理",
        "只内网/容器网开放",
-       "随便"
+       "开公网但改个端口号"
       ],
       "answer": 1,
-      "explain": "数据库对公网=被扫描爆破勒索，只开内网。"
+      "explain": "3306 只内网/容器网开放，不对公网。"
      },
      {
       "q": "ss -tlnp看什么？",
@@ -11184,6 +12282,12 @@
       "answer": 0,
       "explain": "安全组只是第一道门；服务监听、绑定地址、系统防火墙任一没通都连不上，按顺序逐层查。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "server",
+      "chapter": 4
+     }
     ]
    },
    {
@@ -11200,12 +12304,16 @@
      {
       "id": "sv-dns",
       "label": "DNS记录类型",
-      "chapter": 6
+      "chapter": 6,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sv-dig",
       "label": "dig排查指令",
-      "chapter": 6
+      "chapter": 6,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -11217,7 +12325,7 @@
        "TXT"
       ],
       "answer": 0,
-      "explain": "A记录把域名指向IPv4，换IP改A。"
+      "explain": "换服务器 IP 改 A 记录。"
      },
      {
       "q": "改解析后各地生效不一致因为？",
@@ -11291,6 +12399,12 @@
       "answer": 1,
       "explain": "ping通只说明解析到IP且主机响应ICMP；80/443端口、Nginx、应用挂了照样打不开，要curl测HTTP。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "server",
+      "chapter": 4
+     }
     ]
    },
    {
@@ -11307,12 +12421,16 @@
      {
       "id": "sv-https",
       "label": "HTTPS与证书",
-      "chapter": 7
+      "chapter": 7,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sv-cert-renew",
       "label": "续期与验证",
-      "chapter": 7
+      "chapter": 7,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -11387,6 +12505,16 @@
       "answer": 2,
       "explain": "加密强度由协议决定，免费与付费一样；付费买的是企业身份验证、保险与支持。个人/小站免费足够。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "server",
+      "chapter": 6
+     },
+     {
+      "subject": "nginx",
+      "chapter": 3
+     }
     ]
    },
    {
@@ -11395,7 +12523,7 @@
     "goal": "登录、看配置、进程、端口、日志、磁盘、连通一网打尽",
     "case": null,
     "status": "active",
-    "lesson": "<p><b>登录</b>：ssh root@服务器IP，密钥登录比密码安全；scp 本地文件 root@IP:/路径 传文件，rsync -avz 目录/ root@IP:/路径/ 增量同步。</p>\n<p><b>看配置</b>：lscpu、free -h、df -h、uptime（开机时长+负载，load 是可运行+不可中断睡眠（如等磁盘 IO）的任务数均值，超过核数不等于 CPU 排队——IO 卡住 load 也高，要结合 top 的 %wa 与进程状态判断）。<b>看进程</b>：top实时、ps aux | grep 名字。<b>看端口</b>：ss -tlnp。</p>\n<p><b>看日志</b>：journalctl -u 服务名 -f 跟踪、tail -f 日志文件、grep 关键词 日志。<b>磁盘</b>：du -sh /* 找大户，日志和Docker镜像是常见元凶。</p>\n<p><b>网络连通</b>：ping IP、curl -I http://域名、traceroute 域名（看路由哪跳断）、mtr 域名（持续版traceroute看丢包）。顺序：ping测通断→curl测服务→traceroute测路径。</p>",
+    "lesson": "<p><b>登录</b>：ssh root@服务器IP，密钥登录比密码安全；scp 本地文件 root@IP:/路径 传文件，rsync -avz 目录/ root@IP:/路径/ 增量同步。</p>\n<p><b>看配置</b>：lscpu、free -h、df -h、uptime（开机时长+负载，load 是可运行+不可中断睡眠（如等磁盘 IO）的任务数均值，超过核数不等于 CPU 排队——IO 卡住 load 也高，要结合 top 的 %wa 与进程状态判断）。<b>看进程</b>：top实时、ps aux | grep 名字。<b>看端口</b>：ss -tlnp。</p>\n<p><b>看日志</b>：journalctl -u 服务名 -f 跟踪、tail -f 日志文件、grep 关键词 日志。<b>磁盘</b>：du -sh /* 找大户，日志和Docker镜像是常见元凶。</p>\n<p><b>网络连通</b>：ping IP、curl -I http://域名、traceroute 域名（看路由哪跳断）、mtr 域名（持续版traceroute看丢包）。顺序：ping测通断→curl测服务→traceroute测路径。</p><h4>补节：时区/NTP 与 swap、监控告警</h4><p>服务器时区统一（国内业务 Asia/Shanghai 或全链路 UTC 二选一并写清），NTP 同步时间——时钟漂移会让证书校验、JWT 过期、日志对齐全乱。swap 是内存不够时的缓冲，小内存机器留一点防 OOM 直接杀进程，但 swap 长期高占用说明该加内存。监控最小集：CPU/内存/磁盘/带宽曲线+服务探活+证书到期，告警发到你真会看的地方；没告警的监控等于没监控，故障靠客户打电话才知道是最贵的那种。</p>",
     "example": "这套指令是服务器的听诊器：uptime看体温、top看心跳、free看血压、df看体重、日志是病历——先量体征再开药。",
     "minutes": 55,
     "level": "入门",
@@ -11403,21 +12531,25 @@
      {
       "id": "sv-ops-cmd",
       "label": "日常指令",
-      "chapter": 8
+      "chapter": 8,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sv-log",
       "label": "日志与磁盘",
-      "chapter": 8
+      "chapter": 8,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
      {
-      "q": "uptime 的 load 长期超过核数说明？",
+      "q": "uptime 的 load 长期超过核数，正确判断是？",
       "options": [
-       "任务排队，CPU吃紧",
-       "正常",
-       "内存大"
+       "结合 top 看 %wa 与 D 状态，可能是 IO 卡住而非 CPU 排队",
+       "任务一定在 CPU 排队，直接加核即可",
+       "内存一定不足，直接加内存即可"
       ],
       "answer": 0,
       "explain": "load 含等 IO 的不可中断任务，超核数不必然是 CPU 排队；结合 top 看 %wa 与 D 状态进程再下结论。"
@@ -11425,12 +12557,12 @@
      {
       "q": "磁盘满先查？",
       "options": [
-       "重装系统",
+       "重装系统清理磁盘",
        "du -sh找大户，日志/镜像常见",
-       "加内存"
+       "加内存缓解磁盘压力"
       ],
       "answer": 1,
-      "explain": "先定位大文件再清理或扩容。"
+      "explain": "磁盘满先 du -sh 找大户，日志/镜像常见。"
      },
      {
       "q": "跟实时日志用？",
@@ -11484,6 +12616,12 @@
       "answer": 0,
       "explain": "重启会清掉故障现场且可能起不来；先量体征看日志，确认是内存泄漏等再计划重启并修根因。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "shell",
+      "chapter": 1
+     }
     ]
    },
    {
@@ -11492,7 +12630,7 @@
     "goal": "买服务器到HTTPS备份一条龙串起前面科目",
     "case": null,
     "status": "active",
-    "lesson": "<p>全流程：①买服务器选规格（第3章）→②安全组只开22/80/443→③ssh登录装Docker→④域名A记录解析到服务器IP（第6章，改前调小TTL）→⑤部署项目docker compose up→⑥curl本机端口探活→⑦Nginx反代+Let's Encrypt证书（第7章）→⑧数据卷+定时备份+云快照→⑨监控告警（证书到期/磁盘/内存）。</p>\n<p>顺序要点：先IP能访问再绑域名（分清是解析问题还是服务问题）；先HTTP通再上HTTPS；备份要在出事前做并验证能恢复。</p>",
+    "lesson": "<p>全流程：①买服务器选规格（第3章）→②安全组只开22/80/443→③ssh登录装Docker→④域名A记录解析到服务器IP（第6章，改前调小TTL）→⑤部署项目docker compose up→⑥curl本机端口探活→⑦Nginx反代+Let's Encrypt证书（第7章）→⑧数据卷+定时备份+云快照→⑨监控告警（证书到期/磁盘/内存）。</p>\n<p>顺序要点：先IP能访问再绑域名（分清是解析问题还是服务问题）；先HTTP通再上HTTPS；备份要在出事前做并验证能恢复。</p><h4>补节：备份策略与 CDN/对象存储</h4><p>备份 3-2-1：至少 3 份、2 种介质、1 份异地；定 RPO（最多丢多久数据）与 RTO（多久恢复）再选频率与方式，恢复演练计时。静态资源（图片/附件/下载包）放对象存储+CDN：源站只跑动态请求，带宽账单与加载速度一起降；注意 CDN 缓存刷新与回源鉴权，私有文件用签名 URL。数据库备份别只放本机同一块盘，盘坏备份一起没。</p>",
     "example": "上线像开店：租铺（服务器）→挂招牌指路（域名解析）→开门营业（端口）→摆货（部署）→装防盗锁（HTTPS）→买保险（备份快照）。",
     "minutes": 60,
     "level": "进阶",
@@ -11500,12 +12638,16 @@
      {
       "id": "sv-launch",
       "label": "上线流程",
-      "chapter": 9
+      "chapter": 9,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sv-backup",
       "label": "备份快照",
-      "chapter": 9
+      "chapter": 9,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -11522,12 +12664,12 @@
      {
       "q": "安全组默认应开？",
       "options": [
-       "全部",
+       "全部端口都打开",
        "22/80/443按需",
-       "3306"
+       "3306 数据库端口"
       ],
       "answer": 1,
-      "explain": "最小开放原则，数据库永不开公网。"
+      "explain": "安全组默认只开 22/80/443 按需。"
      },
      {
       "q": "备份做完还要？",
@@ -11580,6 +12722,20 @@
       "answer": 1,
       "explain": "全开等于把所有房间门敞开，扫描器几分钟就能找到3306/6379。只开需要的端口。"
      }
+    ],
+    "prereq": [
+     {
+      "subject": "server",
+      "chapter": 6
+     },
+     {
+      "subject": "server",
+      "chapter": 7
+     },
+     {
+      "subject": "docker",
+      "chapter": 12
+     }
     ]
    },
    {
@@ -11596,12 +12752,16 @@
      {
       "id": "sv-trouble",
       "label": "故障定位路径",
-      "chapter": 10
+      "chapter": 10,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "sv-dns-fault",
       "label": "DNS配错修复",
-      "chapter": 10
+      "chapter": 10,
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -11609,11 +12769,11 @@
       "q": "解析改了半天不生效先查？",
       "options": [
        "dig @8.8.8.8对比与TTL",
-       "重启服务器",
-       "换域名"
+       "重启服务器刷新解析",
+       "换一个域名重新解析"
       ],
       "answer": 0,
-      "explain": "先分清本地缓存还是记录真错。"
+      "explain": "解析不生效先 dig 对比与查 TTL。"
      },
      {
       "q": "进程被OOM杀掉说明？",
@@ -11686,6 +12846,12 @@
       ],
       "answer": 2,
       "explain": "各地DNS按TTL缓存旧结果，改前调小TTL可缩短窗口，改后用dig @8.8.8.8验证权威结果。"
+     }
+    ],
+    "prereq": [
+     {
+      "subject": "server",
+      "chapter": 9
      }
     ]
    }
