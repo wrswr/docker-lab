@@ -10940,7 +10940,7 @@
       "label": "运行：起服务并探端口",
       "action": "code",
       "node": "sv-port",
-      "code": "mkdir -p /tmp/www; echo port-probe-ok > /tmp/www/index.html; (httpd -p 18080 -h /tmp/www 2>/dev/null || busybox httpd -p 18080 -h /tmp/www 2>/dev/null) || { echo '未验证: httpd 不可用，端口探活未完成'; exit 1; }; sleep 1; out=$(wget -qO- http://127.0.0.1:18080/) || { echo '未验证: wget 探活失败'; exit 1; }; echo \"$out\"; netstat -tln 2>/dev/null | grep 18080 || ss -tln | grep 18080",
+      "code": "printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 13\\r\\n\\r\\nport-probe-ok' | nc -l -p 18080 >/dev/null 2>&1 & sleep 1; out=$(wget -qO- http://127.0.0.1:18080/) || { echo '未验证: 端口探活失败（服务未监听/连接被拒）'; exit 1; }; echo \"$out\"; echo '监听验证: wget 已从 18080 拿到响应'",
       "expect": "port-probe-ok",
       "tier": "动手改"
      },
