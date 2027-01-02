@@ -2029,6 +2029,116 @@
     "severity": "高",
     "commands": "ls -lh <备份目录>（确认切版前备份存在且时间新）；docker images <镜像>（旧标签是否保留）；docker compose ps",
     "verify": "演练一次：切新版失败后用备份+旧标签恢复，数据抽查完整、探活 200"
+   },
+   {
+    "symptom": "本地 Mac 构建的镜像上服务器秒退：exec /entrypoint.sh: exec format error",
+    "cause": "镜像是 arm64 架构（Apple 芯片 Mac 默认构建），服务器是 amd64，CPU 指令对不上，内核拒绝执行；也可能是把本机编译的二进制 COPY 进了异架构镜像",
+    "fix": "按服务器架构重建：docker buildx build --platform linux/amd64,linux/arm64 -t 镜像:tag --push .；交付前在目标机核对架构",
+    "source": "DEV Community 实测帖《Docker's exec format error, measured before and after registering qemu》",
+    "severity": "高",
+    "commands": "uname -m（x86_64=amd64，aarch64=arm64）；docker image inspect <镜像> --format '{{.Os}}/{{.Architecture}}'；docker buildx imagetools inspect <镜像> | grep Platform",
+    "verify": "镜像 Architecture 与服务器 uname -m 对应，容器启动后 docker ps 显示 Up 且日志无 exec format error",
+    "sourceUrl": "https://dev.to/weifeng_liu_57eea5c2123f9/dockers-exec-format-error-measured-before-and-after-registering-qemu-f99"
+   },
+   {
+    "symptom": "构建报 COPY failed: file not found in build context or excluded by .dockerignore，文件明明在项目里",
+    "cause": "COPY 的路径以构建上下文（docker build 最后一个参数的目录）为根，不是以 Dockerfile 所在目录为根；或文件被 .dockerignore 的规则（如 *.lock、dist）排除了",
+    "fix": "在项目根构建并用 -f 指定 Dockerfile：docker build -f docker/Dockerfile .；检查 .dockerignore 是否误伤，必要时加 !文件名 放行",
+    "source": "DEV Community《Docker Build: Fix failed to compute cache key: not found》（引用 StackOverflow 同名高票问题）",
+    "severity": "中",
+    "commands": "pwd && ls（确认在哪个目录构建）；cat .dockerignore；git ls-files <文件名>（CI 里确认文件是否进了仓库）",
+    "verify": "重新 docker build 能越过该 COPY 行并完成，镜像里能找到该文件：docker run --rm <镜像> ls <路径>",
+    "sourceUrl": "https://dev.to/deploylark/docker-build-fix-failed-to-compute-cache-key-not-found-1jil"
+   },
+   {
+    "symptom": "docker run 报 Conflict. The container name \"/web\" is already in use by container ...",
+    "cause": "容器名在同一台机器上唯一，停掉的旧容器没删仍占着名字；Compose 里写死 container_name 时，别的项目或手工 run 的同名容器也会撞",
+    "fix": "先查旧容器归属和数据挂载再决定：要复用就 docker start，要替换就 docker rm 后重跑；Compose 项目尽量不写 container_name",
+    "source": "Docker 排错指南《Container name is already in use: find it, keep its data》",
+    "severity": "中",
+    "commands": "docker ps -a --filter 'name=^/web$'；docker inspect web --format '{{range .Mounts}}{{.Type}} {{.Name}} -> {{.Destination}}{{println}}{{end}}'",
+    "verify": "同名容器只剩一个且状态 Up，业务端口 curl 有响应，数据卷内容还在",
+    "sourceUrl": "https://nearzero.dev/guides/docker-container-name-already-in-use"
+   },
+   {
+    "symptom": "拉镜像报 toomanyrequests: You have reached your pull rate limit（429）",
+    "cause": "Docker Hub 对未登录 IP 限流（每 6 小时 100 次），公司/CI 多台机器共用一个出口 IP 时额度被共享耗尽",
+    "fix": "docker login 登录后额度翻倍；长期办法是自建镜像缓存/私有仓库中转，CI 里固定镜像版本减少重复拉取",
+    "source": "Docker Hub 限流排错指南《Fix the Docker Hub pull rate limit error》（引 Docker 官方 usage and limits 页数据）",
+    "severity": "中",
+    "commands": "docker info | grep -i username（看是否已登录）；docker pull hello-world（小镜像试探是否仍 429）",
+    "verify": "登录后重新 pull 成功，不再出现 toomanyrequests；CI 连续构建不再因限流失败",
+    "sourceUrl": "https://getbreakwater.dev/guides/docker-hub-rate-limit"
+   },
+   {
+    "symptom": "容器/构建里报 Temporary failure in name resolution，宿主机上网正常",
+    "cause": "容器用的 DNS 服务器不可达：宿主机 resolv.conf 指向 127.0.0.53 或 VPN/公司内网 DNS，容器里问不到；或防火墙清掉了 Docker 的 NAT 规则",
+    "fix": "给 Docker 指定可用 DNS：在 /etc/docker/daemon.json 写 {\"dns\":[\"1.1.1.1\",\"8.8.8.8\"]} 后重启 Docker（公司内网用公司 DNS）；单服务可在 Compose 里写 dns:",
+    "source": "Docker 排错指南《Docker: temporary failure in name resolution, fixed》",
+    "severity": "高",
+    "commands": "docker exec <容器> cat /etc/resolv.conf；docker run --rm busybox nslookup pypi.org；docker run --rm busybox nslookup pypi.org 1.1.1.1（对比公共 DNS）",
+    "verify": "容器内 nslookup 能解析外部域名，构建时 pip/apt 不再报 name resolution",
+    "sourceUrl": "https://nearzero.dev/guides/docker-temporary-failure-in-name-resolution"
+   },
+   {
+    "symptom": "Compose 启动警告 The \"POSTGRES_PASSWORD\" variable is not set. Defaulting to a blank string，容器因空密码起不来",
+    "cause": "compose.yml 里 ${VAR} 的值来自 shell 环境或同目录 .env，没设置时 Compose 用空字符串代替；.env 放错目录、变量名写错、值里含 $ 被当变量展开都会触发",
+    "fix": "把 .env 放到 compose.yml 同目录并核对变量名；必填变量用 ${VAR:?未设置} 让它直接报错而不是静默用空值；含 $ 的密码在 compose 里写 $$ 转义",
+    "source": "docker/compose GitHub Issue #10913《[BUG] short and long form includes ignore .env files》及 #8891 变量展开讨论",
+    "severity": "高",
+    "commands": "docker compose config（看展开后的最终配置里变量是否为空）；ls -la .env；grep -n '\\${' compose.yml",
+    "verify": "docker compose config 输出中密码等变量有真实值，启动无 variable is not set 警告，服务正常 Up",
+    "sourceUrl": "https://github.com/docker/compose/issues/10913"
+   },
+   {
+    "symptom": "容器运行一段时间被杀，docker ps 显示 Exited (137)，日志没有报错",
+    "cause": "137=128+9，进程被 SIGKILL 强杀，最常见是内存超限被内核 OOM killer 杀掉（应用内存泄漏或 limit 设太小）；也可能是 docker stop 超时后强杀",
+    "fix": "先确认 OOMKilled 标志；是内存问题就量真实峰值后调高 memory limit 并修泄漏，运行时堆上限（如 Node --max-old-space-size）要低于容器 limit",
+    "source": "Docker 排错指南《Docker \"exited with code 137\": OOM kill or slow stop》",
+    "severity": "高",
+    "commands": "docker inspect <容器> --format '{{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}'；docker stats --no-stream；sudo journalctl -k | grep -iE 'out of memory|oom' | tail",
+    "verify": "压测/观察一个业务高峰期容器不再 Exited (137)，docker stats 内存用量稳定在 limit 以下",
+    "sourceUrl": "https://ohsudo.com/articles/docker-container-exited-with-code-137/"
+   },
+   {
+    "symptom": "应用明明能访问，容器却一直 (unhealthy)，依赖它的服务报 dependency failed to start: container is unhealthy",
+    "cause": "健康检查命令本身跑不通：alpine/slim 精简镜像里没有 curl，探针报 curl: not found（退出码 127）；或探针打了宿主机端口而不是容器内端口",
+    "fix": "探针改用镜像里已有的工具（alpine 用 wget -qO-，Python 镜像用 python -c 发请求），地址写 127.0.0.1:容器内端口，慢启动服务加 start_period",
+    "source": "Docker Compose 健康检查排错实测《Docker Compose Healthcheck Fix: curl Not Found & Ports》",
+    "severity": "中",
+    "commands": "docker inspect --format '{{json .State.Health}}' <容器>（看探针退出码和输出）；docker exec <容器> sh -c 'command -v curl wget python3'",
+    "verify": "docker ps 显示 (healthy)，依赖服务能正常启动，探针日志退出码为 0",
+    "sourceUrl": "https://gearflowlab.com/docker-compose-healthcheck-failures-fix/"
+   },
+   {
+    "symptom": "docker compose up 报 Pool overlaps with other one on this address space，网络建不出来",
+    "cause": "要创建的网络子网与机器上已有 Docker 网络（旧项目残留、改过文件夹名的项目）或 VPN/云 VPC 网段重叠，Docker 拒绝分配",
+    "fix": "列出所有网络子网找出冲突方：无用旧网络删掉，或给本项目在 compose 里指定一个不冲突的 subnet；长期在 daemon.json 用 default-address-pools 划专属网段避开 VPN",
+    "source": "Docker 网络排错实测《[Solved] Docker \"Pool Overlaps\" Error: Find and Fix It》",
+    "severity": "中",
+    "commands": "docker network ls -q | xargs docker network inspect --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}} {{end}}'；ip route（看宿主机/VPN 网段）",
+    "verify": "docker compose up 能建网络并启动全部服务，容器间用服务名能互通",
+    "sourceUrl": "https://www.devopscompass.com/2026/12/solved-docker-pool-overlaps-error-find.html"
+   },
+   {
+    "symptom": "docker push 报 denied: requested access to the resource is denied，登录明明成功",
+    "cause": "镜像名没带自己的命名空间：docker push myapp 实际推到 docker.io/library/myapp（官方镜像区，无权写）；或推到了别人账号/组织的仓库，token 只有读权限",
+    "fix": "先打带命名空间的标签再推：docker tag myapp 你的用户名/myapp:1.0 && docker push 你的用户名/myapp:1.0；私有仓库把仓库地址写进标签并确认 token 有写权限",
+    "source": "DEV Community《Denied requested access to the resource is denied on push》",
+    "severity": "中",
+    "commands": "docker images（看现有标签）；docker info | grep -i username（确认登录账号与命名空间一致）",
+    "verify": "push 输出出现 digest 行，在另一台机器 docker pull 该镜像成功",
+    "sourceUrl": "https://dev.to/kalemi/denied-requested-access-to-the-resource-is-denied-on-push-loh"
+   },
+   {
+    "symptom": "拉镜像报 manifest for myorg/api:v2.3.1 not found: manifest unknown",
+    "cause": "仓库能连通但这个 tag 不存在：版本号打错、CI 还没推完就部署、仓库根本没推 latest 而拉取时省略了 tag，或旧 tag 被仓库清理策略删了",
+    "fix": "先查仓库实际有哪些 tag 再改引用；部署流水线里推镜像和部署要串行，tag 用不可变版本号不用 latest 兜底",
+    "source": "DEV Community《Docker manifest unknown when pulling in CI》",
+    "severity": "中",
+    "commands": "docker manifest inspect <镜像:tag>（查该 tag 是否存在）；docker buildx imagetools inspect <镜像:tag>（看平台清单）",
+    "verify": "改成存在的 tag 后 docker pull 成功，部署不再报 manifest unknown",
+    "sourceUrl": "https://dev.to/kalemi/docker-manifest-unknown-when-pulling-in-ci-2jje"
    }
   ]
  },
@@ -2829,6 +2939,206 @@
     "severity": "中",
     "commands": "curl -i localhost:8000/docs；docker logs <容器>",
     "verify": "/docs 200 且业务路由不再 404"
+   },
+   {
+    "symptom": "requests 调 HTTPS 接口报 SSLError: [SSL: CERTIFICATE_VERIFY_FAILED] unable to get local issuer certificate，浏览器打开正常",
+    "cause": "requests 用 certifi 的 CA 包验证证书，不用系统证书库；公司代理/内网 CA 不在包里、精简镜像缺 ca-certificates、或 certifi 太旧都会验不过",
+    "fix": "更新 certifi 或在镜像里装 ca-certificates；内网/代理 CA 把根证书加进信任包并设 REQUESTS_CA_BUNDLE 指向它；不要用 verify=False 关验证",
+    "source": "Python requests SSL 排错实测《Fix 'SSL routines::certificate verify failed' in Python requests》",
+    "severity": "高",
+    "commands": "python -c \"import certifi; print(certifi.where())\"；openssl s_client -connect <域名>:443 -servername <域名> </dev/null 2>/dev/null | grep -E 'issuer|Verify return code'",
+    "verify": "不带 verify=False 调用接口返回正常状态码，换内网和公网接口都通",
+    "sourceUrl": "https://www.ferdousazad.com/blog/fix-ssl-certificate-verify-failed-python-requests"
+   },
+   {
+    "symptom": "异步代码没报错但活没干，日志只有 RuntimeWarning: coroutine 'save' was never awaited",
+    "cause": "调用 async def 函数只是创建协程对象，不 await 就不会执行，对象被回收时才警告；同步代码里直接调用、回调里传了 async 函数都常见",
+    "fix": "async 函数内部调用前加 await；同步入口用 asyncio.run(主协程())；要并发用 asyncio.create_task 并保留引用、最后 await 它",
+    "source": "Python 官方文档《Developing with asyncio》Detect never-awaited coroutines 章节",
+    "severity": "高",
+    "commands": "python -X tracemalloc=5 app.py（警告会带出协程创建位置）；grep -rn \"async def\" --include='*.py' . | head（对照调用处是否漏 await）",
+    "verify": "重跑无 never awaited 警告，且目标动作真实发生（数据落库/接口被调用）",
+    "sourceUrl": "https://docs.python.org/3/library/asyncio-dev.html"
+   },
+   {
+    "symptom": "Django 上线后全站 400，日志 DisallowedHost: Invalid HTTP_HOST header: '域名'. You may need to add it to ALLOWED_HOSTS",
+    "cause": "DEBUG=False 后 Django 只放行 ALLOWED_HOSTS 里的域名，本地 DEBUG=True 时 localhost 被自动放行所以没暴露；条目里写了 https:// 或带端口也匹配不上",
+    "fix": "把报错里的域名原样（不带协议和端口）加进 ALLOWED_HOSTS，www 和裸域都要加；不要用 ['*'] 图省事，会关掉 Host 头攻击防护",
+    "source": "Django 部署排错《Django 'DisallowedHost: Invalid HTTP_HOST Header': Fix》",
+    "severity": "高",
+    "commands": "python manage.py shell -c \"from django.conf import settings; print(settings.DEBUG, settings.ALLOWED_HOSTS)\"；python manage.py check --deploy",
+    "verify": "用正式域名访问返回 200，日志不再出现 DisallowedHost",
+    "sourceUrl": "https://tryrelia.com/blog/django-disallowedhost-invalid-http-host-header-fix"
+   },
+   {
+    "symptom": "Gunicorn 日志 [CRITICAL] WORKER TIMEOUT (pid:N)，慢接口返回 500/502",
+    "cause": "默认 sync worker 一次只处理一个请求，请求超过 --timeout（默认 30 秒）没心跳，主进程判定卡死并杀掉 worker；报表导出、调慢第三方接口最常见",
+    "fix": "先找慢请求：长任务挪到后台队列；等待型接口换 gthread worker 加线程；确需长请求再调大 --timeout 并保证反向代理超时更长",
+    "source": "Gunicorn 排错实测《[CRITICAL] WORKER TIMEOUT in Gunicorn: how to fix it》",
+    "severity": "高",
+    "commands": "journalctl -u <服务> | grep -E 'WORKER TIMEOUT|Error handling request' | tail；grep -rn \"timeout\\|worker-class\\|workers\" gunicorn.conf.py 启动脚本 2>/dev/null",
+    "verify": "复现原慢请求能完整返回，日志不再出现 WORKER TIMEOUT",
+    "sourceUrl": "https://livops.dev/en/guides/error-gunicorn-worker-timeout"
+   },
+   {
+    "symptom": "比较时间报 TypeError: can't compare offset-naive and offset-aware datetimes",
+    "cause": "一边时间带时区（如数据库 timestamptz、接口返回的 +00:00），一边不带（如 datetime.now()/utcnow()），Python 不知道裸时间是哪个时区，拒绝比较",
+    "fix": "全程用带时区时间：datetime.now(timezone.utc) 代替 utcnow()；已知是 UTC 的裸时间用 replace(tzinfo=timezone.utc) 标注，展示时再转本地时区",
+    "source": "Python 时间排错实测《TypeError: can't compare offset-naive and offset-aware datetimes》",
+    "severity": "中",
+    "commands": "grep -rn \"utcnow\\|datetime.now()\" --include='*.py' .（找裸时间来源）；python -c \"from datetime import datetime,timezone; print(datetime.now(timezone.utc))\"",
+    "verify": "原比较/排序代码不再抛 TypeError，跨时区用例（过期判断）结果正确",
+    "sourceUrl": "https://techbobby.com/cant-compare-offset-naive-and-offset-aware-datetimes-utcnow/"
+   },
+   {
+    "symptom": "Celery 任务发出去没人执行，worker 日志 Received unregistered task of type 'app.tasks.send_mail'，消息被丢弃",
+    "cause": "worker 没导入定义任务的模块（autodiscover 没配、任务不在 tasks.py、app 没加进 INSTALLED_APPS），或发任务的和 worker 跑的代码版本不一致、任务名对不上",
+    "fix": "确认 celery.py 里 app.autodiscover_tasks() 且任务模块能被发现；发任务与 worker 用同一份代码，改完重启 worker",
+    "source": "celery/celery GitHub Issue #9015《Received unregistered task of type》",
+    "severity": "高",
+    "commands": "celery -A <项目> inspect registered（看 worker 注册了哪些任务）；grep -rn \"autodiscover\" --include='*.py' .",
+    "verify": "inspect registered 列表里有该任务，重新发任务日志显示 received 且 succeeded",
+    "sourceUrl": "https://github.com/celery/celery/issues/9015"
+   },
+   {
+    "symptom": "接口返回数据时报 sqlalchemy.orm.exc.DetachedInstanceError: Instance <User> is not bound to a Session",
+    "cause": "ORM 对象在 session 关闭后才被读未加载的属性（懒加载关系或 commit 后被过期的字段），没有 session 就没法补查数据库",
+    "fix": "查询时用 selectinload/joinedload 预加载要用的关系；或在 session 内先转成 dict/Pydantic 再返回；API 场景可设 expire_on_commit=False",
+    "source": "SQLAlchemy 官方文档 ORM Exceptions《DetachedInstanceError》及排错实测",
+    "severity": "高",
+    "commands": "grep -rn \"expire_on_commit\\|sessionmaker\\|async_sessionmaker\" --include='*.py' .；grep -rn \"selectinload\\|joinedload\" --include='*.py' . | head",
+    "verify": "接口完整返回含关系字段的数据，连续请求不再报 DetachedInstanceError",
+    "sourceUrl": "https://docs.sqlalchemy.org/en/14/orm/exceptions.html"
+   },
+   {
+    "symptom": "pandas 改了筛选后的表，原表没变，还警告 SettingWithCopyWarning: A value is trying to be set on a copy of a slice",
+    "cause": "链式赋值 df[条件]['列']=值 先取出的可能是副本，改在副本上原表不动；pandas 3 的 Copy-on-Write 下链式赋值必然不生效",
+    "fix": "改原表用一步到位 df.loc[条件, '列'] = 值；要独立子表就显式 df[条件].copy() 再改",
+    "source": "pandas 官方文档《pandas.errors.SettingWithCopyWarning》与索引用户指南",
+    "severity": "中",
+    "commands": "python -c \"import pandas; print(pandas.__version__)\"；grep -rn \"\\]\\[.*\\] =\" --include='*.py' .（找链式赋值）",
+    "verify": "改完后打印原表确认值已更新，且不再出现 SettingWithCopyWarning",
+    "sourceUrl": "https://pandas.pydata.org/pandas-docs/version/1.5/reference/api/pandas.errors.SettingWithCopyWarning.html"
+   },
+   {
+    "symptom": "Windows 上多进程脚本报 RuntimeError: An attempt has been made to start a new process before the current process has finished its bootstrapping phase，Linux 上正常",
+    "cause": "Windows 没有 fork，子进程靠重新 import 主模块启动；建进程的代码写在模块顶层，子进程 import 时又执行一遍，无限套娃被拦截",
+    "fix": "把启动多进程的代码放进 if __name__ == '__main__': 保护块；打包成 exe 时在保护块第一行加 multiprocessing.freeze_support()",
+    "source": "PyTorch 官方文档 Windows FAQ《Multiprocessing error without if-clause protection》",
+    "severity": "中",
+    "commands": "grep -n \"__main__\\|Process(\\|Pool(\" 脚本.py（看建进程代码是否在保护块外）",
+    "verify": "Windows 上脚本跑完且子进程数量正常，不再报 bootstrapping 错误",
+    "sourceUrl": "https://docs.pytorch.org/docs/main/notes/windows.html"
+   },
+   {
+    "symptom": "pip install psycopg2 报 Error: pg_config executable not found，Failed building wheel for psycopg2",
+    "cause": "psycopg2 在 Linux/macOS 上要现场编译，需要 PostgreSQL 开发包提供的 pg_config 和头文件，精简镜像/新机器上没有",
+    "fix": "图省事换预编译包 psycopg2-binary（或新项目用 psycopg[binary]）；要源码版就在构建环境装 libpq-dev + gcc + python3-dev",
+    "source": "psycopg/psycopg2 GitHub Issue #684《Installing psycopg2-binary with Python:3.6.4-alpine doesn't work》",
+    "severity": "中",
+    "commands": "which pg_config；python -m pip --version；grep -n psycopg requirements.txt",
+    "verify": "pip install 成功且 python -c \"import psycopg2; print(psycopg2.__version__)\" 有输出",
+    "sourceUrl": "https://github.com/psycopg/psycopg2/issues/684"
+   },
+   {
+    "symptom": "本地跑得好好的，部署到服务器启动就 SyntaxError: invalid syntax，箭头指在 match 一行",
+    "cause": "代码用了新版本语法（match/case 需 3.10+、:= 需 3.8+、type 语句需 3.12+），服务器解释器版本更低，解析阶段就过不去",
+    "fix": "先查服务器实际解释器版本（注意 systemd/面板可能写死旧路径）；能升级就统一版本，不能就把新语法改写成兼容写法，并把版本要求写进部署文档",
+    "source": "DEV Community《Your bot dies with SyntaxError on the server: the Python version》",
+    "severity": "高",
+    "commands": "python3 --version；which -a python3 python；python3 -m py_compile 入口.py（只查语法不运行）",
+    "verify": "服务器上 py_compile 通过且服务正常启动，版本与本地一致或代码已兼容",
+    "sourceUrl": "https://dev.to/mamalubitlal/your-bot-dies-with-syntaxerror-on-the-server-the-python-version-2cl5"
+   },
+   {
+    "symptom": "脚本手动跑正常，放进 cron/systemd 定时就 FileNotFoundError: [Errno 2] No such file or directory: 'config.json'",
+    "cause": "相对路径按进程工作目录解析，手动运行时在项目目录，cron 默认在家目录、systemd 默认在 /，同一相对路径指向了别处",
+    "fix": "路径以脚本位置为锚：BASE_DIR = Path(__file__).resolve().parent，再拼 BASE_DIR/'config.json'；或在 cron/systemd 里显式 cd/WorkingDirectory 到项目目录",
+    "source": "Python 定时任务排错《Python script not running in cron? Fixes, in order》",
+    "severity": "中",
+    "commands": "crontab -l；systemctl cat <服务> | grep -i workingdirectory；python3 -c \"import os; print(os.getcwd())\"（在定时环境里打日志确认）",
+    "verify": "等一次定时触发或手动 systemctl start 后日志无 FileNotFoundError，输出文件落在预期目录",
+    "sourceUrl": "https://callables.app/blog/python-script-not-running-in-cron"
+   },
+   {
+    "symptom": "处理深层嵌套数据报 RecursionError: maximum recursion depth exceeded，堆栈同一行重复近千次",
+    "cause": "递归没有终止条件或每层没向终止条件靠近（无限递归）；或数据真的很深（深层树/链表）超过默认约 1000 层上限",
+    "fix": "先查终止条件是否可达（用小输入试）；真深就改循环+显式栈；确需递归再适度调 sys.setrecursionlimit 并在目标平台实测，别无脑调大防栈溢出崩溃",
+    "source": "Python 递归排错实测《RecursionError: Maximum Recursion Depth Exceeded in Python》",
+    "severity": "中",
+    "commands": "python3 -c \"import sys; print(sys.getrecursionlimit())\"；grep -rn \"setrecursionlimit\" --include='*.py' .",
+    "verify": "用最大深度真实数据跑通不报错，小输入结果与改前一致",
+    "sourceUrl": "https://learn.larely.com/coding/python-recursionerror-maximum-recursion-depth/"
+   },
+   {
+    "symptom": "requests 偶发 ConnectionError: ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))，重试又好了",
+    "cause": "复用了已被服务端/代理按空闲超时关掉的 keep-alive 连接，发请求时对方直接 RST；服务端重启、限流封 IP 也会重置",
+    "fix": "幂等请求（GET/PUT/DELETE）失败自动重试一次并换新连接；调小连接池空闲复用；POST 等非幂等请求重试前先确认服务端是否已执行",
+    "source": "psf/requests GitHub Issue #4937《Connection reset by peer when sending POST》",
+    "severity": "中",
+    "commands": "curl -v <接口地址> -o /dev/null（看连接是否被重置）；grep -rn \"Session()\\|HTTPAdapter\\|max_retries\" --include='*.py' . | head",
+    "verify": "长时间/高频调用下不再因连接重置中断，日志里重试后成功",
+    "sourceUrl": "https://github.com/psf/requests/issues/4937"
+   },
+   {
+    "symptom": "前端调 FastAPI 接口被浏览器拦：blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present，curl 调却正常",
+    "cause": "前后端不同源（协议/域名/端口任一不同）时浏览器要查跨域许可，FastAPI 默认不发 CORS 头；带 Authorization/JSON 的请求还会先发 OPTIONS 预检",
+    "fix": "加 CORSMiddleware 并在 allow_origins 写前端的准确源（不带路径和尾斜杠）；带 cookie/凭证时不能用 * 通配；确保中间件在最外层、预检不被鉴权拦",
+    "source": "FastAPI CORS 排错实测《FastAPI CORSMiddleware allow_origins: fix blocked by CORS policy》",
+    "severity": "中",
+    "commands": "curl -i -X OPTIONS <接口> -H \"Origin: http://localhost:5173\" -H \"Access-Control-Request-Method: POST\"（看预检响应头）；grep -rn CORSMiddleware --include='*.py' .",
+    "verify": "浏览器里前端请求成功，预检 OPTIONS 返回 200 且带 Access-Control-Allow-Origin",
+    "sourceUrl": "https://www.errcodex.com/config/fastapi/cors-middleware-allow-origins/"
+   },
+   {
+    "symptom": "升级依赖后启动报 PydanticImportError: `BaseSettings` has been moved to the `pydantic-settings` package",
+    "cause": "Pydantic v2 把 BaseSettings 拆到独立包 pydantic-settings，v1 写法 from pydantic import BaseSettings 在 v2 直接导入失败；requirements 没锁版本时新环境装到 v2 就爆",
+    "fix": "装 pydantic-settings 并改 from pydantic_settings import BaseSettings, SettingsConfigDict，class Config 改 model_config；依赖锁版本防再次漂移",
+    "source": "Pydantic 官方迁移文档《Migration》BaseSettings has moved to pydantic-settings 章节",
+    "severity": "高",
+    "commands": "python -m pip show pydantic pydantic-settings | grep -E 'Name|Version'；grep -rn \"from pydantic import.*BaseSettings\" --include='*.py' .",
+    "verify": "服务正常启动且配置从环境变量/.env 正确读入",
+    "sourceUrl": "https://pydantic.dev/docs/validation/2.1/get-started/migration/"
+   },
+   {
+    "symptom": "import pandas 报 ValueError: numpy.dtype size changed, may indicate binary incompatibility. Expected 96 from C header, got 88 from PyObject",
+    "cause": "编译好的扩展包（旧 pandas 等）是按 NumPy 1.x 的 C 接口编的，运行环境装了 NumPy 2.x，二进制接口对不上；pip 解析出不兼容组合时常见",
+    "fix": "升级出问题的包到支持 NumPy 2 的版本；暂时升不了就把 numpy 锁到 <2 并重装对应包；版本组合写进 requirements 锁死",
+    "source": "numpy/numpy GitHub Issue #26710《NumPy 2.0.0 causes binary compatibility issues with numpy.dtype for pandas》及 NumPy 官方 Troubleshooting",
+    "severity": "高",
+    "commands": "python -m pip list | grep -iE 'numpy|pandas|scipy|scikit'；python -c \"import numpy; print(numpy.__version__)\"",
+    "verify": "import pandas 及业务脚本正常运行，pip check 无冲突",
+    "sourceUrl": "https://github.com/numpy/numpy/issues/26710"
+   },
+   {
+    "symptom": "合并分支后 migrate 报 CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph",
+    "cause": "两个分支各从同一个父迁移生成了新迁移，合并后迁移图出现两个末端，Django 不敢替你决定先后顺序",
+    "fix": "在仓库里处理不要在服务器上改：都没在共享库执行过就把一个改成依赖另一个并重编号；已执行过就 python manage.py makemigrations --merge 生成合并迁移，审查两边是否改了同一字段后提交",
+    "source": "Django 迁移冲突排错《Fix \\\"Conflicting migrations detected\\\" in Django》",
+    "severity": "高",
+    "commands": "python manage.py showmigrations <app>；python manage.py makemigrations --check --dry-run；git log --oneline -- <app>/migrations | head",
+    "verify": "migrate 正常执行，makemigrations --check 输出 No changes detected",
+    "sourceUrl": "https://www.django-deployment.com/fix-issues/fix-django-conflicting-migrations-multiple-leaf-nodes/"
+   },
+   {
+    "symptom": "aiohttp 程序退出/测试时刷 ResourceWarning: Unclosed client session、Unclosed connector，连接数越跑越多",
+    "cause": "ClientSession 创建后没关闭就被回收，连接池里的 socket 泄漏；在每个请求里新建 session 又不关，泄漏更快",
+    "fix": "短任务用 async with aiohttp.ClientSession() as session:；长服务在启动时建一个全局 session、停机时 await session.close()，不要在请求处理里反复建",
+    "source": "aio-libs/aiohttp GitHub Issue #4779《ResourceWarning when accessing response content》及 Unclosed client session 排错",
+    "severity": "中",
+    "commands": "python -W always::ResourceWarning -X tracemalloc=5 app.py（定位 session 创建位置）；grep -rn ClientSession --include='*.py' .",
+    "verify": "程序退出和测试结束不再出现 Unclosed client session 警告，连接数稳定",
+    "sourceUrl": "https://github.com/aio-libs/aiohttp/issues/4779"
+   },
+   {
+    "symptom": "Windows 定时任务里脚本一打印 ✅ 就崩：UnicodeEncodeError: 'gbk' codec can't encode character '\\u2705'，手动在 cmd 里跑却正常",
+    "cause": "前台控制台走 UTF-8，输出重定向到文件/管道后 Python 改用系统 ANSI 代码页 cp936（GBK），emoji 和特殊符号不在 GBK 字符集里编不出去",
+    "fix": "入口把标准输出固定 UTF-8：sys.stdout.reconfigure(encoding='utf-8', errors='replace')，或启动时设环境变量 PYTHONUTF8=1；写日志文件显式 encoding='utf-8'",
+    "source": "CSDN 实测复盘《Python 在定时任务里输出 emoji，UnicodeEncodeError 从哪来》",
+    "severity": "中",
+    "commands": "python -c \"import sys; print(sys.stdout.encoding, sys.stderr.encoding)\"（要在失败的定时/重定向环境里跑）；grep -rn \"reconfigure\\|PYTHONUTF8\" --include='*.py' . *.bat 2>/dev/null",
+    "verify": "定时任务重定向日志里 emoji 正常显示，脚本完整跑完不崩",
+    "sourceUrl": "https://blog.csdn.net/Sakura_j_h_/article/details/168602333"
    }
   ]
  },
@@ -3514,6 +3824,196 @@
     "severity": "高",
     "commands": "docker ps；docker logs <worker容器>",
     "verify": "投递一条测试任务被消费完成"
+   },
+   {
+    "cause": "APP_KEY 是空的。克隆下来的项目只有 .env.example 没有 .env，或配置缓存是在没设 APP_KEY 时构建的，把空钥匙焊死在缓存里；cookie 和 session 都要靠这把钥匙加密，所以每个页面都挂。",
+    "commands": "grep -c '^APP_KEY=base64:' .env（0 就是没钥匙）；ls -l bootstrap/cache/config.php（有缓存先怀疑它）；php artisan config:show app.key | head -c 20（看实际加载值）",
+    "fix": "新项目 cp .env.example .env 后 php artisan key:generate；线上已有数据时不要新生成（旧加密数据解不开、用户全被登出），从密钥库恢复原钥匙；改完重建配置缓存 config:clear 再 config:cache。容器里用 key:generate --show 把钥匙存进环境变量/密钥库，不要写进镜像。",
+    "severity": "高",
+    "source": "Laravel 错误实测文《No application encryption key has been specified》lampwick.dev",
+    "sourceUrl": "https://lampwick.dev/errors/no-application-encryption-key/",
+    "symptom": "Laravel 全站 500：MissingAppKeyException: No application encryption key has been specified",
+    "verify": "curl -i 首页返回 200 不再 500；登录后刷新页面 session 不掉；日志不再刷 MissingAppKeyException。"
+   },
+   {
+    "cause": "PHP 进程（www-data 等）写不进 storage/logs。常见是 root 的 cron 或 artisan 先创建了当天的日志文件，属主是 root，web 进程追加不进去；它盖住了真正的报错，日志还是空的。",
+    "commands": "ls -la storage/logs/（看日志文件属主）；ps aux | grep php-fpm（确认 worker 用户）；namei -l storage/logs/laravel.log（逐层看权限）",
+    "fix": "把 storage 和 bootstrap/cache 的属主/组改成 PHP-FPM 运行用户，目录 775、文件 664 并加 setgid 让新文件继承组；cron、队列、artisan 不要用 root 跑，统一用 web 用户。不要 chmod 777 糊弄。",
+    "severity": "高",
+    "source": "实测排查文《laravel.log: Permission denied - the cause and the proper fix》derristy.com",
+    "sourceUrl": "https://derristy.com/en/blog/laravel-log-permission-denied",
+    "symptom": "Laravel 500 且真错误看不到：The stream or file \"storage/logs/laravel.log\" could not be opened in append mode: Permission denied",
+    "verify": "故意触发一个错误，laravel.log 里能写进新记录且页面报的是真错误；第二天新日志文件生成后站点仍正常。"
+   },
+   {
+    "cause": "前端没构建。public/build 在 .gitignore 里，git 拉代码部署不会带上它；本地跑过 npm run dev/build 所以没事，服务器上没人执行构建，@vite 找不到清单文件。",
+    "commands": "ls -la public/build/manifest.json public/hot 2>&1；grep -rn '@vite' resources/views | head；node -v（确认服务器有没有 Node）",
+    "fix": "部署流程加 npm ci && npm run build（Docker 用 Node 阶段构建后 COPY public/build 进 PHP 镜像）；没 Node 的虚拟主机本地构建后上传 public/build；顺手删掉误传到服务器的 public/hot。",
+    "severity": "中",
+    "source": "部署实测文《Laravel \"Vite manifest not found\" on deploy: causes and fix》ethiodeploy.com",
+    "sourceUrl": "https://ethiodeploy.com/blog/errors/laravel-vite-manifest-not-found",
+    "symptom": "部署后 Laravel 页面 500：ViteManifestNotFoundException: Vite manifest not found at: public/build/manifest.json",
+    "verify": "manifest.json 存在且页面返回 200，浏览器里 CSS/JS 带哈希文件名正常加载，无 404。"
+   },
+   {
+    "cause": "表单里的 _token 和 session 里的对不上。最常见不是少写 @csrf，而是 session cookie 没被浏览器带回来：反代没信任 HTTPS 导致表单提交到 http、SESSION_DOMAIN/SESSION_SECURE_COOKIE 配错，或多台服务器 session 各存各的。",
+    "commands": "curl -si 首页 | grep -i 'set-cookie'（看 session cookie 有没有发）；grep -E 'SESSION_(DOMAIN|SECURE|DRIVER)' .env；php artisan route:list --path=login",
+    "fix": "表单加 @csrf、AJAX 带 X-CSRF-TOKEN 头；反代场景配置信任代理；核对 SESSION_DOMAIN 与域名一致、HTTPS 站才开 SECURE_COOKIE；多机部署 session 改存数据库/Redis 共享；支付回调等第三方 POST 单独豁免 CSRF。",
+    "severity": "高",
+    "source": "实测排查文《419 Page Expired in Laravel: CSRF token mismatch fix》livops.dev",
+    "sourceUrl": "https://livops.dev/en/guides/error-laravel-419-page-expired",
+    "symptom": "Laravel 提交表单报 419 Page Expired（CSRF token mismatch），登录都登不上",
+    "verify": "用 curl 带 cookie jar 走一遍 GET 表单→POST 提交返回 302 而非 419；浏览器登录、提交表单均正常。"
+   },
+   {
+    "cause": "单个 PHP 进程把 memory_limit（默认 128M）吃满了：Model::all() 一次载入整表、file_get_contents 读大文件、循环里数组只加不放。报错行只是压垮骆驼的最后一根稻草，内存多半在更早处涨起来的。",
+    "commands": "php -i | grep memory_limit（CLI 值）；grep -rn '::all()\\|->get()' app/Http/Controllers | head；tail -n 50 storage/logs/laravel.log | grep -i exhausted",
+    "fix": "先改代码：查询分批 chunk/游标、文件逐行读、生成器流式输出；确实需要大内存的任务挪到队列或命令行。临时调大只调出事的那个运行环境（FPM pool 的 php_admin_value），不要 web 全局 -1。",
+    "severity": "高",
+    "source": "DEV Community 实测文《PHP Allowed Memory Size Exhausted: Causes and Fixes》",
+    "sourceUrl": "https://dev.to/devtalk94/php-allowed-memory-size-exhausted-causes-and-fixes-26na",
+    "symptom": "导出/报表页 Fatal error: Allowed memory size of 134217728 bytes exhausted (tried to allocate ...)",
+    "verify": "同一导出在数据量翻倍时仍能完成，memory_get_peak_usage 峰值明显下降且不再报 exhausted。"
+   },
+   {
+    "cause": "方括号里就是诊断：只有类名没命名空间，说明路由用了 Laravel 8 前的老字符串写法 'UserController@index' 或漏了 use 导入，框架去找全局类；全名对但找不到，多半文件名大小写与类名不一致（Windows 能跑、Linux 上线挂）或命名空间与目录对不上。",
+    "commands": "grep -rn \"'.*Controller@\" routes/；composer dump-autoload -o 2>&1 | grep -i 'does not comply'；ls app/Http/Controllers/（对大小写）",
+    "fix": "路由改数组写法 [UserController::class,'index'] 并补 use 导入；核对文件路径、文件名大小写、namespace 三者一致；改完 composer dump-autoload -o，它会点名不符合 PSR-4 的类；中间件别名没注册的去 bootstrap/app.php 注册。",
+    "severity": "中",
+    "source": "GitHub laravel/framework Issue #42156 及 DEV 排查文《The 5-Minute Fix for Laravel's Target Class Does Not Exist》",
+    "sourceUrl": "https://github.com/laravel/framework/issues/42156",
+    "symptom": "Laravel 500：BindingResolutionException: Target class [UserController] does not exist，文件明明在",
+    "verify": "php artisan route:list 不再报错，该路由 curl 返回 200；在 Linux 容器里同样通过。"
+   },
+   {
+    "cause": "脚本跑超过 max_execution_time（web 默认 30 秒）被 PHP 掐了：死循环、逐行查库的 N+1、把分钟级导入塞在一次网页请求里。注意和 504 分清：504 是 nginx 先不等了，调 PHP 限额没用。",
+    "commands": "php -i | grep max_execution_time；grep -rn 'set_time_limit' app/ | head；tail -n 30 /var/log/nginx/error.log | grep -i 'timed out'",
+    "fix": "先找慢点（给可疑段落打耗时日志、慢查询加索引、外部调用设超时）；长活挪队列/命令行分批跑；确实要加时，只给这个脚本 set_time_limit，并同步 nginx fastcgi_read_timeout 与 FPM request_terminate_timeout，三处时钟对齐。",
+    "severity": "中",
+    "source": "实测排查文《Maximum execution time exceeded》ranetrace.com",
+    "sourceUrl": "https://ranetrace.com/error-guides/php-maximum-execution-time-exceeded",
+    "symptom": "导入数据时 Fatal error: Maximum execution time of 30 seconds exceeded",
+    "verify": "导入在限额内完成或转入队列后有进度反馈；日志不再出现 Maximum execution time，页面不 504。"
+   },
+   {
+    "cause": "nginx 等 PHP-FPM 回话等满了 fastcgi_read_timeout 默认 60 秒就放弃，PHP 那边可能还在跑。根源是接口本身慢（慢查询、外部 API 无超时），调大超时只是止痛。",
+    "commands": "grep 'upstream timed out' /var/log/nginx/error.log | tail -n 3；nginx -T | grep -E 'fastcgi_(read|pass)'；time curl -s -o /dev/null -w '%{time_total}\\n' 慢接口地址",
+    "fix": "先治慢：查慢查询、给外部调用设超时、重活异步化；确属有界慢活（如大导出）只给该 location 调大 fastcgi_read_timeout，并同步 PHP max_execution_time 与 FPM request_terminate_timeout，nginx 的值略大于 PHP 的，避免变 502。",
+    "severity": "高",
+    "source": "Linuxize 教程《Fix 504 Gateway Timeout Error in Nginx》（含 PHP-FPM 段）",
+    "sourceUrl": "https://linuxize.com/post/fix-504-gateway-timeout-error-in-nginx/",
+    "symptom": "慢接口整 60 秒后 504 Gateway Time-out，nginx 日志 upstream timed out while reading response header from upstream",
+    "verify": "慢接口在新限额内返回 200，nginx 日志不再新增 upstream timed out；普通页面仍快速失败不被拖住。"
+   },
+   {
+    "cause": "在 header()/setcookie()/session_start() 之前已经有字节输出了：被包含文件 ?> 后多余空行、<?php 前有空格、文件带 UTF-8 BOM、或调试 echo/var_dump 没删。本地 output_buffering 开着会掩盖，上线就爆。",
+    "commands": "head -c3 出事文件 | xxd（ef bb bf 就是 BOM）；grep -rn 'var_dump\\|print_r' app/ public/ | head；php -d output_buffering=0 -l 出事文件",
+    "fix": "看警告括号里 output started at 的文件行号，那才是祸首；纯 PHP 文件删掉结尾 ?>；去掉 BOM；跳转、cookie、session 逻辑全部挪到输出之前，header 跳转后立刻 exit。不要靠 ob_start 糊弄。",
+    "severity": "中",
+    "source": "实测排查文《Fixing Cannot modify header information - headers already sent in PHP》sunshinephp.com",
+    "sourceUrl": "https://sunshinephp.com/guides/headers-already-sent/",
+    "symptom": "跳转/登录失效并报 Warning: Cannot modify header information - headers already sent by (output started at config.php:4)",
+    "verify": "curl -si 登录页能看到 302 和 Location 头，页面无 Warning；关掉 output_buffering 测试同样正常。"
+   },
+   {
+    "cause": "PDO 本体在，但对应数据库的驱动扩展没装/没启用：MySQL 要 pdo_mysql。官方 php 镜像默认不带 pdo_mysql/pdo_pgsql；也常见 CLI 有驱动、FPM 没有（两份 php.ini），命令行 migrate 成功、网站挂。",
+    "commands": "php -m | grep -i pdo；php -r 'print_r(PDO::getAvailableDrivers());'；php --ini（确认改的是哪份 ini）",
+    "fix": "按出事 PHP 的版本装驱动：Ubuntu 装 php8.x-mysql 后重启对应 FPM；Docker 在 Dockerfile 里 docker-php-ext-install pdo_mysql 并重建镜像（重启容器没用）；Windows 去掉 php.ini 里 ;extension=pdo_mysql 的分号。",
+    "severity": "高",
+    "source": "实测排查文《Fix PDOException Could Not Find Driver in Laravel Apps》laravelhacks.dev",
+    "sourceUrl": "https://laravelhacks.dev/library/pdoexception-could-not-find-driver",
+    "symptom": "连数据库报 PDOException: could not find driver（Connection: mysql），账号密码都没机会验",
+    "verify": "PDO::getAvailableDrivers() 含 mysql，php artisan migrate 或页面查库成功，不再报 could not find driver。"
+   },
+   {
+    "cause": "模板路径按约定拼（应用/控制器/操作），文件不在它找的位置：文件名大小写对不上（Linux 区分 Index.html 与 index.html）、单应用切多应用后模板没挪到 app/应用名/view 下、TP6/8 没装 think-view、或布局文件路径是相对的在异常页里找不到。",
+    "commands": "ls -la view/ app/*/view/ 2>/dev/null；find . -iname 'layout.html'；grep -rn 'view_path\\|layout' config/ | head",
+    "fix": "照报错里的绝对路径去核对文件在不在；统一文件名大小写；多应用把模板挪到对应目录；composer require topthink/think-view；自定义 404 模板加 {__NOLAYOUT__} 免布局；清 runtime/temp 编译缓存。",
+    "severity": "中",
+    "source": "博客园实战帖《关于thinkphp5手动抛出Http异常时自定义404页面报错的问题》",
+    "sourceUrl": "https://www.cnblogs.com/zmdcomeon/p/10647947.html",
+    "symptom": "ThinkPHP 页面报错 TemplateNotFoundException: template not exists:view/layout.html，本地 Windows 正常上线挂",
+    "verify": "该页面和自定义 404 页在 Linux 上都正常渲染，runtime/log 不再刷 template not exists。"
+   },
+   {
+    "cause": "runtime 目录对 PHP-FPM 运行用户不可写：日志、缓存、模板编译都往里写，写不进去启动就挂，而且日志本身也写不进去，形成看不到原因的黑匣子。常见于 root 上传代码、目录属主是 root。",
+    "commands": "ps aux | grep php-fpm（看 worker 用户）；ls -ld runtime runtime/log；sudo -u www-data touch runtime/log/test.log && echo writable",
+    "fix": "把 runtime 属主改成 FPM 运行用户（www/www-data），目录 755、文件 644，不要整站 777；清 runtime/cache 与 runtime/temp 旧产物；若报 open_basedir restriction，去 php.ini 把站点目录加进 open_basedir。",
+    "severity": "高",
+    "source": "CSDN 实战文《ThinkPHP 6 框架安装、路由配置与上线排查实战》runtime 不可写段",
+    "sourceUrl": "https://blog.csdn.net/weixin_33824385/article/details/168761935",
+    "symptom": "ThinkPHP 上线整站 500/白屏，runtime/log 里连日志都没有",
+    "verify": "首页返回 200，runtime/log 能生成新日志；故意触发错误能在日志里看到记录。"
+   },
+   {
+    "cause": "包依赖的 PHP 扩展在当前 PHP 里没装，Composer 把扩展当平台包检查，缺了就拒绝安装。注意它查的是运行 Composer 的那个 PHP，和网站 FPM 可能不是同一个。",
+    "commands": "composer check-platform-reqs（列出缺哪个）；php -m | grep -i gd；php --ini",
+    "fix": "按提示装对应版本扩展（如 apt install php8.4-gd，Docker 用 install-php-extensions 或 docker-php-ext-install）并重启 FPM；不要用 --ignore-platform-reqs 硬装，那会把报错推迟到用户访问图片功能时变成 undefined function。仅当构建机与运行机不同且运行机有扩展时才可忽略单个 ext。",
+    "severity": "中",
+    "source": "GitHub composer/composer Issue #10938（ext-gd 缺失原文）",
+    "sourceUrl": "https://github.com/composer/composer/issues/10938",
+    "symptom": "Composer 装包失败：Your requirements could not be resolved... requires ext-gd * -> it is missing from your system",
+    "verify": "composer install 完整通过，php -m 能看到该扩展，相关功能页（如生成验证码/缩略图）正常。"
+   },
+   {
+    "cause": "证书链验不过：对方服务器没发中间证书（最常见），或本机 CA 证书包太旧/镜像里没装 ca-certificates，或公司代理换了证书而本机不信任它的根。浏览器能开不代表没问题，浏览器会自己补链。",
+    "commands": "openssl s_client -connect api.example.com:443 -servername api.example.com </dev/null 2>/dev/null | grep -E 'Verify return|^[0-9] s:'；php -i | grep -i cainfo；curl -v https://api.example.com/ -o /dev/null 2>&1 | grep -i cafile",
+    "fix": "先分清是谁的问题：openssl s_client 看对方发了几张证书，只发一张是对方配置问题找对方补全链；链完整是本机问题，更新 ca-certificates，私有 CA 把根证书加进系统信任库或给 curl.cainfo 指定。禁止关 CURLOPT_SSL_VERIFYPEER 上线。",
+    "severity": "高",
+    "source": "实测排查文《curl (60) unable to get local issuer certificate: causes and fixes》derristy.com",
+    "sourceUrl": "https://derristy.com/en/blog/curl-60-ssl-certificate-problem",
+    "symptom": "PHP 调第三方 API 报 cURL error 60: SSL certificate problem: unable to get local issuer certificate",
+    "verify": "不关校验的情况下接口返回 200，openssl 验证结果为 ok；代码里搜不到 VERIFYPEER=false。"
+   },
+   {
+    "cause": "php.ini 里 extension= 指向的 .so 要么不存在（扩展没装给这个 PHP 版本），要么是给别的 PHP 版本/线程模式编译的，符号对不上。PHP 会带着警告继续跑，但该扩展等于没装，后面就是 Class not found。",
+    "commands": "php --ini；php -i | grep extension_dir；grep -rn 'extension=.*redis' /etc/php/ 2>/dev/null；php -m 2>&1 | head",
+    "fix": "先 php --ini 找到是哪份配置、grep 出事扩展名；装与当前 PHP 版本匹配的扩展包或删掉/注释残留的 extension= 行；多版本共存时确认 FPM 和 CLI 用的是同一套。改完重启 FPM。",
+    "severity": "中",
+    "source": "实测排查文《PHP startup unable to load dynamic library: fix it》mdmhost.com",
+    "sourceUrl": "https://www.mdmhost.com/guides/php-startup-unable-to-load-dynamic-library",
+    "symptom": "PHP 启动刷警告：PHP Startup: Unable to load dynamic library 'redis.so' ... undefined symbol / No such file",
+    "verify": "php -v / php -m 输出无 Startup 警告，该扩展出现在 php -m 列表里，网站日志不再刷警告。"
+   },
+   {
+    "cause": "auth 中间件要把访客重定向到名为 login 的路由，但应用里没有这个名字的路由（没装脚手架、删了认证文件、或登录路由叫 user.login）。API 场景常是客户端没带 Accept: application/json，被当浏览器处理。",
+    "commands": "php artisan route:list --name=login；curl -si 后台地址 | head -n 5；curl -si -H 'Accept: application/json' api地址 | head -n 5",
+    "fix": "给登录路由加 ->name('login')，或在 bootstrap/app.php 用 redirectGuestsTo 改访客去向；纯 API 让客户端带 Accept: application/json 拿 401，服务端也可对 api/* 返回 null 不重定向。",
+    "severity": "中",
+    "source": "实测排查文《Laravel: Route [login] not defined》laravelservices.com",
+    "sourceUrl": "https://www.laravelservices.com/fixes/route-login-not-defined",
+    "symptom": "未登录访问后台直接 500：RouteNotFoundException: Route [login] not defined",
+    "verify": "未登录访问后台 302 跳登录页而非 500；API 无 token 返回 401 JSON。"
+   },
+   {
+    "cause": "public/storage 软链接缺失或指错：链接在 .gitignore 里，每台新服务器都要重建；也常见 public/storage 是个真目录（拷贝时跟随了链接），新图写进 storage、服务器读旧目录；Docker 里 nginx 容器看不到 PHP 容器里的链接目标。",
+    "commands": "ls -l public/storage（看是不是链接、指向哪）；ls storage/app/public | head；curl -si 图片URL | head -n 3",
+    "fix": "php artisan storage:link 重建（真目录先移走对比再建链）；部署脚本里固定这一步；nginx 与 PHP 分容器时把 storage/app/public 同路径挂给 nginx；APP_URL 要与真实域名一致。",
+    "severity": "中",
+    "source": "实测排查文《Fix Laravel Storage Link Images Returning 404 in Production》zeroexp.dev",
+    "sourceUrl": "https://zeroexp.dev/library/laravel-storage-link-404",
+    "symptom": "Laravel 上传成功的图片浏览器 404，文件明明在 storage/app/public 里",
+    "verify": "图片 URL 返回 200，新上传的图片立刻能打开，链接指向当前项目的 storage/app/public。"
+   },
+   {
+    "cause": "线上跑过 config:cache，配置被冻进 bootstrap/cache/config.php，框架不再读 .env；config 目录外直接调 env() 拿不到值。队列 worker 还握着启动时的旧配置。",
+    "commands": "ls -l bootstrap/cache/config.php；grep -rn \"env(\" app/ routes/ | grep -v config | head；php artisan config:show services | head",
+    "fix": "改完 .env 必须重跑 php artisan config:cache（或先 config:clear）；env() 只许写在 config/*.php 里，业务代码一律 config() 读；部署后 php artisan queue:restart 让 worker 换新配置。",
+    "severity": "高",
+    "source": "实测文《Laravel .env Changes Not Working After Deploy? The Fix》captaincode.tech",
+    "sourceUrl": "https://captaincode.tech/en/blog/laravel-env-changes-not-working-config-cache",
+    "symptom": "改了 .env 不生效，env('STRIPE_KEY') 在控制器里返回 null，本地却正常",
+    "verify": "改 .env 后重建缓存，新值在页面/接口里生效；代码里 config 目录外无 env() 调用。"
+   },
+   {
+    "cause": "命名空间与目录对不上：多应用要求 app/应用名/controller/Index.php 对应 namespace app\\admin\\controller，目录大小写（Controller vs controller）在 Linux 上是两回事；或改了 composer.json 的 autoload 没重新 dump，多应用扩展 think-multi-app 没装。",
+    "commands": "ls app/admin/controller/；grep -rn '^namespace' app/admin/controller/Index.php；composer dump-autoload -o 2>&1 | tail -n 5；php think route:list | head",
+    "fix": "核对文件路径、目录大小写、namespace 三者逐段一致；composer require topthink/think-multi-app（如未装）；composer dump-autoload -o 重建映射；清 runtime 缓存。",
+    "severity": "中",
+    "source": "实战文《Gemini + ThinkPHP Multi-App: Fixing Namespace Conflicts》code120.cn",
+    "sourceUrl": "https://www.code120.cn/article-733?lang=en",
+    "symptom": "ThinkPHP 多应用上线报 Class not found: app\\admin\\controller\\Index，本地 Windows 好好的",
+    "verify": "后台入口在 Linux 上返回 200，php think route:list 不再报 Class not found。"
    }
   ]
  },
@@ -4088,6 +4588,196 @@
     "severity": "中",
     "commands": "go mod verify；go env GOPROXY GOSUMDB；go clean -modcache 后 go mod download",
     "verify": "verify 输出 all modules verified"
+   },
+   {
+    "cause": "append 不是原子操作：读长度、写元素、更新长度三步会被别的 goroutine 打断，后写的覆盖先写的，结果静默丢失，不像 map 那样直接崩",
+    "commands": "go test -race ./... 2>&1 | head -60；grep -rn 'append(' --include='*.go' . | grep -v _test",
+    "fix": "收集结果加 sync.Mutex 包住 append，或每 goroutine 写自己的下标位置再合并，或用 channel 汇总到单 goroutine",
+    "severity": "高",
+    "source": "真实 Go 并发 bug 研究汇总《Concurrency Bugs: Races and Deadlocks in Real Go Code》（Docker/K8s/etcd 等项目 171 个已修 bug 分类）",
+    "sourceUrl": "https://university.kurz.fyi/go-concepts/concurrency-bugs-races-and-deadlocks",
+    "symptom": "并发收集结果条数随机少几条，-race 报 WARNING: DATA RACE（多个 goroutine 同时 append 同一切片）",
+    "verify": "go test -race 全绿且并发压测结果条数恒等于任务数"
+   },
+   {
+    "cause": "WriteTimeout 从读完请求头就开始计时，包含 handler 执行时间；到期只断连接不取消 handler，查库等活还在后台烧资源，客户端只看到连接被掐",
+    "commands": "grep -rn 'WriteTimeout\\|ReadTimeout' --include='*.go' .；curl -sv --max-time 30 http://127.0.0.1:8080/慢接口 -o /dev/null",
+    "fix": "WriteTimeout 按最慢合法接口留足余量或只给流式接口单独放宽；业务超时改用 context.WithTimeout 传给查库/下游调用，让活真停下来",
+    "severity": "高",
+    "source": "Go HTTP 超时实测文《HTTP Server Timeouts in Go and What Each One Does》",
+    "sourceUrl": "https://gohacks.dev/library/go-http-server-timeouts",
+    "symptom": "慢接口客户端收到 EOF/connection reset，服务端 handler 却还在跑，日志无完整响应（http.Server WriteTimeout 触发）",
+    "verify": "慢接口在超时内返回完整响应，超时请求 handler 日志显示 context 已取消且不再继续查库"
+   },
+   {
+    "cause": "文件描述符（fd）用完了：每条连接、每个打开的文件都占一个 fd，泄漏（文件/连接没关）或上限太低都会顶满，错误只在 accept 处冒头",
+    "commands": "ls -l /proc/$(pgrep -f 你的程序名 | head -1)/fd | wc -l；ls -l /proc/$(pgrep -f 你的程序名 | head -1)/fd | awk '{print $NF}' | sort | uniq -c | sort -rn | head；grep 'Max open files' /proc/$(pgrep -f 你的程序名 | head -1)/limits",
+    "fix": "先按 fd 指向分类找泄漏源并补 Close；确认是真流量再调高 systemd LimitNOFILE/容器 --ulimit nofile，不要只调大掩盖泄漏",
+    "severity": "高",
+    "source": "生产排障文《Fixing \"too many open files\" in a Go API under load》",
+    "sourceUrl": "https://www.ferdousazad.com/blog/go-too-many-open-files-emfile-fix",
+    "symptom": "高并发下 accept4: too many open files，进程还活着但接不了新连接，CPU 却很闲",
+    "verify": "压测到原流量 fd 数稳定不爬升，日志不再出现 accept4 too many open files"
+   },
+   {
+    "cause": "精简镜像里没有 CA 根证书包，Go 找不到可信根来验证对方证书；也可能是对方只发了叶子证书没发中间证书，或用了私有 CA",
+    "commands": "docker exec <容器> ls -l /etc/ssl/certs/；openssl s_client -connect 目标域名:443 -servername 目标域名 -showcerts </dev/null 2>/dev/null | grep -E '^[si]:'",
+    "fix": "Dockerfile 从构建阶段 COPY ca-certificates.crt 进镜像，或装 ca-certificates 包；私有 CA 把根证书加进信任池/设 SSL_CERT_FILE，不要用 InsecureSkipVerify 糊过去",
+    "severity": "高",
+    "source": "排障文《x509: certificate signed by unknown authority: causes and fixes》",
+    "sourceUrl": "https://gregale.dev/articles/x509-certificate-signed-by-unknown-authority",
+    "symptom": "本机调 HTTPS 接口正常，进 scratch/distroless 容器报 x509: certificate signed by unknown authority",
+    "verify": "容器内同一 HTTPS 请求返回 200，且代码里没有 InsecureSkipVerify: true"
+   },
+   {
+    "cause": "channel 所有权不清：接收方或多个发送方之一提前 close，其余发送方再发就 panic；关停时生产者还没停就关队列也是同款",
+    "commands": "grep -rn 'close(' --include='*.go' . | grep -v _test；go test -race -run TestWorker -count=20 ./...",
+    "fix": "定死规矩：只有发送方能关、多发送方用 WaitGroup 等全部发完由专人关一次；想通知停产用单独 done channel/context，不要关数据 channel",
+    "severity": "高",
+    "source": "Go 并发排障文《Stop the Go Panic From a Send on Closed Channel》",
+    "sourceUrl": "https://gohacks.dev/library/panic-send-closed-channel",
+    "symptom": "panic: send on closed channel，崩溃行在发送方，真正关 channel 的是别的 goroutine",
+    "verify": "反复跑关停/竞态测试 20 次无 panic，代码里每个 channel 只有一个 close 点"
+   },
+   {
+    "cause": "只声明没 make 的 map 是 nil：读返回零值不报错，写才 panic；结构体里的 map 字段、嵌套 map 的内层 map 最常漏初始化",
+    "commands": "grep -rn 'var .* map\\[' --include='*.go' .；go vet ./...",
+    "fix": "声明处改 make(map[...]...) 或字面量；结构体提供构造函数统一初始化 map 字段；嵌套 map 写入前先建内层",
+    "severity": "中",
+    "source": "报错修复文《panic: assignment to entry in nil map (Go) — how to fix》",
+    "sourceUrl": "https://errorfix-hollis.github.io/go/go-panic-assignment-to-entry-in-nil-map/",
+    "symptom": "panic: assignment to entry in nil map，读同一个 map 却一直正常",
+    "verify": "零值结构体直接调用写入方法不 panic，相关单测覆盖首次写入路径"
+   },
+   {
+    "cause": "Done 次数比 Add 多：重复 Done、回调注册两遍，或 Add 在 goroutine 里面才执行导致 Wait 先返回、计数被减成负数",
+    "commands": "grep -rn 'wg.Add\\|wg.Done\\|WaitGroup' --include='*.go' .；go test -race -count=30 -run Test并发任务 ./...",
+    "fix": "Add 必须在启动 goroutine 之前由父 goroutine 执行，Done 用 defer 且只执行一次；逐条路径数 Add/Done 是否配平",
+    "severity": "高",
+    "source": "Go 官方源码 sync/waitgroup.go（Add 计数为负即 panic 的定义处）",
+    "sourceUrl": "https://github.com/golang/go/blob/go1.20/src/sync/waitgroup.go",
+    "symptom": "panic: sync: negative WaitGroup counter，偶发且堆栈指向 Done 那行",
+    "verify": "竞态测试连跑 30 次无 panic，Wait 返回时所有任务确已完成"
+   },
+   {
+    "cause": "函数返回具体错误指针类型、成功时返回 nil 指针，装进 error 接口后带上了类型信息，接口本身不等于 nil",
+    "commands": "grep -rn 'func.*\\*.*Error' --include='*.go' .；在可疑处临时打印 fmt.Printf(\"%T %v\\n\", err, err)",
+    "fix": "函数签名直接返回 error 接口、成功明确 return nil；不要把可能为 nil 的具体指针透传过接口边界",
+    "severity": "中",
+    "source": "真实事故复盘《the go interface nil-pointer gotcha: typed nil isnt nil》（注册接口全量 500）",
+    "sourceUrl": "https://baodev.studio/blog/go-interface-typed-nil-pitfall/",
+    "symptom": "err 明明打印 <nil>，if err != nil 却成立，正常请求被当失败返回 500（typed nil）",
+    "verify": "成功路径 err == nil 为真，日志不再出现失败原因 <nil> 的 500"
+   },
+   {
+    "cause": "连接池被占满排队：慢查询/长事务攥着连接不放，或 rows 没关连接不回池；也可能是 MaxOpenConns 没设（默认不限）把数据库连接打爆报 too many clients",
+    "commands": "在监控里打印 db.Stats() 的 InUse/Idle/WaitCount 增量；grep -rn 'SetMaxOpenConns\\|\\.Query(' --include='*.go' . | head -20",
+    "fix": "按数据库 max_connections 除以实例数设 SetMaxOpenConns，查询带 context 超时，rows 必须 defer Close，慢 SQL 加索引或拆出事务",
+    "severity": "高",
+    "source": "生产排障文《Diagnosing Connection Pool Queueing in Go's database/sql》",
+    "sourceUrl": "https://neurobober.com/en/digests/it_development/daily/20261029/003/",
+    "symptom": "接口延迟整体爬升，db.Stats() 里 WaitCount 持续增长、OpenConnections 顶格，数据库本身不忙",
+    "verify": "高峰期 WaitCount 增量归零或平稳，接口 p99 回落且数据库连接数不超预算"
+   },
+   {
+    "cause": "Go 默认不知道容器内存上限，GC 按堆翻倍节奏回收，流量突增时堆涨过 cgroup 上限被内核直接杀，进程来不及报错",
+    "commands": "kubectl describe pod <pod> | grep -A3 -i oom；docker inspect <容器> --format '{{.State.OOMKilled}} {{.HostConfig.Memory}}'；go env GOMEMLIMIT GOGC",
+    "fix": "设 GOMEMLIMIT 为容器内存上限的 85%~90% 让 GC 提前发力；真活数据超上限则加内存或减缓存，光调参数救不了",
+    "severity": "高",
+    "source": "DEV 社区生产文《Go Now Reads Your Container's CPU Limit. It Still Can't Read Your Memory Limit.》",
+    "sourceUrl": "https://dev.to/fmeso/go-now-reads-your-containers-cpu-limit-it-still-cant-read-your-memory-limit-53pk",
+    "symptom": "容器被 OOMKilled（退出码 137），Go 日志没有任何 panic，堆内存图看着还没满",
+    "verify": "同等流量压测不再 OOMKilled，内存曲线在上限前被 GC 压平"
+   },
+   {
+    "cause": "旧版 Go 按宿主机核数设 GOMAXPROCS（如 64），几十个线程抢 2 核配额，配额在每个 100ms 周期开头就烧完、整进程被冻结到下个周期（CPU throttling）",
+    "commands": "cat /sys/fs/cgroup/cpu.max；go version；grep '^go ' go.mod；在程序里打印 runtime.GOMAXPROCS(0) 与 runtime.NumCPU() 对比",
+    "fix": "升级 Go 1.25+（自动读 cgroup 配额，go.mod 语言版本也要跟上）；旧版引入 uber-go/automaxprocs 或手动把 GOMAXPROCS 设为配额核数",
+    "severity": "中",
+    "source": "Uber automaxprocs 项目文档（负载均衡实测：GOMAXPROCS 超配额吞吐降、p99 升）",
+    "sourceUrl": "https://pkg.go.dev/github.com/bloom42/stdx-go/automaxprocs",
+    "symptom": "容器限 2 核但 p99 延迟周期性尖刺，CPU 图贴着上限，机器明明有很多核",
+    "verify": "GOMAXPROCS 与容器配额一致，throttled 计数不再增长，p99 尖刺消失"
+   },
+   {
+    "cause": "select 循环里每轮 time.After 新建一个定时器，1.23 之前没触发的定时器一直占着内存，长超时加高频请求就堆成几百 MB",
+    "commands": "grep -rn 'time.After' --include='*.go' .；grep '^go ' go.mod；curl -s localhost:6060/debug/pprof/heap > heap.out && go tool pprof -top heap.out | head -20",
+    "fix": "循环外建一个 time.NewTimer 复用并 Reset；或把 go.mod 语言版本升到 1.23+ 让无引用定时器可被回收",
+    "severity": "中",
+    "source": "实测文《Why Go time After Used to Leak and What Go 1.23 Changed》",
+    "sourceUrl": "https://gohacks.dev/library/go-time-after-leak",
+    "symptom": "老项目（go.mod 写 go 1.21 及以下）内存随请求量涨，heap profile 指向 time.runtimeTimer",
+    "verify": "持续压测 HeapAlloc 平稳，pprof 里 runtimeTimer 不再占大头"
+   },
+   {
+    "cause": "1.22 之前循环变量全程共用一个，goroutine 真正运行时变量已被改成最后一轮的值；工具链新但 go.mod 写旧版本仍是旧语义",
+    "commands": "grep '^go ' go.mod；go vet ./... 2>&1 | grep -i loop；grep -rn -A2 'for .*range' --include='*.go' . | grep 'go func'",
+    "fix": "把 go.mod 语言版本升到 1.22+；不能升就在循环内先 x := x 拷贝一份或把值作参数传进 goroutine",
+    "severity": "中",
+    "source": "go.dev 官方博客《Fixing For Loops in Go 1.22》",
+    "sourceUrl": "https://go.dev/blog/loopvar-preview",
+    "symptom": "循环里起 goroutine 处理每条数据，结果全是最后一条（go.mod 语言版本低于 1.22 时）",
+    "verify": "并发处理结果与输入逐条对应，-race 无 loop 变量竞态报告"
+   },
+   {
+    "cause": "上游把数字用引号包成字符串发过来，Go 强类型不自动转换；且 Unmarshal 报错后其余字段照样填，忽略 err 会拿到半空结构体继续跑",
+    "commands": "curl -s <上游接口> | head -c 500；grep -rn 'json.Unmarshal\\|Decode(' --include='*.go' . | head",
+    "fix": "字段类型与上游对齐；上游固定带引号就给字段加 ,string 标签，时带时不带就用 json.Number 或自定义 UnmarshalJSON；err 必须处理不能带病运行",
+    "severity": "中",
+    "source": "报错修复文《json: cannot unmarshal string into Go struct field (Go)》",
+    "sourceUrl": "https://www.jsontidy.com/go-json-cannot-unmarshal",
+    "symptom": "json: cannot unmarshal string into Go struct field User.age of type int，接口偶发整单失败",
+    "verify": "用上游真实报文（含带引号数字）回放解码成功，字段值正确"
+   },
+   {
+    "cause": "go.sum 没提交、Dockerfile 只 COPY go.mod 没带 go.sum，或改了依赖没跑 tidy；1.16 起 build 只读模式不会自动补校验行",
+    "commands": "git ls-files --error-unmatch go.sum；grep -n COPY Dockerfile；go mod tidy -diff",
+    "fix": "本地 go mod tidy 后把 go.mod/go.sum 一起提交；Dockerfile 改 COPY go.mod go.sum ./ 再 go mod download，不要在镜像里 tidy",
+    "severity": "中",
+    "source": "生产教训文《Missing go.sum Entry: Why Your Go Docker Build Fails》",
+    "sourceUrl": "https://medium.com/golang-in-plain-english/missing-go-sum-entry-why-your-go-docker-build-fails-and-why-go-mod-tidy-in-docker-is-a-bad-fix-336672d68156",
+    "symptom": "本机能编，Docker/CI 报 missing go.sum entry for module providing package ...",
+    "verify": "干净检出后 docker build/CI 构建通过，go.sum 在仓库中且与 go.mod 同步"
+   },
+   {
+    "cause": "go.mod 的 go 行是硬性最低版本，运行的工具链太旧且 GOTOOLCHAIN=local 禁止自动下载新版；也可能是某个依赖把最低版本抬高了",
+    "commands": "go version；go env GOTOOLCHAIN；grep -E '^(go|toolchain) ' go.mod；grep -rn 'golang:' Dockerfile",
+    "fix": "升级构建镜像 golang 版本或 CI 的 go-version（可直接读 go.mod）；本地允许 GOTOOLCHAIN=auto；降 go 行前先确认没有依赖需要新版",
+    "severity": "中",
+    "source": "报错修复文《go: go.mod requires go >= 1.xx (running go 1.yy; GOTOOLCHAIN=local) — how to fix》",
+    "sourceUrl": "https://errorfix-hollis.github.io/go/go-module-requires-go-running-go/",
+    "symptom": "go: go.mod requires go >= 1.24 (running go 1.22; GOTOOLCHAIN=local)，CI/Docker 构建直接停",
+    "verify": "CI 与 Docker 构建用满足要求的工具链通过，不再报 requires go >="
+   },
+   {
+    "cause": "递归没有终止条件或数据成环（如循环引用的树/图、互相引用的 schema），栈涨到 1GB 上限，这是 fatal error 不是普通 panic",
+    "commands": "grep -rn 'func.*(.*) ' --include='*.go' . | head；从崩溃堆栈找重复出现的同一函数帧；用成环的最小输入本地复现",
+    "fix": "递归加深度上限和已访问集合防环；深层结构改迭代（显式栈）；外部输入先校验深度再递归处理",
+    "severity": "高",
+    "source": "OSV 真实漏洞记录 GHSA-g8cf-rcjf-c8cf（kin-openapi 循环引用导致栈溢出整进程终止）",
+    "sourceUrl": "https://osv.dev/vulnerability/GHSA-g8cf-rcjf-c8cf",
+    "symptom": "runtime: goroutine stack exceeds 1000000000-byte limit，fatal error: stack overflow，recover 拦不住整个进程死",
+    "verify": "成环/超深输入返回明确错误而非崩进程，正常数据结果不变"
+   },
+   {
+    "cause": "两条代码路径加锁顺序相反，偶发交错就互等；sync.Mutex 没超时没主人记录，运行时只在全部 goroutine 睡死时才报 deadlock，服务里还有活的 accept 循环所以永远不报",
+    "commands": "curl -s 'localhost:6060/debug/pprof/goroutine?debug=2' | grep -B2 -A8 'sync.Mutex.Lock'",
+    "fix": "定全局加锁顺序并写进注释，动态对象按 ID 排序后加锁；持锁期间不做阻塞操作（发 channel/IO/RPC），先拷贝数据解锁再做",
+    "severity": "高",
+    "source": "死锁复盘文《Deadlock postmortems: lock-order inversion, channel-under-mutex, and reading the goroutine dump》",
+    "sourceUrl": "https://fallowlone.com/en/learn/go/10-advanced-concurrency/04-deadlock-postmortems/",
+    "symptom": "服务没崩但一批请求永久卡住，goroutine dump 里两个 goroutine 各持一把锁等对方（锁顺序反转死锁）",
+    "verify": "并发压测复现路径不再卡死，goroutine 数回落到基线"
+   },
+   {
+    "cause": "本机临时端口被 TIME_WAIT 占满：默认 MaxIdleConnsPerHost=2，高并发下连接不断新建又关闭，关闭方端口要等约 60 秒才释放，2.8 万个端口很快耗尽",
+    "commands": "ss -tan state time-wait | wc -l；sysctl net.ipv4.ip_local_port_range；grep -rn 'MaxIdleConnsPerHost\\|http.Client{' --include='*.go' .",
+    "fix": "克隆 Transport 调大 MaxIdleConnsPerHost 并全程共用一个 http.Client；响应 Body 读完再关让连接回池；必要时扩 ip_local_port_range、开 tcp_tw_reuse",
+    "severity": "高",
+    "source": "真实故障复盘《Our Go service failed 96% of requests at 3,000 RPS》（默认每主机 2 条空闲连接耗尽端口）",
+    "sourceUrl": "https://blog.ai-process.dev/2026/12/12/shared-http-transport/",
+    "symptom": "高频调用单个下游时 connect: cannot assign requested address，下游本身健康，失败快得像没发出去",
+    "verify": "同等 RPS 压测 TIME_WAIT 数量降到百级，日志不再出现 cannot assign requested address"
    }
   ]
  },
@@ -4686,6 +5376,206 @@
     "severity": "高",
     "commands": "ss -tlnp | grep :80；docker ps",
     "verify": "nginx -t 通过且进程监听 80"
+   },
+   {
+    "cause": "499 是 nginx 自记的代码：响应头还没发客户端（或前面的负载均衡/CDN）先断了，多半是后端慢过前一跳的超时，超时阶梯顺序反了",
+    "commands": "awk '$9==499{print $NF}' /var/log/nginx/access.log | sort | uniq -c | sort -rn | head；grep -c ' 499 ' /var/log/nginx/access.log",
+    "fix": "日志加上 $request_time 与 $upstream_response_time 看 499 是否卡在某个整秒数；让超时从内到外递增（后端<nginx<负载均衡），慢接口改异步或提速",
+    "severity": "中",
+    "source": "排障文《nginx 499: what it means, and its ALB, HAProxy, Envoy names》",
+    "sourceUrl": "https://zigproxy.com/troubleshooting/nginx-499-client-closed-request/",
+    "symptom": "access log 大量 499，浏览器/客户端看到的是超时，前端代理报 504",
+    "verify": "慢接口改造后 499 占比明显下降，超时以明确的 504 暴露而不是 499"
+   },
+   {
+    "cause": "后端响应头超过 proxy_buffer_size（默认一页 4k/8k），常见于大 JWT 写进 Set-Cookie、多个 SSO cookie、超长跳转地址",
+    "commands": "grep 'too big header' /var/log/nginx/error.log | tail -5；curl -s -D - -o /dev/null http://127.0.0.1:3000/login | wc -c",
+    "fix": "受影响 location 设 proxy_buffer_size 16k 并配套 proxy_buffers/proxy_busy_buffers_size（PHP-FPM 用 fastcgi_buffer_size）；同时把大 token 移出 cookie 治本",
+    "severity": "高",
+    "source": "排障文《Nginx \"upstream sent too big header\": the fix》",
+    "sourceUrl": "https://ohsudo.com/articles/nginx-upstream-sent-too-big-header/",
+    "symptom": "登录后 502，error.log 报 upstream sent too big header while reading response header from upstream",
+    "verify": "登录流程返回 200，error log 不再新增 too big header"
+   },
+   {
+    "cause": "add_header 继承是全有全无：location 里只要写了一条自己的 add_header，上层所有 add_header 就都不继承，且不报错",
+    "commands": "curl -sI https://你的域名/static/app.css | grep -iE 'strict|content-type-options|cache'；nginx -T 2>/dev/null | grep -n add_header",
+    "fix": "把安全头抽成 snippet，在每个写了 add_header 的 location 里重新 include；新版 nginx 可用 add_header_inherit merge（先查版本）；安全头带 always 覆盖错误页",
+    "severity": "中",
+    "source": "配置陷阱文《Nginx add_header: inheritance, always, add_header_inherit》",
+    "sourceUrl": "https://devopsdrops.uk/encyclopedia/nginx-add-header",
+    "symptom": "server 级配了 HSTS 等安全头，某些路径（如 /static/）响应里却全没了",
+    "verify": "逐个 location 路径 curl 检查安全头齐全，包括 404 页面"
+   },
+   {
+    "cause": "proxy_pass 带路径时 nginx 把 location 匹配掉的那段替换成该路径，纯字符串拼接：location 与 proxy_pass 路径一头有斜杠一头没有，就会粘连或双斜杠",
+    "commands": "nginx -T 2>/dev/null | grep -nE 'location|proxy_pass'；curl -s http://127.0.0.1/接口路径 -o /dev/null -w '%{http_code}\\n' 并对照后端 access log 实际收到的路径",
+    "fix": "两边斜杠对齐（都带或都不带）；想原样透传路径就让 proxy_pass 只写地址不带路径",
+    "severity": "中",
+    "source": "实测文《Nginx proxy_pass Trailing Slash: Why /api/foo Becomes /apifoo》",
+    "sourceUrl": "https://proxyforge.tech/guides/nginx-proxy-pass-trailing-slash",
+    "symptom": "反代后后端 404，后端日志里路径变成 /apifoo 或 //foo，nginx error.log 却没报错",
+    "verify": "后端日志收到预期路径并返回 200，边界路径 /api 与 /api/ 都正确"
+   },
+   {
+    "cause": "nginx 不是从上往下匹配：精确 = 最优先，其次最长前缀（带 ^~ 则跳过正则），然后正则按文件顺序第一个命中胜出，最后才用最长前缀",
+    "commands": "nginx -T 2>/dev/null | grep -nE '^\\s*location'；给各 location 临时加 add_header X-Debug-Loc 名字 always 后 curl -sI 目标路径 | grep -i x-debug",
+    "fix": "要保护的前缀加 ^~，关键路径用 = 精确匹配，正则 location 排序把具体的放前面；改完逐条路径验证落点",
+    "severity": "中",
+    "source": "NGINX 官方文档《Path matching》（location 优先级说明）",
+    "sourceUrl": "https://docs.nginx.com/nginx-ingress-controller/configuration/path-matching/index.md",
+    "symptom": "请求进了意想不到的 location：写了 location /api/ 却被一条正则 location 抢走",
+    "verify": "抽查的每条路径都落进预期 location，X-Debug 头与预期一致后撤掉调试头"
+   },
+   {
+    "cause": "limit_req 漏桶限流触发：rate 是毫秒级匀速不是一秒总量，没配 burst 时同一瞬间第二个请求就被拒；或全站共用一个 IP 键，出口 NAT 后所有人挤一个桶",
+    "commands": "grep 'limiting requests' /var/log/nginx/error.log | tail -5；nginx -T 2>/dev/null | grep -nE 'limit_req'",
+    "fix": "配 burst 并按场景决定 nodelay；limit_req_status 改 429 与后端故障区分；键改真实客户端 IP 或用户维度，登录等敏感接口单独严限",
+    "severity": "中",
+    "source": "Netdata 排障文《nginx limiting requests, excess -- understanding limit_req rejections》",
+    "sourceUrl": "https://www.netdata.cloud/guides/nginx/nginx-limiting-requests-excess/",
+    "symptom": "正常用户偶发 503，error.log 报 limiting requests, excess: ... by zone",
+    "verify": "正常并发脚本不再误杀，超速脚本稳定拿到 429 且后端无压力"
+   },
+   {
+    "cause": "proxy_pass 写的是主机名，nginx 加载配置时就解析一次，解析不到直接拒绝启动；Docker 里多是后端容器没起、不在同一自定义网络，或名字写错",
+    "commands": "docker logs <nginx容器> --tail=20；docker exec <nginx容器> getent hosts app；docker network inspect <网络名> | grep -A2 Containers",
+    "fix": "后端与 nginx 放同一 Compose/自定义网络并用服务名；要容忍后端晚起就加 resolver 127.0.0.11 并把上游名放进变量，或 upstream server 加 resolve 参数",
+    "severity": "高",
+    "source": "DEV 社区排障文《Nginx in Docker: Fix host not found in upstream》",
+    "sourceUrl": "https://dev.to/deploylark/nginx-in-docker-fix-host-not-found-in-upstream-3b53",
+    "symptom": "nginx 容器一启动就退出，日志 nginx: [emerg] host not found in upstream \"app\"",
+    "verify": "后端未起时 nginx 也能起（或按预期顺序起），后端就绪后请求自动恢复 200"
+   },
+   {
+    "cause": "写死主机名的 proxy_pass 只在启动/reload 时解析一次、永不刷新；改用变量后又必须配 resolver，否则每次请求解析直接失败",
+    "commands": "nginx -T 2>/dev/null | grep -nE 'resolver|proxy_pass'；dig +short 后端域名；grep 'no resolver' /var/log/nginx/error.log | tail -3",
+    "fix": "变量式 proxy_pass 配 resolver <DNS> valid=10s；nginx 1.27.3+ 可用 upstream 块 zone + server ... resolve 后台刷新；注意别与同名 upstream 组冲突",
+    "severity": "高",
+    "source": "Netdata 排障文《nginx: no resolver defined to resolve - dynamic upstream DNS》",
+    "sourceUrl": "https://www.netdata.cloud/guides/nginx/nginx-no-resolver-defined/",
+    "symptom": "后端换了 IP/DNS 已更新，nginx 还往旧 IP 打流量报 502，reload 才好；或日志报 no resolver defined to resolve",
+    "verify": "切换后端 IP 后一个 TTL 周期内流量自动跟到新 IP，无需 reload"
+   },
+   {
+    "cause": "upstream 组里所有后端都被被动健康检查标记不可用：默认 max_fails=1、fail_timeout=10s，一次失败就摘除 10 秒，部署重启/抖动时整组被摘光",
+    "commands": "grep -n -B20 -m1 'no live upstreams' /var/log/nginx/error.log；nginx -T 2>/dev/null | grep -A6 'upstream '",
+    "fix": "先看这行之前的原始错误修后端；阈值放宽如 max_fails=3 fail_timeout=30s，后端逐台重启，必要时加 backup 节点",
+    "severity": "高",
+    "source": "Netdata 排障文《nginx no live upstreams while connecting to upstream: what it means》",
+    "sourceUrl": "https://www.netdata.cloud/guides/nginx/nginx-no-live-upstreams/",
+    "symptom": "502 且 error.log 报 no live upstreams while connecting to upstream，后端明明已恢复",
+    "verify": "单台后端重启期间请求由其余节点承接，不再出现 no live upstreams"
+   },
+   {
+    "cause": "单个 worker 连接槽用满；反代时一个请求占两个槽（客户端+上游），1024 实际只够约 512 并发，慢后端和长 keepalive 还会把槽攥住",
+    "commands": "nginx -T 2>/dev/null | grep -nE 'worker_processes|worker_connections|worker_rlimit_nofile'；grep -c 'worker_connections are not enough' /var/log/nginx/error.log",
+    "fix": "worker_connections 与 worker_rlimit_nofile 一起调高（后者至少前者两倍）；同时治慢后端、缩短空闲 keepalive、开上游连接复用",
+    "severity": "高",
+    "source": "排障文《nginx \"worker_connections are not enough\" Fix》",
+    "sourceUrl": "https://www.sitedowncheck.com/errors/nginx-worker-connections-are-not-enough",
+    "symptom": "高峰期 error.log 报 1024 worker_connections are not enough while connecting to upstream",
+    "verify": "高峰压测 error log 不再新增该 alert，active connections 距上限有余量"
+   },
+   {
+    "cause": "TLS 在前一层终止、到应用是明文 HTTP，应用以为没走 HTTPS 就强制跳转，浏览器回来还是被转发成 HTTP，无限循环",
+    "commands": "curl -sIL --max-redirs 6 https://你的域名/ | grep -iE '^HTTP|^location'；nginx -T 2>/dev/null | grep -n 'X-Forwarded-Proto'",
+    "fix": "代理传 X-Forwarded-Proto $scheme 并让应用信任该头（框架 trusted proxies 设置）；强制 HTTPS 跳转只放在最外层一处",
+    "severity": "高",
+    "source": "排障文《Fix ERR_TOO_MANY_REDIRECTS on nginx, Apache》",
+    "sourceUrl": "https://offshorehosting.cc/guides/nginx-too-many-redirects-loop-fix",
+    "symptom": "浏览器 ERR_TOO_MANY_REDIRECTS，curl 看到同一 https 地址 301 跳自己",
+    "verify": "curl 跟随跳转一次到位 200，应用生成的链接为 https"
+   },
+   {
+    "cause": "开了 proxy_ssl_verify 后 nginx 校验上游证书，后端自签名/私有 CA 不在信任文件里；或没开 SNI 拿到的是别的站证书",
+    "commands": "grep 'SSL certificate verify' /var/log/nginx/error.log | tail -3；openssl s_client -connect 后端:8443 -servername 后端域名 </dev/null 2>/dev/null | grep -E 'Verify return code|issuer|subject'",
+    "fix": "proxy_ssl_trusted_certificate 指向签发后端的私有 CA/自签证书，并开 proxy_ssl_server_name on、proxy_ssl_name 写对名字；不要长期关校验裸奔",
+    "severity": "中",
+    "source": "实测排障文《How to Fix nginx “upstream SSL certificate verify error” with proxy_ssl_verify》",
+    "sourceUrl": "https://neko-note.org/en/nginx-upstream-ssl-certificate-verify-error-en/",
+    "symptom": "proxy_pass https 后端 502，error.log 报 upstream SSL certificate verify error: (18:self-signed certificate)",
+    "verify": "请求返回 200 且 proxy_ssl_verify 保持 on，换错证书时能被拦下"
+   },
+   {
+    "cause": "ssl_protocols/ssl_ciphers 收得太严，与老客户端（旧 Java/嵌入式/老 curl）没有共同的协议版本或加密套件，握手在谈判阶段就断，还没到证书那步",
+    "commands": "nginx -T 2>/dev/null | grep -nE 'ssl_protocols|ssl_ciphers'；openssl s_client -connect 你的域名:443 -tls1_2 -cipher 'AES128-SHA' </dev/null | head -20",
+    "fix": "先确认要兼容的客户端底线再定协议与套件，只为确需兼容的老客户端开一个口子，不要 ssl_ciphers ALL 全放开",
+    "severity": "中",
+    "source": "排障文《OpenSSL 3: no shared cipher on a TLS 1.2 handshake》",
+    "sourceUrl": "https://linux.shenlijun.cn/errors/openssl-no-shared-cipher/",
+    "symptom": "老客户端连不上 HTTPS，error.log 报 SSL_do_handshake() failed ... no shared cipher / unsupported protocol",
+    "verify": "目标老客户端能完成握手，现代客户端仍走 TLS1.2/1.3 强套件"
+   },
+   {
+    "cause": "worker 用户（www-data/nginx）进不了路径上某一级目录（缺 x 权限），或 CentOS/RHEL 上 SELinux 标签不对（文件是 user_home_t 而非 httpd_sys_content_t），普通权限对了照样拦",
+    "commands": "namei -l /var/www/站点/index.html；sudo -u www-data cat /var/www/站点/index.html > /dev/null && echo OK；getenforce；ls -Z /var/www/站点/index.html",
+    "fix": "namei -l 查整条路径逐级补 x；SELinux 系统用 semanage fcontext 永久标 httpd_sys_content_t 后 restorecon，不要关 SELinux 或 chmod 777",
+    "severity": "中",
+    "source": "排障文《Fix SELinux Denying Nginx Static Files (CentOS/RHEL)》",
+    "sourceUrl": "https://www.techeia.com/blog/troubleshoot-selinux-denying-nginx-static-files",
+    "symptom": "静态文件 403，error.log 报 open() \"...\" failed (13: Permission denied)，ls -l 看权限明明没问题",
+    "verify": "页面返回 200 且 SELinux 保持 enforcing，重启/relabel 后仍正常"
+   },
+   {
+    "cause": "try_files 回退文件不存在（构建没产出/root 指错/卷挂载盖住了文件），请求跳回同一 location 反复内部重定向，10 次后 nginx 放弃报 500",
+    "commands": "grep 'redirection cycle' /var/log/nginx/error.log | tail -3；ls -l $(nginx -T 2>/dev/null | grep -m1 -oE 'root [^;]+' | awk '{print $2}')/index.html；nginx -T 2>/dev/null | grep -nE 'root|try_files'",
+    "fix": "先确认回退文件真在 root 下；给回退文件单独 location = /index.html { try_files $uri =404; } 让缺失时正常 404 不成环",
+    "severity": "高",
+    "source": "排障文《nginx \"rewrite or internal redirection cycle\" (500) Fix》",
+    "sourceUrl": "https://www.sitedowncheck.com/errors/nginx-rewrite-or-internal-redirection-cycle",
+    "symptom": "部分路径 500，error.log 报 rewrite or internal redirection cycle while internally redirecting to \"/index.html\"",
+    "verify": "原 500 路径返回 200，删掉回退文件时返回 404 而不是 500 成环"
+   },
+   {
+    "cause": "该用户 Cookie/Authorization 单行超过 large_client_header_buffers 默认单块 8k（单行不能跨块拼），多为会话数据塞进 cookie 或 SSO 大 token 累积",
+    "commands": "nginx -T 2>/dev/null | grep -n large_client_header_buffers；curl -s -o /dev/null -w '%{http_code}\\n' -H \"Cookie: x=$(python3 -c 'print(\"a\"*9000)')\" http://127.0.0.1/",
+    "fix": "http 级设 large_client_header_buffers 4 16k 应急（放 server 级可能被默认 server 抢先不生效）；治本是把会话数据移回服务端、清掉膨胀 cookie",
+    "severity": "中",
+    "source": "排障文《nginx 400 Request Header Or Cookie Too Large: the fix》",
+    "sourceUrl": "https://nearzero.dev/guides/nginx-400-request-header-too-large",
+    "symptom": "个别用户打开站点 400 Request Header Or Cookie Too Large，无痕窗口却正常",
+    "verify": "带大 cookie 的请求不再 400，应用侧 cookie 体积回落到合理范围"
+   },
+   {
+    "cause": "proxy_buffering 默认开，nginx 把上游小块响应攒在缓冲区里等攒满或结束才发；gzip 压缩和 60 秒 proxy_read_timeout 还会雪上加霜",
+    "commands": "curl -N http://127.0.0.1:3000/events 直连对照 curl -N https://你的域名/events；nginx -T 2>/dev/null | grep -nE 'proxy_buffering|gzip|proxy_read_timeout'",
+    "fix": "流式接口单独 location 关 proxy_buffering、proxy_cache、gzip 并放宽 proxy_read_timeout；或应用响应带 X-Accel-Buffering: no；应用定期发心跳防空闲断开",
+    "severity": "中",
+    "source": "DEV 社区排障文《Server-Sent Events arrive all at once behind Nginx: the buffering fix》",
+    "sourceUrl": "https://dev.to/ahmedspurs/server-sent-events-arrive-all-at-once-behind-nginx-the-buffering-fix-c4n",
+    "symptom": "SSE/AI 流式输出本地直连逐字出，经 nginx 后憋到最后一次性全出来",
+    "verify": "经 nginx 时事件逐条实时到达，长时间空闲不断流"
+   },
+   {
+    "cause": "旧版 nginx 上游默认 HTTP/1.0 且带 Connection: close，只写 keepalive 不够，三件套缺一连接就不复用",
+    "commands": "ss -tan state time-wait | grep 后端端口 | wc -l；nginx -v；nginx -T 2>/dev/null | grep -nE 'keepalive|proxy_http_version|Connection'",
+    "fix": "upstream 写 keepalive N，location 里同时 proxy_http_version 1.1 与 proxy_set_header Connection \"\"；后端空闲超时要比 nginx 池子长",
+    "severity": "中",
+    "source": "配置文《Nginx Reverse Proxy Keepalive to Upstreams》",
+    "sourceUrl": "https://devopsdrops.uk/articles/nginx-reverse-proxy-upstream-keepalive",
+    "symptom": "后端连接数/TIME_WAIT 居高不下，每请求都新建 TCP（甚至 TLS）连接，upstream 里明明写了 keepalive",
+    "verify": "压测后到后端的连接被复用，TIME_WAIT 数量明显下降"
+   },
+   {
+    "cause": "同地址端口两个 server 块抢同一 server_name，nginx 只认先读到的那个，后读的被忽略；常见于 sites-enabled 里留了 .bak 备份文件被一并 include",
+    "commands": "nginx -T 2>/dev/null | grep -nE '^# configuration file|server_name|listen'；ls -la /etc/nginx/sites-enabled/ /etc/nginx/conf.d/",
+    "fix": "nginx -T 找出重复块合并为一，备份文件移出 include 目录；80 跳转块与 443 服务块同名不冲突不用动",
+    "severity": "中",
+    "source": "排障文《nginx \"conflicting server name … ignored\": fix》",
+    "sourceUrl": "https://ohsudo.com/articles/nginx-conflicting-server-name-ignored/",
+    "symptom": "改了站点配置 reload 没效果，nginx -t 只有一行 [warn] conflicting server name \"example.com\" on 0.0.0.0:80, ignored",
+    "verify": "nginx -t 无 conflicting 警告，改配置 reload 后立即生效"
+   },
+   {
+    "cause": "worker 文件描述符上限太低（常见默认 1024），反代每请求至少两个 fd，空闲 keepalive 还长期占着；systemd/容器硬上限比配置低时改配置也不生效",
+    "commands": "grep 'accept4() failed (24' /var/log/nginx/error.log | tail -3；grep 'Max open files' /proc/$(pgrep -f 'nginx: worker' | head -1)/limits；ls /proc/$(pgrep -f 'nginx: worker' | head -1)/fd | wc -l",
+    "fix": "主配置设 worker_rlimit_nofile 65535 并同步调高 systemd LimitNOFILE/容器 ulimit 后重启（reload 抬不过继承的硬上限）",
+    "severity": "高",
+    "source": "Netdata 排障文《Nginx: Too Many Open Files - Diagnosing File Descriptor Exhaustion》",
+    "sourceUrl": "https://www.netdata.cloud/guides/nginx/nginx-too-many-open-files/",
+    "symptom": "流量一上来 error.log 报 accept4() failed (24: Too many open files)，已有连接正常、新连接进不来",
+    "verify": "压测到原流量不再出现 (24: Too many open files)，worker fd 用量距上限有余量"
    }
   ]
  },
@@ -5358,6 +6248,196 @@
     "severity": "高",
     "commands": "ls -lh 备份目录；mysqlbinlog --stop-datetime=...",
     "verify": "恢复库抽查数据完整"
+   },
+   {
+    "cause": "另一条事务改了同一行却迟迟不提交（常见是程序开了事务又去调外部接口、或人工会话忘了 COMMIT），行锁一直被占着，等待超过 innodb_lock_wait_timeout（默认 50 秒）就被踢出来；和死锁 1213 不同，这里有明确的占锁者。",
+    "commands": "SELECT waiting_pid,waiting_query,blocking_pid,blocking_query,blocking_trx_age,sql_kill_blocking_connection FROM sys.innodb_lock_waits; SELECT trx_mysql_thread_id,trx_started,trx_query FROM information_schema.innodb_trx ORDER BY trx_started;",
+    "fix": "先找出占锁的连接，确认是闲置事务就结束它（KILL 连接而不是 KILL QUERY，闲置连接没有正在跑的语句）；根治是缩短事务、批量 UPDATE/DELETE 分批、WHERE 走索引避免锁全表，应用层对 1205 做有限重试。",
+    "severity": "高",
+    "source": "DBGorilla 实测复现《How to fix MySQL Lock wait timeout exceeded (ERROR 1205)》",
+    "sourceUrl": "https://www.dbgorilla.com/learn/mysql/how-to-fix-lock-wait-timeout-exceeded-in-mysql/",
+    "symptom": "ERROR 1205 (HY000): Lock wait timeout exceeded; try restarting transaction",
+    "verify": "原语句重跑成功；sys.innodb_lock_waits 无长时间等待行，innodb_trx 里没有几分钟以上的闲置事务。"
+   },
+   {
+    "cause": "单条语句或单行结果超过 max_allowed_packet，服务端直接断开连接，客户端只看到 server has gone away；服务端、mysql 客户端、mysqldump 三处各有自己的上限，只改一处没用。",
+    "commands": "SELECT @@global.max_allowed_packet,@@session.max_allowed_packet; SHOW GLOBAL STATUS LIKE 'Aborted_connects'; 导入时用 mysql --max-allowed-packet=512M < dump.sql 对照复现",
+    "fix": "服务端、导入客户端、mysqldump 三处都调大 max_allowed_packet（SET GLOBAL 只对新连接生效，配置里 [mysqld]/[client]/[mysqldump] 分别写）；超大行改拆分写入或把大文件放对象存储只存地址。",
+    "severity": "中",
+    "source": "CodeWithKarani《MySQL Got a packet bigger than max_allowed_packet bytes: Raising It Once Is Not Enough》",
+    "sourceUrl": "https://www.codewithkarani.com/blog/mysql-got-a-packet-bigger-than-max-allowed-packet",
+    "symptom": "ERROR 2006 (HY000): MySQL server has gone away，导入大文件/写大 BLOB 时必现（或 ERROR 1153 Got a packet bigger than 'max_allowed_packet' bytes）",
+    "verify": "同一份 dump 导入完整跑完无 2006/1153，目标表行数与源端一致。"
+   },
+   {
+    "cause": "有长事务（哪怕只 SELECT 过）占着表的共享元数据锁没提交，ALTER 要的独占锁拿不到；而排队的 ALTER 又挡住后面所有新查询，一个闲置会话能冻住整张表。",
+    "commands": "SELECT object_schema,object_name,waiting_pid,waiting_query,blocking_pid,sql_kill_blocking_connection FROM sys.schema_table_lock_waits; SELECT trx_mysql_thread_id,trx_started,trx_query FROM information_schema.innodb_trx ORDER BY trx_started LIMIT 5;",
+    "fix": "找到占锁的闲置事务并结束它，或先撤掉排队的 ALTER 恢复业务再择时变更；DDL 前给会话设短 lock_wait_timeout 让它快速失败而不是排队堵全站，大表变更用 gh-ost/pt-online-schema-change。",
+    "severity": "高",
+    "source": "dev.mysql.com 官方文档《Online DDL Performance and Concurrency》元数据锁章节",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/9.7/en/innodb-online-ddl-performance.html",
+    "symptom": "ALTER TABLE 长时间卡住，processlist 一排 Waiting for table metadata lock，整表查询跟着排队",
+    "verify": "ALTER 完成或被撤后 processlist 无 Waiting for table metadata lock 堆积，表上查询恢复正常响应。"
+   },
+   {
+    "cause": "两张表（或列与存储过程参数）的排序规则不一致，多是 utf8mb4 迁移只改了一半、或 5.7 老表和 8.0 新表 JOIN，MySQL 不知道按哪套规则比大小，只能报错。",
+    "commands": "SELECT TABLE_NAME,COLUMN_NAME,COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND COLLATION_NAME IS NOT NULL ORDER BY COLLATION_NAME,TABLE_NAME;",
+    "fix": "救急在查询一侧加 COLLATE 指定规则（加在不需要走索引的那侧）；根治是选定一套排序规则，把全库表和列统一 CONVERT 过去，存储过程参数也要带上同样的字符集重建。",
+    "severity": "中",
+    "source": "Bytebase MySQL 错误参考《ERROR 1267: Illegal Mix of Collations》",
+    "sourceUrl": "https://www.bytebase.com/reference/mysql/error/1267-illegal-mix-of-collations/",
+    "symptom": "ERROR 1267 (HY000): Illegal mix of collations (utf8mb4_unicode_ci,IMPLICIT) and (utf8mb4_0900_ai_ci,IMPLICIT) for operation '='",
+    "verify": "原 JOIN/UNION 查询不再报 1267，EXPLAIN 显示仍走索引，全库只剩一套排序规则。"
+   },
+   {
+    "cause": "账号是 caching_sha2_password 插件，首次认证要传密码：没开 TLS 时只能用服务端 RSA 公钥加密，而 Connector/J 默认不许在明文连接上向服务端索要公钥（防中间人换钥匙）；有人成功登录过后服务端缓存了凭据，后续走快速认证就不报错，所以看起来时好时坏。",
+    "commands": "SELECT user,host,plugin FROM mysql.user WHERE user='<应用账号>'; SHOW STATUS LIKE 'Caching_sha2_password_rsa_public_key';",
+    "fix": "生产开 TLS（sslMode=VERIFY_IDENTITY 或至少 REQUIRED）；内网可信环境才用 allowPublicKeyRetrieval=true 救急，或把服务端公钥文件配给客户端；别图省事把账号改回已弃用的 mysql_native_password。",
+    "severity": "中",
+    "source": "DBGorilla《MySQL: Public Key Retrieval is not allowed》",
+    "sourceUrl": "https://www.dbgorilla.com/learn/mysql/why-does-mysql-say-public-key-retrieval-is-not-allowed/",
+    "symptom": "Java 应用连 MySQL 8 报 Public Key Retrieval is not allowed，重启后第一次连必挂、别人登录过又好了",
+    "verify": "重启 MySQL 或 FLUSH PRIVILEGES 后应用第一次连接就成功，不再依赖别人先登录暖缓存。"
+   },
+   {
+    "cause": "子表外键列和父表主键对不上：INT 对 BIGINT、有符号对无符号、字符集/排序规则不同、父列没有唯一索引、父表还没建或不是 InnoDB，都会被一句笼统的 1215 挡回来。",
+    "commands": "SHOW ENGINE INNODB STATUS\\G 看 LATEST FOREIGN KEY ERROR 段；SELECT table_name,column_name,column_type,character_set_name,collation_name FROM information_schema.columns WHERE table_schema=DATABASE() AND column_name IN ('<子列>','<父列>');",
+    "fix": "逐项对齐两边类型（含符号）、字符集和排序规则，给父列加主键/唯一索引，迁移里先建父表再建子表；Laravel 的 id() 是 BIGINT UNSIGNED，子列要用 foreignId()。",
+    "severity": "中",
+    "source": "AGData《MySQL Cannot add foreign key constraint: Causes and Fixes》",
+    "sourceUrl": "https://www.agdata.lv/blog/mysql-cannot-add-foreign-key-constraint",
+    "symptom": "ERROR 1215 (HY000): Cannot add foreign key constraint（老版本 errno: 150 Foreign key constraint is incorrectly formed）",
+    "verify": "建表/ALTER 成功，information_schema.KEY_COLUMN_USAGE 能查到该外键，插入孤儿数据被外键拦下。"
+   },
+   {
+    "cause": "同一来源 IP 连续多次握手失败（最常见是负载均衡/K8s 探针只开 TCP 连 3306 就断开、不说 MySQL 协议），超过 max_connect_errors（默认 100）后服务端把这个 IP 拉黑，其他机器不受影响。",
+    "commands": "SELECT IP,HOST,SUM_CONNECT_ERRORS,COUNT_HANDSHAKE_ERRORS,FIRST_ERROR_SEEN,LAST_ERROR_SEEN FROM performance_schema.host_cache WHERE SUM_CONNECT_ERRORS>0; SHOW GLOBAL VARIABLES LIKE 'max_connect_errors';",
+    "fix": "先看 host_cache 留证再解封（TRUNCATE performance_schema.host_cache），然后修掉制造失败握手的探针（改成真登录探活或探别的端口），否则几分钟后又被拉黑；max_connect_errors 适当调大只是缓冲。",
+    "severity": "高",
+    "source": "dev.mysql.com 官方文档《DNS Lookups and the Host Cache》Dealing with Blocked Hosts 章节",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/8.0/en/host-cache.html#blocked-host",
+    "symptom": "ERROR 1129 (HY000): Host '10.0.3.25' is blocked because of many connection errors; unblock with 'mysqladmin flush-hosts'，只有某一台应用机连不上",
+    "verify": "被拉黑的应用机恢复连接，观察一小时 host_cache 里该 IP 的错误计数不再增长。"
+   },
+   {
+    "cause": "单个排序键就塞不进 sort_buffer_size（默认 256KB）：MySQL 8 默认排序规则下排 LONGTEXT 会把整段文本当排序键，或查询把 JSON/TEXT/BLOB 宽列一起拖进排序。",
+    "commands": "SHOW VARIABLES LIKE 'sort_buffer_size'; EXPLAIN <原查询> 看 Extra 是否 Using filesort；SELECT MAX(CHAR_LENGTH(<排序列>)) FROM <表>;",
+    "fix": "只按文本前缀排（ORDER BY LEFT(body,200)）或先排 ID 再回表取宽列；给排序列加匹配索引免排序；确需大缓冲只给该会话 SET SESSION sort_buffer_size，别全局调大（每连接一份，乘连接数吃内存）。",
+    "severity": "中",
+    "source": "MySQLDude 错误参考《MySQL & MariaDB error 1038 (ER_OUT_OF_SORTMEMORY)》",
+    "sourceUrl": "https://mysqldude.com/sqlerr/1038",
+    "symptom": "ERROR 1038 (HY001): Out of sort memory, consider increasing server sort buffer size，ORDER BY 长文本时报",
+    "verify": "原查询返回结果且耗时正常，EXPLAIN 不再 Using filesort 或会话级缓冲下不再报 1038。"
+   },
+   {
+    "cause": "ONLY_FULL_GROUP_BY 是 5.7.5 起的默认模式：分组后每组只出一行，没进 GROUP BY 又没聚合的列有多个候选值，老版本随便挑一个给你（结果本身就是错的），新版本直接拒绝。",
+    "commands": "SELECT @@sql_mode; 把报错点名的列与 GROUP BY 列表逐一对照；SELECT customer_id,COUNT(DISTINCT status) FROM orders GROUP BY customer_id HAVING COUNT(DISTINCT status)>1 LIMIT 5; 验证组内是否真恒定",
+    "fix": "改查询说清意图：该列也进 GROUP BY、或用 MAX/GROUP_CONCAT 聚合、组内确实恒定才用 ANY_VALUE()；取每组最新一行用窗口函数 ROW_NUMBER()；关 sql_mode 只是带日期的临时止血。",
+    "severity": "中",
+    "source": "Inlet 错误参考《MySQL 1055: not in GROUP BY (only_full_group_by)》",
+    "sourceUrl": "https://inletdb.com/errors/mysql-1055-only-full-group-by/",
+    "symptom": "ERROR 1055 (42000): Expression #2 of SELECT list is not in GROUP BY clause ... incompatible with sql_mode=only_full_group_by，升级 5.7/8.0 后老报表全挂",
+    "verify": "报表查询在默认 sql_mode 下跑通，抽查几组结果与业务预期一致（不是随便挑的值）。"
+   },
+   {
+    "cause": "已经有另一个 mysqld 占着同一数据目录（systemd 服务在跑又手工起了一个、两个容器挂同一数据卷、旧进程还没退干净），InnoDB 锁文件防两个进程写坏数据，这次拦截其实是在保护数据。",
+    "commands": "ps -eo pid,etime,cmd | grep '[m]ysqld'; sudo lsof /var/lib/mysql/ibdata1; systemctl list-units --all | grep -Ei 'mysql|mariadb'; docker ps --filter volume=<数据卷名>",
+    "fix": "找出占文件的进程，确认该由谁提供服务，停掉多余的那个并禁用重复的服务单元；千万别按网上偏方改名/复制 ibdata1，两个进程写同一批表会真损坏。",
+    "severity": "高",
+    "source": "bugs.mysql.com 官方缺陷报告 #22667《Unable to lock ibdata1, error: 11》",
+    "sourceUrl": "https://bugs.mysql.com/bug.php?id=22667",
+    "symptom": "InnoDB: Unable to lock ./ibdata1, error: 11，Check that you do not already have another mysqld process，MySQL 起不来反复重试",
+    "verify": "只剩一个 mysqld 进程，服务正常启动，SELECT 1 与业务表查询都通，错误日志无 Unable to lock。"
+   },
+   {
+    "cause": "INT 自增主键到顶了（有符号上限 2147483647）：计数器被钳在最大值，每次新插入都拿到同一个 id 撞主键；回滚和失败插入也消耗号段，所以到顶比行数看起来早，GitHub 2020 年就栽过这一下。",
+    "commands": "SELECT table_schema,table_name,auto_increment FROM information_schema.tables WHERE auto_increment>1500000000 ORDER BY auto_increment DESC; SELECT MAX(id) FROM <表>; SELECT table_name,column_name,constraint_name FROM information_schema.key_column_usage WHERE referenced_table_name='<表>';",
+    "fix": "把主键列扩到 BIGINT UNSIGNED，所有引用它的外键列同步扩（大表是整表拷贝，要备份+维护窗口或在线变更工具）；平时监控各表自增余量提前扩，别等写不进再救火。",
+    "severity": "高",
+    "source": "GitHub 2020 故障复盘解读《What Happens When an Auto-Increment ID Hits Its Max Value》",
+    "sourceUrl": "https://arpitbhayani.me/videos/what-happens-when-id-column-reaches-max-value-github-outage/",
+    "symptom": "ERROR 1062 (23000): Duplicate entry '2147483647' for key 'PRIMARY'，没人插这个 id 却一直报重复、整表写不进",
+    "verify": "扩列后新插入拿到大于 2147483647 的 id，应用日志不再报 1062，外键约束重建成功。"
+   },
+   {
+    "cause": "dump 头部带了源库的 GTID 记账行，目标库已经执行过自己的事务（哪怕只是先建了库表），两套 GTID 历史对不上，导入在真正数据之前就停了。",
+    "commands": "head -40 dump.sql | grep -E 'GTID_PURGED|SQL_LOG_BIN'; SHOW GLOBAL VARIABLES LIKE 'gtid_executed'; SHOW GLOBAL VARIABLES LIKE 'gtid_purged';",
+    "fix": "普通网站恢复不需要 GTID：重新导出加 --set-gtid-purged=OFF，或删掉文件里 SQL_LOG_BIN/GTID_PURGED 行再导；只有搭建新从库才保留，并在干净的从库上先 RESET MASTER（8.4+ RESET BINARY LOGS AND GTIDS）再导入，主库上绝不能跑。",
+    "severity": "中",
+    "source": "bugs.mysql.com 官方缺陷报告 #68038《mysqldump with GTID fails to restore》",
+    "sourceUrl": "https://bugs.mysql.com/bug.php?id=68038",
+    "symptom": "导入 dump 第 24 行 ERROR 1840 (HY000): @@GLOBAL.GTID_PURGED can only be set when @@GLOBAL.GTID_EXECUTED is empty（或 3546 重叠）",
+    "verify": "导入完整跑完，目标库表行数与源端核对一致；若是搭从库，复制线程双 Yes 且延迟归零。"
+   },
+   {
+    "cause": "有长事务（或 mysqldump --single-transaction 备份）占着旧的读视图不放，InnoDB 不能清理这期间产生的旧行版本，purge 欠账越积越多，每次一致性读都要沿版本链往回找，全库一起变慢。",
+    "commands": "SELECT COUNT AS history_list_length FROM information_schema.innodb_metrics WHERE NAME='trx_rseg_history_len'; SELECT trx_mysql_thread_id,trx_started,TIMESTAMPDIFF(SECOND,trx_started,NOW()) AS age_s,trx_query FROM information_schema.innodb_trx ORDER BY trx_started LIMIT 5;",
+    "fix": "找出最老的事务并结束它（应用忘了提交的只读事务最常见），备份改到从库跑或缩短备份窗口；purge 线程不够再调 innodb_purge_threads，innodb_max_purge_lag 限速写入是最后手段。",
+    "severity": "高",
+    "source": "dev.mysql.com 官方文档《Purge Configuration》history list 章节",
+    "sourceUrl": "https://dev.mysql.com/doc/refman//8.0/en/innodb-purge-configuration.html",
+    "symptom": "查询整体越来越慢、undo 表空间一直涨，SHOW ENGINE INNODB STATUS 里 History list length 冲到几十万上百万",
+    "verify": "History list length 持续回落到几千以内，undo 文件停止增长，慢查询耗时恢复基线。"
+   },
+   {
+    "cause": "不是 MySQL 连接数满，是操作系统不让再建线程：systemd 的 TasksMax/LimitNPROC、ulimit -u、容器 pids 上限先到了，内存看着还很空也会报这个。",
+    "commands": "MYSQL_PID=$(pgrep -x mysqld); grep -E 'Max processes|Max open files' /proc/$MYSQL_PID/limits; systemctl show mysql --property=TasksCurrent,TasksMax,LimitNPROC,LimitNOFILE; ps -eLf -u mysql | wc -l",
+    "fix": "查 mysqld 进程实际的 limits 和 systemd 单元上限，按 max_connections+后台线程数把 TasksMax/LimitNPROC/LimitNOFILE 放够（drop-in 覆盖别改包自带 unit），改完重启服务生效；连接池总规模也要和上限对齐。",
+    "severity": "高",
+    "source": "Percona 官方博客《Can't Create Thread: Errno 11, RHEL 6, and Fedora 9》",
+    "sourceUrl": "https://www.percona.com/blog/cant_create_thread_errno_11/",
+    "symptom": "ERROR 1135 (HY000): Can't create a new thread (errno 11)，max_connections 明明没满、新连接全被拒，root 也登不上",
+    "verify": "压测/高峰连接数下不再报 1135，TasksCurrent 离 TasksMax 有余量，root 能正常登录。"
+   },
+   {
+    "cause": "严格模式（STRICT_TRANS_TABLES，5.7+ 默认）下超长值整句拒绝；老服务器没开严格模式时是悄悄截断存进去的，数据其实一直在丢，迁移后才被告知。VARCHAR 数的是字符、TEXT 数的是字节，中文/emoji 更容易踩。",
+    "commands": "SELECT column_name,column_type,character_maximum_length FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='<表>'; SELECT MAX(CHAR_LENGTH(<列>)) FROM <表>; SELECT @@SESSION.sql_mode;",
+    "fix": "先查真实数据最长多少，列该扩就扩（MODIFY 要把 NOT NULL/DEFAULT 写全），输入该拦就在应用层按同样口径校验；不要关严格模式或用 INSERT IGNORE 把报错变回悄悄截断。",
+    "severity": "中",
+    "source": "Inlet 错误参考《ERROR 1406 (22001): Data too long for column》",
+    "sourceUrl": "https://inletdb.com/errors/mysql-1406-data-too-long/",
+    "symptom": "ERROR 1406 (22001): Data too long for column 'name' at row 1，迁移到新服务器后批量导入开始失败",
+    "verify": "导入完整跑完无 1406，抽查最长几条数据完整存入没被截断。"
+   },
+   {
+    "cause": "从库停太久（或有人为腾磁盘手动 PURGE 了 binlog），它缺的那段事务在主库 binlog 里已经被删掉，主库没法补发，从库自己恢复不了，硬跳过等于悄悄丢数据。",
+    "commands": "SHOW REPLICA STATUS\\G 看 Last_IO_Errno/Last_IO_Error/Retrieved_Gtid_Set；主库 SHOW BINARY LOGS; SELECT @@global.binlog_expire_logs_seconds,@@global.gtid_purged;",
+    "fix": "用新的一致性备份/CLONE 重建从库再接复制；binlog 保留时长要大于从库最长可停机时间，手动清理前先确认所有从库都已越过要删的文件。",
+    "severity": "高",
+    "source": "Oracle 官方文档《Troubleshooting Inbound Replication》Resolving Fatal Error 1236 章节",
+    "sourceUrl": "https://docs.oracle.com/iaas/mysql-database/doc/troubleshooting-inbound-replication.html",
+    "symptom": "从库 IO 线程停了：Last_IO_Error: Got fatal error 1236 from master when reading data from binary log: 'the master has purged binary logs containing GTIDs that the slave requires'",
+    "verify": "重建后 Replica_IO_Running 与 Replica_SQL_Running 均 Yes，Seconds_Behind_Source 回到 0 附近，主从抽查数据一致。"
+   },
+   {
+    "cause": "单个账号的并发连接上限到了（不是整机 max_connections）：多实例各自开连接池共用同一账号、连接泄漏不关、或账号创建时给了很小的 MAX_USER_CONNECTIONS，乘起来就超了。",
+    "commands": "SELECT user,host,max_user_connections FROM mysql.user WHERE user='app'; SHOW GLOBAL VARIABLES LIKE 'max_user_connections'; SELECT command,state,COUNT(*) FROM information_schema.processlist WHERE user='app' GROUP BY command,state;",
+    "fix": "先数清这个账号的连接都来自哪、是 Sleep 泄漏还是慢查询占着；连接池总规模=单池×实例数要小于账号上限，泄漏修代码；确需扩容用 ALTER USER ... WITH MAX_USER_CONNECTIONS 给该账号单独放宽。",
+    "severity": "中",
+    "source": "MySQLDude 错误参考《MySQL & MariaDB error 1203 (ER_TOO_MANY_USER_CONNECTIONS)》",
+    "sourceUrl": "https://mysqldude.com/sqlerr/1203",
+    "symptom": "ERROR 1203 (42000): User app already has more than 'max_user_connections' active connections，其他账号能连、就应用账号被拒",
+    "verify": "应用新连接恢复，processlist 里该账号连接数稳定在上限以内，Sleep 长连接不再累积。"
+   },
+   {
+    "cause": "phone 是 VARCHAR 列，查询传的是不带引号的数字（ORM 把参数转成了 int），MySQL 只能把每一行的字符串转成数字再比，字符串排序的索引帮不上忙；'138...abc' 这类值转数字还会误匹配。",
+    "commands": "SHOW COLUMNS FROM customers LIKE 'phone'; EXPLAIN SELECT id FROM customers WHERE phone=13800000000; SHOW WARNINGS; 再对比 EXPLAIN ... WHERE phone='13800000000' 的 type/key",
+    "fix": "参数按列类型传字符串（WHERE phone='138...'），修掉代码里多余的 (int) 强转；JOIN 两边列类型/字符集也要一致；EXPLAIN 后 SHOW WARNINGS 能看到 1739 转换警告就是实锤。",
+    "severity": "中",
+    "source": "HiBug 真实案例《Fix MySQL Index Ignored by Implicit Type Conversion》",
+    "sourceUrl": "https://www.hibug.me/index-ignored-implicit-type-conversion",
+    "symptom": "手机号明明建了索引、按号查却全表扫描数秒，慢日志 Rows_examined 几百万 Rows_sent 只有 1",
+    "verify": "EXPLAIN 显示 type=ref 且 key 用上 phone 索引，查询从秒级回到毫秒级，结果只返回真正匹配的行。"
+   },
+   {
+    "cause": "内部临时表超过内存上限（tmp_table_size 默认 16MB，或全体会话共用的 temptable_max_ram 被占满）就落盘成 InnoDB 临时表，慢几十倍；带 BLOB/TEXT/JSON 宽列或 UNION 长字符串的查询更容易被迫落盘。",
+    "commands": "SHOW GLOBAL STATUS WHERE Variable_name IN ('Created_tmp_tables','Created_tmp_disk_tables'); SHOW GLOBAL VARIABLES WHERE Variable_name IN ('tmp_table_size','temptable_max_ram','internal_tmp_mem_storage_engine'); SELECT query,exec_count,memory_tmp_tables,disk_tmp_tables FROM sys.statements_with_temp_tables LIMIT 10;",
+    "fix": "先用 sys.statements_with_temp_tables 找出落盘最多的查询，优先改查询（加索引、少拖宽列、先过滤再分组）；确需调大 tmp_table_size 要算清单会话上限×并发连接的内存账，别无脑拉满。",
+    "severity": "中",
+    "source": "AGData《MySQL tmp_table_size and Created_tmp_disk_tables》",
+    "sourceUrl": "https://www.agdata.lv/blog/mysql-tmp-table-size",
+    "symptom": "报表/GROUP BY 查询忽快忽慢，Created_tmp_disk_tables 涨得很快，磁盘 IO 被临时表打满",
+    "verify": "观察一段时间落盘临时表占比明显下降，报表查询耗时稳定，磁盘 IO 回到基线。"
    }
   ]
  },
@@ -5933,6 +7013,196 @@
     "severity": "高",
     "commands": "SLOWLOG GET 10",
     "verify": "慢日志无 KEYS 且延迟正常"
+   },
+   {
+    "cause": "key 的槽位归另一个节点管，节点回 MOVED 告诉你去哪找；普通单机客户端不会跟随重定向就把这当错误抛出来，redis-cli 没加 -c 也一样。重定向指向的地址不可达（容器内网 IP）时跟随了也连不上。",
+    "commands": "redis-cli -h <节点> CLUSTER KEYSLOT <key>; redis-cli -h <节点> CLUSTER INFO | grep -E 'cluster_state|cluster_slots_assigned'; redis-cli -c -h <节点> GET <key> 对照不加 -c 的结果",
+    "fix": "应用换集群客户端并配多个种子节点（自动跟随 MOVED 并刷新槽位表），手工排查用 redis-cli -c；Docker/NAT 环境给节点配 cluster-announce-ip/hostname 公布客户端能达的地址。",
+    "severity": "中",
+    "source": "redis.io 官方文档《MOVED error》",
+    "sourceUrl": "https://redis.io/docs/latest/develop/reference/errors/common/moved/",
+    "symptom": "MOVED 12182 127.0.0.1:6463，应用连集群大半请求报错、redis-cli 手查也报",
+    "verify": "应用请求不再抛 MOVED，redis-cli -c 能直接取到值，集群 cluster_state:ok 且 16384 槽全分配。"
+   },
+   {
+    "cause": "有槽位没了主节点（主挂了又没从可顶、或建集群时槽位根本没分完），默认 cluster-require-full-coverage yes 下只要一部分槽位无主，整个集群就拒绝服务，宁可全停也不装作完整。",
+    "commands": "redis-cli -h <任意节点> CLUSTER INFO; redis-cli -h <任意节点> CLUSTER NODES | grep -E 'fail|disconnected'; redis-cli --cluster check <节点>:6379",
+    "fix": "先 CLUSTER INFO 分清是槽位主人挂了（slots_fail>0）还是槽位没分配（assigned<16384）：拉起挂掉的节点、或在从节点 CLUSTER FAILOVER FORCE 顶上、缺槽用 --cluster fix 分配（确认那些槽没数据再分）；长期每个主至少配一个从。",
+    "severity": "高",
+    "source": "Inlet 错误参考《Redis CLUSTERDOWN: cluster is down, hash slot not served》",
+    "sourceUrl": "https://inletdb.com/errors/redis-clusterdown/",
+    "symptom": "CLUSTERDOWN The cluster is down（或 Hash slot not served），健康节点的 key 也全被拒",
+    "verify": "cluster_state 回到 ok、cluster_slots_fail=0，之前被拒的 key 读写恢复。"
+   },
+   {
+    "cause": "集群里一条命令/事务/Lua 脚本涉及的多个 key 必须落在同一个槽位，哪怕两个 key 在同一台机器、槽位不同也拒绝；单机没有槽位概念，所以开发环境测不出来。",
+    "commands": "redis-cli -c CLUSTER KEYSLOT 'user:42:cart'; redis-cli -c CLUSTER KEYSLOT '{user:42}:cart'; redis-cli -c CLUSTER KEYSLOT '{user:42}:profile' 对比三者槽位",
+    "fix": "要一起用的 key 用哈希标签绑同一槽（如 {user:42}:profile 与 {user:42}:cart），按用户/订单/租户分组别全绑一个标签把流量压到单节点；不需要原子性的批量操作拆成单 key 命令用 pipeline 发。",
+    "severity": "中",
+    "source": "Inlet 错误参考《CROSSSLOT Keys in request don't hash to the same slot》",
+    "sourceUrl": "https://inletdb.com/errors/redis-crossslot/",
+    "symptom": "CROSSSLOT Keys in request don't hash to the same slot，单机上好好的 MGET/事务/脚本上集群就挂",
+    "verify": "改名后的 MGET/事务/脚本在集群执行成功，两个 key 的 CLUSTER KEYSLOT 相同，旧 key 数据已迁移或自然过期。"
+   },
+   {
+    "cause": "写请求打到了从节点：连接串里配的是从节点/只读端点，或故障切换后旧主被降为从、应用连接池还攥着旧地址不放；从节点默认 replica-read-only yes，拒绝一切写。",
+    "commands": "redis-cli -h <报错节点> ROLE; redis-cli -h <报错节点> INFO replication | grep -E '^role|master_host|slave_read_only'; redis-cli -p 26379 SENTINEL get-master-addr-by-name mymaster",
+    "fix": "写走主节点端点、读才走从；用 Sentinel/集群客户端自动发现新主，应用收到 READONLY 时断开重连重新解析地址；别用 replica-read-only no 硬开写，会和主数据分叉。",
+    "severity": "高",
+    "source": "Inlet 错误参考《READONLY You can't write against a read only replica》",
+    "sourceUrl": "https://inletdb.com/errors/redis-readonly-replica/",
+    "symptom": "READONLY You can't write against a read only replica，读正常、写全挂，故障切换后突然出现",
+    "verify": "应用写请求落到 role:master 的节点并成功，切换演练后连接池能自动跟到新主。"
+   },
+   {
+    "cause": "上一次 BGSAVE 快照失败（磁盘满、数据目录没写权限、fork 失败），stop-writes-on-bgsave-error 默认 yes，Redis 故意停写逼你先修持久化，免得写入的数据重启就丢还不知道。",
+    "commands": "redis-cli INFO persistence | grep -E 'rdb_last_bgsave_status|rdb_bgsave_in_progress|rdb_changes_since_last_save'; redis-cli CONFIG GET dir; df -h <dir所在盘>; tail -50 <redis日志> | grep -iE 'background saving|permission|no space|fork'",
+    "fix": "看日志找失败真因：腾磁盘、修目录权限、处理 fork 内存问题；修好后手动 BGSAVE，成功后写自动恢复；CONFIG SET stop-writes-on-bgsave-error no 只是临时放行，数据仍没落盘，事后必须改回。",
+    "severity": "高",
+    "source": "AGData《Redis MISCONF Error: Unable to Persist to Disk - Fix》",
+    "sourceUrl": "https://www.agdata.lv/blog/redis-misconf-unable-to-persist-to-disk",
+    "symptom": "MISCONF Redis is configured to save RDB snapshots, but it's currently unable to persist to disk，读正常、所有写被拒",
+    "verify": "BGSAVE 后 rdb_last_bgsave_status:ok，SET 写入恢复，重启后数据还在。"
+   },
+   {
+    "cause": "BGSAVE/BGREWRITEAOF 要 fork 子进程，vm.overcommit_memory=0 时内核按最坏情况（写时复制全量）算账，Redis 占内存过半就拒绝 fork，和实际空闲内存多少没直接关系。",
+    "commands": "sysctl vm.overcommit_memory; redis-cli INFO memory | grep -E 'used_memory_rss_human|maxmemory_human'; redis-cli INFO persistence | grep rdb_last_bgsave_status; free -h",
+    "fix": "宿主机设 vm.overcommit_memory=1 并持久化到 /etc/sysctl.d（容器里改不了，要在节点上改）；同时给 maxmemory 留足余量，写密集时快照期间内存可能涨到接近两倍。",
+    "severity": "高",
+    "source": "Netdata 指南《Redis Can't save in background: fork: Cannot allocate memory》",
+    "sourceUrl": "https://www.netdata.cloud/guides/redis/redis-cant-save-in-background-fork/",
+    "symptom": "日志 Can't save in background: fork: Cannot allocate memory，free -h 明明还有很多空闲内存",
+    "verify": "手动 BGSAVE 成功且 rdb_last_bgsave_status:ok，重启宿主机后 sysctl 值仍为 1，启动日志无 overcommit 警告。"
+   },
+   {
+    "cause": "AOF 最后一批命令写了一半就断电/被 kill -9/磁盘满，文件尾部损坏；Redis 宁可不启动也不带残缺数据上线。Redis 7+ 是多文件 AOF，要对 manifest 检查而不是单个文件。",
+    "commands": "cp -a <dir>/appendonlydir <dir>/appendonlydir.bak; redis-check-aof <dir>/appendonlydir/appendonly.aof.manifest; 确认后 redis-check-aof --fix <dir>/appendonlydir/appendonly.aof.manifest",
+    "fix": "先停服务、整目录备份，再用同版本 redis-check-aof 只读检查看损坏位置，确认后 --fix 截掉第一个坏命令之后的内容（这部分写入会丢，要认账）；磁盘满的先腾空间再修。",
+    "severity": "高",
+    "source": "HubDatAI《Redis won't start after a crash: corrupt or truncated AOF》",
+    "sourceUrl": "https://hubdatai.com/posts/redis-wont-start-corrupt-or-truncated-aof-redis-check-aof-manifest/",
+    "symptom": "崩溃/断电后 Redis 起不来，日志 Bad file format reading the append only file ... use ./redis-check-aof --fix，服务反复重启",
+    "verify": "Redis 正常启动并 PING 通，INFO persistence 无加载错误，抽查崩溃前已确认的 key 还在、丢失范围与截断字节数对得上。"
+   },
+   {
+    "cause": "复制积压缓冲区 repl-backlog-size 默认只有 1MB，写入稍快、断线几秒就把从节点缺的那段冲掉，只能全量同步（fork+传整个数据集），全量期间其他从节点又落后，形成连环全量。",
+    "commands": "redis-cli INFO stats | grep -E 'sync_full|sync_partial_ok|sync_partial_err'; redis-cli CONFIG GET repl-backlog-size; redis-cli INFO replication | grep -E 'master_repl_offset|slave[0-9]+:'",
+    "fix": "按 峰值写入速率×容忍断线秒数×安全系数 调大 repl-backlog-size 并写进配置；同时排查从节点为什么频繁断线（网络、输出缓冲被踢、主节点 fork 卡顿）。",
+    "severity": "高",
+    "source": "Netdata 指南《Redis replication backlog overflow: full-resync storms and the 1MB default》",
+    "sourceUrl": "https://www.netdata.cloud/guides/redis/redis-replication-backlog-overflow/",
+    "symptom": "从节点一断线重连就全量同步，主节点频繁 fork、延迟尖刺，日志 Unable to partial resync ... for lack of backlog",
+    "verify": "模拟断开从节点几十秒再连上，日志是 Partial resynchronization accepted，sync_partial_err 不再增长，主节点延迟无尖刺。"
+   },
+   {
+    "cause": "Sentinel 判定分两步：单个 Sentinel 觉得主挂了是 sdown，凑够 quorum 个同意才 odown，真正执行切换还要多数派授权；Sentinel 数量不够、互相不通（26379 没放行）、quorum 配得比可用数还高，切换就卡住。",
+    "commands": "redis-cli -p 26379 SENTINEL ckquorum mymaster; redis-cli -p 26379 SENTINEL master mymaster | grep -A1 -E 'num-other-sentinels|quorum|flags'; grep -E '\\+sdown|\\+odown|failover-abort' <sentinel日志> | tail",
+    "fix": "至少 3 个 Sentinel 分布在独立机器、quorum 设 2，互相端口放行；救急可 SENTINEL FAILOVER 手工切（无多数派时在从节点 REPLICAOF NO ONE 并改各 sentinel.conf 的 monitor 行，旧主回来前先拦住它防双主）。",
+    "severity": "高",
+    "source": "HubDatAI 故障处置《Sev1: Redis master is down and Sentinel won't fail over》",
+    "sourceUrl": "https://hubdatai.com/posts/redis-sentinel-master-down-no-failover/",
+    "symptom": "主节点挂了 Sentinel 没切换，日志只有 +sdown 没有 +odown（或 NOQUORUM），客户端一直连不上/READONLY",
+    "verify": "ckquorum 返回 OK，演练杀主后 Sentinel 自动选出新主，客户端经 Sentinel 发现新主并恢复读写。"
+   },
+   {
+    "cause": "服务端给这个连接攒的待发数据超过 client-output-buffer-limit（从节点默认硬上限 256MB、PubSub 32MB）：从节点全量同步期间主节点写入太多、或订阅者消费太慢，Redis 踢掉它保护自己内存，踢完重连又全量，越踢越忙。",
+    "commands": "redis-cli CONFIG GET client-output-buffer-limit; redis-cli CLIENT LIST TYPE replica; redis-cli CLIENT LIST TYPE pubsub; redis-cli INFO clients | grep client_recent_max_output_buffer",
+    "fix": "从节点类适当调大上限到能扛完一次全量同步的写入量，并调大 repl-backlog-size 减少全量；PubSub 慢订阅者先修消费速度，长期跟不上改用 Streams 消费组（有积压管理）；调大缓冲只是买时间不是根治。",
+    "severity": "高",
+    "source": "redis.io 官方文档《Redis client handling》Output Buffer Limits 章节",
+    "sourceUrl": "https://redis.io/docs/latest/develop/reference/clients/",
+    "symptom": "日志 Client ... scheduled to be closed ASAP for overcoming of output buffer limits，从节点/PubSub 订阅者老被踢",
+    "verify": "全量同步能一次完成不再被踢，日志无 overcoming of output buffer limits，订阅者 omem 稳定在上限内。"
+   },
+   {
+    "cause": "Lua 脚本/函数是原子执行的，跑多久整个实例就堵多久（默认超过 busy-reply-threshold 5 秒开始回 BUSY）：死循环、或脚本遍历的 key 涨大了，原来 50ms 的脚本现在跑几十秒。",
+    "commands": "timeout 5 redis-cli PING; redis-cli SCRIPT KILL; redis-cli FUNCTION STATS; 恢复后 redis-cli SLOWLOG GET 20 查肇事脚本，grep 'Slow script detected' <redis日志>",
+    "fix": "先 SCRIPT KILL（函数用 FUNCTION KILL）：脚本还没写过数据就能安全停；回 UNKILLABLE 说明已写数据，只能等它跑完、切从节点、或 SHUTDOWN NOSAVE 硬停（丢未落盘数据，最后手段）；根治是脚本分批、限量、只读脚本标 no-writes。",
+    "severity": "高",
+    "source": "Inlet 错误参考《Redis BUSY: Redis is busy running a script》",
+    "sourceUrl": "https://inletdb.com/errors/redis-busy-script/",
+    "symptom": "BUSY Redis is busy running a script. You can only call SCRIPT KILL or SHUTDOWN NOSAVE，全站命令都卡住",
+    "verify": "PING 立即返回 PONG，慢脚本已定位并改成分批执行，压测下不再出现 BUSY。"
+   },
+   {
+    "cause": "EVALSHA 靠服务端内存里的脚本缓存，缓存不落盘、不复制：重启、从节点顶上、SCRIPT FLUSH、集群里打到没加载过脚本的节点，缓存都是空的；应用启动时只加载一次又不处理 NOSCRIPT 就会挂。",
+    "commands": "redis-cli SCRIPT EXISTS <sha1>; redis-cli INFO server | grep uptime_in_seconds; 集群逐节点 redis-cli --cluster call <节点>:6379 SCRIPT EXISTS <sha1>",
+    "fix": "代码里把 NOSCRIPT 当正常情况：捕获后用 EVAL 发全文（顺便重新缓存）再重试，或用客户端的脚本助手（redis-py register_script、ioredis defineCommand）；集群每个主节点都要加载；长期可改用 Redis 7 函数（随数据保存和复制）。",
+    "severity": "中",
+    "source": "redis.io 官方文档《NOSCRIPT error》",
+    "sourceUrl": "https://redis.io/docs/latest/develop/reference/errors/common/noscript/",
+    "symptom": "NOSCRIPT No matching script. Please use EVAL，重启/故障切换后应用第一次调用 Lua 脚本就挂",
+    "verify": "在测试环境 SCRIPT FLUSH 或重启后调用脚本路径第一次就成功，SCRIPT EXISTS 返回 1。"
+   },
+   {
+    "cause": "主节点配了 min-replicas-to-write 保护：健康从节点数（连接着且延迟在 min-replicas-max-lag 内）不够就不接受写，防主挂了丢数据；从节点断线、延迟超标、或阈值配得比实际从节点还多都会触发。",
+    "commands": "redis-cli CONFIG GET min-replicas-to-write; redis-cli CONFIG GET min-replicas-max-lag; redis-cli INFO replication | grep -E 'connected_slaves|min_slaves_good_slaves|slave[0-9]+:'",
+    "fix": "先把从节点拉回来/修延迟，写会自动恢复；维护期确需放行才临时 CONFIG SET min-replicas-to-write 0 并记下原值、事后改回——放行期间的写只在主上，主挂了就丢。",
+    "severity": "高",
+    "source": "redis.io 官方文档《NOREPLICAS error》",
+    "sourceUrl": "https://redis.io/docs/latest/develop/reference/errors/common/noreplicas/",
+    "symptom": "NOREPLICAS Not enough good replicas to write，读正常、写全拒，主节点本身看着没毛病",
+    "verify": "健康从节点数达到阈值，SET 写入恢复，阈值配置与实际拓扑一致（不多于从节点总数）。"
+   },
+   {
+    "cause": "Redis 启动先把 RDB/AOF 数据读回内存，加载完之前只回 LOADING；数据集大、AOF 长、磁盘慢时窗口能到几分钟，反复重启只会从头再加载、越等越久。容器被 OOM 杀后自动拉起还会循环加载。",
+    "commands": "redis-cli INFO persistence | grep -E '^loading|loading_loaded_perc|loading_eta_seconds'; redis-cli INFO server | grep uptime_in_seconds; grep -iE 'signal|crash|oom|Ready to accept' <redis日志> | tail",
+    "fix": "先看加载进度和预计时间别乱重启；客户端把 LOADING 当临时错误退避重试，健康检查用 PING 期望 PONG 做就绪判断；缩短窗口靠减小数据集、AOF 开 RDB 前导、持久化放本地 SSD；同时查清为什么重启（OOM 就设 maxmemory+淘汰策略）。",
+    "severity": "中",
+    "source": "Inlet 错误参考《LOADING Redis is loading the dataset in memory》",
+    "sourceUrl": "https://inletdb.com/errors/redis-loading-dataset/",
+    "symptom": "LOADING Redis is loading the dataset in memory，重启后连得上但所有命令被拒，健康检查一直红",
+    "verify": "loading 变 0、PING 返回 PONG 后流量才放进来；重启原因已定位，不再循环加载。"
+   },
+   {
+    "cause": "大量大小不一的 key 反复增删后，jemalloc 的内存页里活对象稀稀拉拉，整页还不回操作系统，RSS 就比实际数据大很多；小实例（used_memory<50MB）比率天然虚高不用管，比率<1.0 则是已经在用 swap 更危险。",
+    "commands": "redis-cli INFO memory | grep -E 'used_memory_human|used_memory_rss_human|mem_fragmentation_ratio|allocator_frag_ratio|allocator_frag_bytes|active_defrag_running'; redis-cli CONFIG GET activedefrag",
+    "fix": "大实例开 activedefrag 在线整理（观察 active_defrag_hits/misses 是否有效），可先 MEMORY PURGE 试着归还空页；整理不动就择时故障切换+重启旧节点重排内存；maxmemory 按 RSS 口径留余量。",
+    "severity": "中",
+    "source": "Netdata 指南《Redis mem_fragmentation_ratio high: jemalloc fragmentation and active defrag》",
+    "sourceUrl": "https://www.netdata.cloud/guides/redis/redis-mem-fragmentation-ratio-high/",
+    "symptom": "数据明明删了大半、used_memory 降了，进程 RSS 却居高不下，mem_fragmentation_ratio 冲到 1.5 以上怕被 OOM 杀",
+    "verify": "mem_fragmentation_ratio 回落到 1.5 以内且 RSS 明显下降，整理期间延迟无明显尖刺。"
+   },
+   {
+    "cause": "THP 把 4KB 页拼成 2MB 大页，fork 后写时复制一改就复制整 2MB（512 倍流量），快照和全量同步期间主线程卡顿、COW 内存暴涨；khugepaged 后台拼页还会随机抢 CPU。",
+    "commands": "cat /sys/kernel/mm/transparent_hugepage/enabled; cat /sys/kernel/mm/transparent_hugepage/defrag; redis-cli INFO stats | grep latest_fork_usec; grep -i 'transparent huge' <redis日志>",
+    "fix": "宿主机把 transparent_hugepage/enabled 与 defrag 设为 never（或 madvise）并用 systemd 单元/内核参数持久化，改完重启 Redis 生效；保留 redis.conf 的 disable-thp yes 做双保险；容器环境要在节点层改。",
+    "severity": "中",
+    "source": "Netdata 指南《Redis and Transparent Huge Pages: why THP must be disabled》",
+    "sourceUrl": "https://www.netdata.cloud/guides/redis/redis-disable-transparent-huge-pages/",
+    "symptom": "启动日志 WARNING: You have Transparent Huge Pages (THP) support enabled，BGSAVE/全量同步时延迟尖刺、内存暴涨",
+    "verify": "启动日志无 THP 警告，BGSAVE 时 latest_fork_usec 和 COW 内存（rdb_last_cow_size）明显下降，延迟尖刺消失。"
+   },
+   {
+    "cause": "这是授权不是认证：Redis 6+ 的 ACL 用户只允许规则内的命令、key 前缀和 Pub/Sub 频道，只读用户写、key 前缀对不上、7.0 升级后频道默认无权限，都会被 NOPERM 拦下且不告诉你具体哪个 key。",
+    "commands": "redis-cli --user admin --askpass ACL LOG 10; redis-cli ACL WHOAMI; redis-cli --user admin --askpass ACL GETUSER app; redis-cli --user admin --askpass ACL DRYRUN app SET <key> 1",
+    "fix": "管理员用 ACL LOG 看被拒的原因和对象，ACL WHOAMI 确认应用到底登的哪个用户；按最小权限补 +命令/~key前缀/&频道，别用 +@all 一把梭；改完 ACL SAVE 或 CONFIG REWRITE 落盘防重启回退。",
+    "severity": "中",
+    "source": "redis.io 官方文档《NOPERM error》",
+    "sourceUrl": "https://redis.io/docs/latest/develop/reference/errors/common/noperm/",
+    "symptom": "NOPERM User app has no permissions to run the 'set' command（或 No permissions to access a key），密码明明对、登录成功却干不了活",
+    "verify": "应用原操作成功，ACL LOG 不再新增该用户被拒记录，重启后权限仍在。"
+   },
+   {
+    "cause": "消息发给消费者后要 XACK 才算完成，消费者崩溃/改名重启后它名下的 pending 消息没人认领，Redis 不会自动重发；处理完不 XACK 的代码也会让 pending 只涨不跌。",
+    "commands": "redis-cli XINFO GROUPS orders; redis-cli XINFO CONSUMERS orders billing; redis-cli XPENDING orders billing IDLE 60000 - + 20; redis-cli XAUTOCLAIM orders billing worker-2 300000 0-0 COUNT 50",
+    "fix": "用 XAUTOCLAIM 把闲置超阈值的 pending 转给健康消费者（阈值要大于最慢正常处理时间，防重复消费，处理逻辑要幂等）；消费者启动先用 XREADGROUP ... 0 读完自己旧 pending 再读新消息；反复失败的毒消息按投递次数移入死信流。",
+    "severity": "中",
+    "source": "HubDatAI《Redis Streams cheat sheet: consumer group lag, stuck pending messages》",
+    "sourceUrl": "https://hubdatai.com/posts/redis-streams-cheat-sheet-consumer-group-lag-stuck-pending-messages-and-safe-trimming/",
+    "symptom": "Streams 消息越积越多不消费，XPENDING 显示 pending 一直涨、都挂在一个早已下线的消费者名下",
+    "verify": "pending 数持续下降到接近 0，lag 不再增长，被认领消息处理完成并 XACK，无重复副作用。"
+   },
+   {
+    "cause": "键空间通知默认关闭（notify-keyspace-events 为空），或只写了 x 没带 K/E 通道标志（配置合法但什么都不发）；就算开了也是 Pub/Sub 即发即忘，订阅者断线期间的事件直接丢，过期事件还可能延迟到 key 被访问/主动过期扫到时才发。",
+    "commands": "redis-cli CONFIG GET notify-keyspace-events; redis-cli CONFIG SET notify-keyspace-events Ex; 另一终端 redis-cli PSUBSCRIBE '__keyevent@0__:expired' 后 SET t 1 EX 2 验证收到事件",
+    "fix": "设 notify-keyspace-events Ex（E=按事件频道、x=过期事件）并写进配置/参数组持久化，订阅连接单独开别和命令共用；关键清理别只靠通知，配定期 SCAN 兜底扫描。",
+    "severity": "低",
+    "source": "Redisson 术语/实践《Redis Keyspace Notifications: Events and Java》",
+    "sourceUrl": "https://redisson.pro/glossary/redis-keyspace-notifications.html",
+    "symptom": "订阅了 __keyevent@0__:expired 却收不到 key 过期事件，key 明明过期消失了",
+    "verify": "测试 key 过期时订阅端收到 expired 事件且带 key 名，重启后 CONFIG GET 仍为 Ex。"
    }
   ]
  },
@@ -6528,6 +7798,216 @@
     "severity": "中",
     "commands": "docker exec <容器> which <命令>；echo $PATH",
     "verify": "容器内 which 能找到并执行成功"
+   },
+   {
+    "symptom": "crontab 里写 date +%F，任务不报错但日志/备份文件名是空的或被截断",
+    "cause": "cron 把命令里的 % 当特殊符号：% 后面的内容被当成喂给命令的标准输入，% 本身变成换行。手动在终端跑没事，一进 crontab 就坏，像寄信时信封上写了内部暗号被邮局拆开。",
+    "fix": "crontab 里每个 % 都转义成 \\%，如 date +\\%Y-\\%m-\\%d；或把命令放进脚本文件，crontab 只调用脚本，从根本上避开。",
+    "commands": "crontab -l | grep date（看 % 有没有转义）；grep CRON /var/log/syslog | tail（看实际执行的命令被截成什么样）",
+    "verify": "等下一次定时触发，生成的日志/备份文件名带完整日期；或先把转义后的命令粘到终端验证输出正常",
+    "source": "DEV Community 文章《date +%F in crontab writes nothing: cron turns % into a newline》",
+    "severity": "中",
+    "sourceUrl": "https://dev.to/ricco020/date-f-in-crontab-writes-nothing-cron-turns-into-a-newline-6-lines-tested-on-cron-30pl1-3iig"
+   },
+   {
+    "symptom": "cat file | while read line 循环里计数，循环结束后变量变回 0",
+    "cause": "管道右边的 while 在子 shell 里运行，像派了个分身去数数，数完分身消失，主脚本手里的计数器从没被碰过。",
+    "fix": "改用重定向喂循环：while read line; do ...; done < file；或用进程替换 done < <(cat file)，让循环跑在当前 shell。",
+    "commands": "bash -x script.sh 2>&1 | tail -20（看计数在循环内涨、循环外归零）；grep -n '| *while' script.sh",
+    "verify": "循环结束后 echo 计数，等于文件行数而不是 0",
+    "source": "Greg's Wiki（mywiki.wooledge.org）BashFAQ/024《I set variables in a loop that's in a pipeline. Why do they disappear after the loop terminates?》",
+    "severity": "中",
+    "sourceUrl": "https://mywiki.wooledge.org/BashFAQ/024"
+   },
+   {
+    "symptom": "while read 循环里 ssh 批量执行，只处理第一台主机就退出、其余全跳过",
+    "cause": "ssh 默认会把循环正在读的标准输入（主机清单）一口吞掉，read 第二次就读到文件尾。像排队点名时第一个人把名单吃掉了。",
+    "fix": "ssh 加 -n 禁止读 stdin，或把清单改走文件描述符 3：while read -u 3 host; do ssh $host ...; done 3< hosts.txt。",
+    "commands": "bash -x deploy.sh（看第一台 ssh 后 read 直接返回失败）；ssh -n user@host1 hostname（验证 -n 后不吞输入）",
+    "verify": "清单里每台主机都执行到，输出台数与清单行数一致",
+    "source": "DEV Community 文章《Why ssh skips hosts in your shell loop and how to stop it reading stdin》",
+    "severity": "中",
+    "sourceUrl": "https://dev.to/__3381495fd2b/why-ssh-skips-hosts-in-your-shell-loop-and-how-to-stop-it-reading-stdin-3o3i"
+   },
+   {
+    "symptom": "补零数字做算术报 08: value too great for base (error token is \"08\")",
+    "cause": "bash 算术里以 0 开头的数字按八进制理解，08、09 里有八进制不存在的 8、9 就报错。日期月份、编号补零后最容易踩。",
+    "fix": "强制十进制：$((10#$month + 1))；或先去掉前导零再计算。",
+    "commands": "echo $((08 + 1))（复现报错）；echo $((10#08 + 1))（应输出 9）；grep -n '((' script.sh 查算术处变量来源",
+    "verify": "08、09 参与计算不再报错，结果为十进制预期值",
+    "source": "MdmHost 指南《Bash value too great for base》",
+    "severity": "低",
+    "sourceUrl": "https://www.mdmhost.com/guides/bash-value-too-great-for-base"
+   },
+   {
+    "symptom": "grep 搜日志只回一句 Binary file matches，不显示匹配行",
+    "cause": "文件里混了 NUL 等二进制字节，或 locale 编码与文件实际编码对不上，grep 把它判定成二进制文件，只报有匹配不展示内容。",
+    "fix": "grep -a 强制按文本处理；或 LC_ALL=C grep 绕开 locale 判定；根治要查日志为何混入二进制（程序写坏/编码不一致）。",
+    "commands": "file app.log（看是否被判为 data/binary）；grep -a -n 'ERROR' app.log | head；locale（看当前编码设置）",
+    "verify": "grep -a 能逐行显示匹配内容及行号",
+    "source": "Unix StackExchange 问题《What makes grep consider a file to be binary》（kiwix 镜像）",
+    "severity": "低",
+    "sourceUrl": "https://kiwix.tconsadine.com/content/unix.stackexchange.com_en_all_2023-11/questions/19907/what-makes-grep-consider-a-file-to-be-binary"
+   },
+   {
+    "symptom": "rm *.log / ls * 报 Argument list too long，文件删不掉",
+    "cause": "通配符展开后参数总长度超过系统上限（E2BIG），目录里文件太多时一条命令塞不下，像一趟搬不完所有箱子还硬要一趟。",
+    "fix": "分批处理：find . -name '*.log' -delete，或 find . -name '*.log' -print0 | xargs -0 rm；治本是日志轮转，别让目录堆到几十万文件。",
+    "commands": "ls | wc -l（数文件量）；getconf ARG_MAX（看参数上限）；find . -maxdepth 1 -name '*.log' | head",
+    "verify": "find -delete 后目录文件数降到预期，且不再报 Argument list too long",
+    "source": "learnbash.dev 错误页《Argument list too long》",
+    "severity": "中",
+    "sourceUrl": "https://learnbash.dev/errors/argument-list-too-long/"
+   },
+   {
+    "symptom": "heredoc 报 warning: here-document at line X delimited by end-of-file (wanted `EOF')，后面内容全被吞",
+    "cause": "结束符 EOF 前面有空格/缩进或行尾有空格，bash 没认出它是结束符，一路读到文件尾。<<- 只剥 tab 不剥空格，混用空格缩进必踩。",
+    "fix": "结束符顶格写且行尾无空格；要缩进就用 <<- 并确保缩进是真 tab。",
+    "commands": "cat -A script.sh | sed -n '10,30p'（看 EOF 行前是 ^I tab 还是空格、行尾有无空格）；bash -n script.sh",
+    "verify": "bash -n 无 warning，脚本执行到 heredoc 后能继续往下跑",
+    "source": "Linuxize 教程《Bash Heredoc》",
+    "severity": "中",
+    "sourceUrl": "https://linuxize.com/post/bash-heredoc/"
+   },
+   {
+    "symptom": "cron 任务上一轮没跑完下一轮又启动，两个进程互相踩数据/重复发通知",
+    "cause": "cron 只管到点启动，不管上一轮结束没有；任务耗时超过间隔就会重叠，像接力赛上一棒还没到，下一棒已经冲出去了。",
+    "fix": "用 flock 加锁防重入：* * * * * flock -n /tmp/job.lock /path/job.sh，拿不到锁的这一轮直接跳过；或脚本内用锁文件+PID 检查。",
+    "commands": "ps aux | grep job.sh（看是否多个实例同跑）；flock -n /tmp/job.lock sleep 5 & flock -n /tmp/job.lock echo ok（第二条应无输出）",
+    "verify": "故意让任务睡过一个间隔，ps 里始终只有一个实例，日志有跳过记录",
+    "source": "runsub.co.uk 指南《Prevent overlapping cron jobs with flock》",
+    "severity": "高",
+    "sourceUrl": "https://runsub.co.uk/guides/prevent-overlapping-cron-jobs-flock/"
+   },
+   {
+    "symptom": "rsync 同步后目标目录多套一层（如 backup/src/src），或 --delete 误删",
+    "cause": "rsync 源路径尾斜杠决定语义：src/ 拷的是目录里面的内容，src 拷的是目录本身。少一个斜杠，结构就多一层；配 --delete 时还可能把目标里不该删的删掉。",
+    "fix": "先想清楚要内容还是要目录本身，统一写法；带 --delete 前必先 --dry-run -v 看清单确认。",
+    "commands": "rsync -av --dry-run src/ dst/（看将要传的路径长什么样）；rsync -av --dry-run src dst/ 对比差异",
+    "verify": "dry-run 清单路径层级符合预期，正式同步后目标结构不多不少",
+    "source": "man7.org 官方手册 rsync(1) man page",
+    "severity": "高",
+    "sourceUrl": "https://www.man7.org/linux/man-pages/man1/rsync.1.html"
+   },
+   {
+    "symptom": "set -u 下脚本报 unbound variable 退出，明明变量只是可选参数",
+    "cause": "set -u 把引用未设置变量当致命错误；老版本 bash 里空数组 ${arr[@]} 也算未设置。可选参数、环境变量没传时就炸。",
+    "fix": "给默认值：${VAR:-default}；数组用 ${arr[@]+\"${arr[@]}\"} 兼容空数组；或先 : \"${VAR:=}\" 初始化。",
+    "commands": "bash --version（确认版本，老 bash 空数组问题）；grep -n 'set -u' script.sh；bash -u -c 'echo ${UNSET:-fallback}'",
+    "verify": "不传可选参数时脚本能跑完，传了时取到传入值",
+    "source": "errcodex.com 错误页《Bash unbound variable》",
+    "severity": "中",
+    "sourceUrl": "https://www.errcodex.com/errors/bash/unbound-variable/"
+   },
+   {
+    "symptom": "目录里没有匹配文件时，for f in *.log 循环仍跑一次，处理了一个不存在的字面量 *.log",
+    "cause": "bash 默认无匹配时把通配符原样传过去，不像有些 shell 直接报错或展开为空。脚本于是对着空气文件干活，报错还很迷惑。",
+    "fix": "shopt -s nullglob 让无匹配展开为空；或循环内先 [ -e \"$f\" ] || continue 守卫。",
+    "commands": "cd 空目录后 echo *.log（看是否原样输出）；bash -c 'shopt -s nullglob; echo *.log | wc -w'（应为 0）",
+    "verify": "无匹配文件时循环零次执行，不报错；有文件时正常处理",
+    "source": "flaviocopes.com Shell 脚本课程《Loop over arguments and files》",
+    "severity": "低",
+    "sourceUrl": "https://flaviocopes.com/courses/shell-scripting/loop-over-arguments-and-files/"
+   },
+   {
+    "symptom": "macOS 上 sed -i 's/a/b/' file 报 invalid command code，Linux 上同样的命令没事",
+    "cause": "macOS 是 BSD sed，-i 必须带备份后缀参数，把你的替换脚本当成了后缀吞掉；GNU sed 的 -i 可不带。同一条命令两边语义不同。",
+    "fix": "跨平台写法 sed -i.bak 's/a/b/' file && rm file.bak，两边都通；或在 macOS 装 gnu-sed 用 gsed。",
+    "commands": "sed --version 2>&1 | head -1（GNU 才有版本号输出）；uname（确认是不是 Darwin）",
+    "verify": "同一条 sed -i.bak 命令在 macOS 与 Linux 都完成替换且无报错",
+    "source": "karandeep singh 博客《sed gotchas: GNU vs BSD》",
+    "severity": "低",
+    "sourceUrl": "https://karandeepsingh.ca/posts/sed-gotchas-gnu-vs-bsd/"
+   },
+   {
+    "symptom": "set -o pipefail 下 cmd | grep -q / head 提前结束，脚本报失败退出码 141",
+    "cause": "grep -q 找到就关管道、head 读够就走，上游写端收到 SIGPIPE 被杀（128+13=141），pipefail 把它算成整条管道失败。活干完了，脚本却判自己失败。",
+    "fix": "判断存在性改用 grep -q 的反向写法或先落变量再判断；或对该管道临时 set +o pipefail；上游能容忍时加 || true 并注明原因。",
+    "commands": "set -o pipefail; yes | head -1; echo $?（复现 141）；grep -n 'pipefail' script.sh",
+    "verify": "匹配存在时脚本走成功分支，不再误报失败；真失败时仍能被发现",
+    "source": "zeikar.dev 博客《pipefail, grep -q and SIGPIPE》",
+    "severity": "中",
+    "sourceUrl": "https://zeikar.dev/blog/pipefail-grep-q-sigpipe/"
+   },
+   {
+    "symptom": "tar 备份报 file changed as we read it，退出码 1，set -e 的备份脚本误判失败报警",
+    "cause": "tar 退出码 1 只是警告（打包途中文件被改，如正在写的日志），2 才是致命错误。把 1 当失败会天天假报警；但数据库数据目录不能靠 tar 硬拷，拷出来可能不一致。",
+    "fix": "脚本区分退出码：1 记警告继续、2 才报警；数据库用官方备份工具或先停写/快照，别直接 tar 数据目录。",
+    "commands": "tar -cf /tmp/bak.tar /var/log; echo $?（看是 1 还是 2）；tar -tf /tmp/bak.tar | tail（确认包可读）",
+    "verify": "文件变动时备份完成且只记警告，包能正常列出/解压；真损坏时仍报警",
+    "source": "errcodex.com《tar exit codes》",
+    "severity": "中",
+    "sourceUrl": "https://www.errcodex.com/codes/tar/tar-exit-codes/"
+   },
+   {
+    "symptom": "[ $var = x ] 在变量为空时报 [: =: unary operator expected",
+    "cause": "变量没加引号，为空时整个词消失，判断式变成 [ = x ] 语法残缺。变量有值时一切正常，空值才炸，最难复现。",
+    "fix": "永远加引号：[ \"$var\" = x ]；或用 [[ $var = x ]]（bash 内建，不做分词）。",
+    "commands": "var=''; [ $var = x ]（复现）；var=''; [ \"$var\" = x ]; echo $?（应安静返回 1）；grep -n '\\[ \\$' script.sh 查未加引号处",
+    "verify": "变量为空/含空格时判断都不报错，结果符合预期",
+    "source": "learnbash.dev 错误页《unary operator expected》",
+    "severity": "中",
+    "sourceUrl": "https://learnbash.dev/errors/unary-operator-expected/"
+   },
+   {
+    "symptom": "bash 脚本用 sh 运行报 Bad substitution 或 [[: not found，./script.sh 却正常",
+    "cause": "Ubuntu 的 /bin/sh 是 dash 不是 bash；用 sh script.sh 时 shebang 被忽略，bash 专属语法（数组、[[ ]]、${var^^}）在 dash 里不存在。",
+    "fix": "用 bash script.sh 或 ./script.sh（靠 shebang）；要兼容 sh 就按 POSIX 语法改写并用 shellcheck -s sh 检查。",
+    "commands": "ls -l /bin/sh（看指向 dash 还是 bash）；head -1 script.sh（看 shebang）；sh -n script.sh 与 bash -n script.sh 对比",
+    "verify": "按选定方式运行不再报语法错；CI 里固定调用方式防再犯",
+    "source": "errcodex.com 对比页《bash vs sh》",
+    "severity": "中",
+    "sourceUrl": "https://www.errcodex.com/compare/bash/bash-vs-sh/"
+   },
+   {
+    "symptom": "SSH 里后台启动的长任务，断开连接后就被杀，nohup 了还是死",
+    "cause": "会话结束时系统给进程组发 SIGHUP；只 nohup 不重定向输出、或任务仍挂在终端上，照样被带走。像人走茶凉，连带把活也掐了。",
+    "fix": "nohup cmd > run.log 2>&1 & 并 disown；或 setsid cmd > run.log 2>&1 < /dev/null 彻底脱离会话；长期任务干脆做成 systemd 服务。",
+    "commands": "ps -o pid,ppid,tty,cmd -p <PID>（看父进程和终端绑定）；jobs -l（看是否还在当前会话 job 表里）",
+    "verify": "断开 SSH 重连后 ps 仍能看到进程，日志持续增长",
+    "source": "cloudsat.io 指南《Keep Linux processes running after logout》",
+    "severity": "中",
+    "sourceUrl": "https://cloudsat.io/learn/keep-linux-processes-running-after-logout"
+   },
+   {
+    "symptom": "while read 逐行处理文件，最后一行总是被漏掉",
+    "cause": "文件末行没有换行符时，read 读到了内容但返回非零（EOF），循环条件判假直接跳过这一行。很多编辑器/程序生成的文件末行无换行。",
+    "fix": "循环条件写成 while IFS= read -r line || [ -n \"$line\" ]; do ...; done < file。",
+    "commands": "tail -c 1 file | od -c（看最后字节是不是 \\n）；wc -l file 与脚本处理行数对比",
+    "verify": "处理行数等于文件实际行数，末行内容被正确处理",
+    "source": "neko-note.org 文章《Bash while read last line》",
+    "severity": "低",
+    "sourceUrl": "https://neko-note.org/en/bash-while-read-last-line-en/"
+   },
+   {
+    "symptom": "cd 目录失败后脚本继续在错误目录执行，rm 删错地方（ShellCheck SC2164）",
+    "cause": "cd 失败只返回非零，不会自动停脚本；后面相对路径的 rm、覆盖写就全落在当前目录，像走错房间还照单施工。",
+    "fix": "cd /path || exit 1；或 set -e 兜底；删文件前先 pwd 校验或用绝对路径。",
+    "commands": "shellcheck script.sh（看 SC2164 警告）；grep -n '^cd ' script.sh 逐个检查有没有 || exit",
+    "verify": "把目标目录改成不存在的路径试跑，脚本立即退出且没动当前目录文件",
+    "source": "ShellCheck 官方 wiki SC2164《Use 'cd ... || exit' in case cd fails》",
+    "severity": "高",
+    "sourceUrl": "https://www.shellcheck.net/wiki/SC2164"
+   },
+   {
+    "symptom": "cron 任务执行时间差几小时，改了 TZ 环境变量也没用",
+    "cause": "服务器时区多为 UTC，cron 按系统时区调度；TZ 只影响命令内部显示的时间，不改变调度时刻。CRON_TZ 只有 cronie 支持，Debian/Ubuntu 的 cron 不认。",
+    "fix": "按 UTC 换算写调度时间；或改服务器时区（timedatectl set-timezone）；支持 cronie 的系统可用 CRON_TZ=Asia/Shanghai。",
+    "commands": "timedatectl（看系统时区）；date; date -u（对比本地与 UTC）；grep CRON /var/log/syslog | tail 看实际触发时刻",
+    "verify": "下一轮任务在预期的北京时间触发，日志时间戳对得上",
+    "source": "snappydev.io 博客《Cron job wrong time: time zones and DST》",
+    "severity": "中",
+    "sourceUrl": "https://snappydev.io/blog/cron-job-wrong-time-time-zones-dst"
+   },
+   {
+    "symptom": "脚本中途 Ctrl+C 或失败，留下临时文件和写了一半的产物，下次运行被污染",
+    "cause": "没有清理钩子，异常退出时临时文件、锁、半成品输出都留在原地；kill -9 更是任何钩子都抓不到。",
+    "fix": "mktemp 建临时文件 + trap cleanup EXIT INT TERM 统一清理；产物先写临时名、成功后 mv 成正式名，保证要么完整要么没有。",
+    "commands": "ls -la /tmp | grep <脚本名>（看残留）；grep -n trap script.sh（确认有没有清理钩子）",
+    "verify": "中途 Ctrl+C 后临时文件被清掉，正式产物要么是旧完整版要么是新完整版，没有半成品",
+    "source": "shellhacks.dev《Shell script cleanup on interrupt》",
+    "severity": "中",
+    "sourceUrl": "https://shellhacks.dev/library/shell-script-cleanup-interrupt"
    }
   ]
  },
@@ -11762,6 +13242,146 @@
     "severity": "中",
     "commands": "打印检索 top-k 片段核对",
     "verify": "评测集命中率达标"
+   },
+   {
+    "cause": "单次请求总量超了模型上下文窗口：历史每轮全量重发越积越长，工具输出/文档一次塞几万 token，再加上预留的 max_tokens 输出额度，一起算账超了就整单拒绝，重试多少次都一样。",
+    "commands": "grep -rn 'context_length_exceeded' 日志文件 | tail -n 3；python3 -c \"import tiktoken; print(len(tiktoken.encoding_for_model('gpt-4o').encode(open('prompt.txt').read())))\"",
+    "fix": "发送前用 tiktoken 或官方 token 计数接口预检；历史做滑动窗口或摘要压缩（在用户消息处切，别把工具调用和结果拆散）；工具输出先截断再入上下文；max_tokens 按实际需要设小；或换大窗口模型。",
+    "severity": "高",
+    "source": "实测排查文《Fix OpenAI context_length_exceeded errors》threadlessai.com",
+    "sourceUrl": "https://threadlessai.com/guides/openai-context-length-exceeded",
+    "symptom": "长对话突然 400：context_length_exceeded / This model's maximum context length is N tokens, however you requested M tokens",
+    "verify": "构造超长历史复测不再 400，日志里每轮 input_tokens 有上限控制且不随轮次无限涨。"
+   },
+   {
+    "cause": "这不是限流是没钱/超预算：预付余额耗尽，或组织/项目/API Key 三层任一月度消费上限被打满。ChatGPT 订阅不抵 API 费用；key 属于哪个组织项目，钱就得充在哪个下面。",
+    "commands": "curl -s -D - -o /dev/null https://api.openai.com/v1/models -H \"Authorization: Bearer $OPENAI_API_KEY\" | grep -i 'openai-organization\\|openai-project'；grep -rn 'insufficient_quota' 日志文件 | tail -n 3",
+    "fix": "看 error.code 分型：credit_balance_exhausted 就充值，spend_limit_exceeded 就抬对应层级上限；代码里对 insufficient_quota 不要重试，快速失败并告警，只对 rate_limit 型 429 退避；开自动充值防半夜断供。",
+    "severity": "高",
+    "source": "实测排查文《OpenAI API Error 429 insufficient_quota in an agent: how to fix it》theowf.org 论坛",
+    "sourceUrl": "https://theowf.org/viewtopic.php?t=5766",
+    "symptom": "API 一直 429：You exceeded your current quota, please check your plan and billing details (insufficient_quota)，退避重试也没用",
+    "verify": "充值/抬限后发一条最小请求返回 200；代码对 quota 型错误不再重试刷日志。"
+   },
+   {
+    "cause": "529 是 Anthropic 全平台容量过载，按模型计，和你的配额无关、不扣额度；和 429（你自己的速率/消费上限）是两回事，处理方式不同。",
+    "commands": "grep -rn 'overloaded_error\\|529' 日志文件 | tail -n 5；curl -s https://status.claude.com/api/v2/status.json | head -c 300",
+    "fix": "带抖动的指数退避重试并设上限；看 status.claude.com；给关键链路配备用模型（容量按模型分，换个模型常能通）或备用供应商；无人值守任务把重试窗口拉长，别无脑高频重试加剧过载。",
+    "severity": "中",
+    "source": "实测文《Claude Code API Error 529 Overloaded: what to do》heyflint.app（核对 Anthropic 官方错误说明）",
+    "sourceUrl": "http://heyflint.app/blog/claude-code-api-error-529-overloaded/",
+    "symptom": "Claude API 报 529 overloaded_error，自己的用量远没到限额",
+    "verify": "过载期间请求能自动退避或切备用模型成功，用户侧不出现整片失败；日志能区分 429 与 529。"
+   },
+   {
+    "cause": "中间层把 SSE 流缓冲了：nginx proxy_buffering/gzip、框架 compression 中间件、CDN 缓存，攒够一包才转发。curl 不带 Accept-Encoding 时测不出来，浏览器必现，所以常误判服务器没事。",
+    "commands": "curl -N --compressed -s 流式接口地址 | head（带压缩头复现）；nginx -T | grep -E 'proxy_buffering|gzip' | head",
+    "fix": "流式路由单独 location：proxy_buffering off、gzip off、proxy_cache off、proxy_read_timeout 调大；或应用响应头加 X-Accel-Buffering: no；框架关掉该路由的压缩中间件；CDN 对流式路径排除缓存。",
+    "severity": "中",
+    "source": "实测文《Fix Nginx SSE Buffering When Streaming LLM Responses》axentra.dev（含逐项测量）",
+    "sourceUrl": "https://www.axentra.dev/blog/fix-nginx-sse-buffering-when-streaming-llm-responses",
+    "symptom": "AI 流式输出本地逐字蹦，上线后页面空白十几秒然后整段一起出来",
+    "verify": "浏览器里首字延迟降到秒级、逐字输出；curl -N 能看到 chunk 一段段到达而非一次全量。"
+   },
+   {
+    "cause": "向量列维度是建表时定死的（vector(1536)），新模型输出 1024 维塞不进去也比不了。更阴的是维度恰好相同但模型不同：不报错，相似度全是噪声，检索结果看着正常其实随机。",
+    "commands": "psql -c \"SELECT format_type(atttypid,atttypmod) FROM pg_attribute WHERE attrelid='documents'::regclass AND attname='embedding';\"；python3 -c \"print(len(embedding))\"（核对新模型实际维度）",
+    "fix": "换 embedding 模型按数据迁移做：新建对应维度的新列/新表、全量重新向量化回填、重建索引、验证召回后再切流量、最后删旧列；向量旁存 embedding_model 字段防混写；入库前断言维度。",
+    "severity": "高",
+    "source": "生产事故复盘《pgvector Dimension Mismatch After Model Switch》hibug.me",
+    "sourceUrl": "https://www.hibug.me/vector-search-embedding-dimension-mismatch",
+    "symptom": "换 embedding 模型后 RAG 全挂：ERROR: expected 1536 dimensions, not 1024 / different vector dimensions",
+    "verify": "新列回填完成、评测集召回率达标后切流，查询与写入不再报维度错误，旧列下线前有回滚路径。"
+   },
+   {
+    "cause": "输出额度 max_tokens 太小，生成到一半被掐，JSON 只写了半截自然解析不了；推理模型更坑，思考 token 和正文共用同一额度，额度小会出现正文为空但照样扣费。",
+    "commands": "grep -rn 'finish_reason.*length\\|LengthFinishReasonError' 日志文件 | tail -n 3；grep -rn 'max_tokens\\|max_completion_tokens' 代码目录 | head",
+    "fix": "先读 finish_reason/stop_reason 再读正文，length 就是被截断；输出上限设到预期最长回复的约 2 倍，推理模型预留足思考额度；JSON/工具调用被截断要整单带更大额度重试，不要拼接半截。",
+    "severity": "中",
+    "source": "实测文《Fix Could not parse response content as the length limit was reached》plainreckoner.com",
+    "sourceUrl": "https://plainreckoner.com/blog/could-not-parse-response-length-limit/",
+    "symptom": "模型回答说一半断掉，JSON 解析失败：finish_reason=length / Could not parse response content as the length limit was reached",
+    "verify": "同类长输出请求 finish_reason=stop 且 JSON 可解析；日志对 length 有单独计数告警。"
+   },
+   {
+    "cause": "模型 ID 被下线了（带日期的快照版有固定退役日，到期整单 404），或拼写/大小写错、项目没开通该模型、把 embedding 模型打到了 chat 接口。报错故意不区分不存在还是没权限。",
+    "commands": "curl -s https://api.openai.com/v1/models -H \"Authorization: Bearer $OPENAI_API_KEY\" | python3 -c \"import json,sys; print([m['id'] for m in json.load(sys.stdin)['data']])\"；grep -rn 'model.*=' 代码目录 | grep -i gpt | head",
+    "fix": "用当前 key 调 GET /v1/models 看能用什么，复制准确 ID；业务代码用模型别名而非日期快照，模型名放环境变量方便热切换；盯供应商 deprecations 页提前迁移；上线前加一条最小探活请求告警。",
+    "severity": "高",
+    "source": "实测排查文《OpenAI Error: model_not_found》fixerror.dev",
+    "sourceUrl": "https://fixerror.dev/openai/model-not-found/",
+    "symptom": "昨天还好的功能今天 404：model_not_found, The model `xxx` does not exist or you do not have access to it",
+    "verify": "换成在列模型后请求 200；配置里模型名可通过环境变量切换，探活失败能告警。"
+   },
+   {
+    "cause": "老式 ReAct 循环靠解析模型自由文本找 Action/Final Answer，模型多写一句解释、加个代码围栏、单引号写 JSON，解析器就崩；handle_parsing_errors=True 只是把错误喂回去重试，不改格式本身，失败率降不下来。",
+    "commands": "grep -rn 'OutputParserException\\|handle_parsing_errors' 代码目录 日志文件 | tail -n 5；pip list 2>/dev/null | grep -i langchain",
+    "fix": "迁到原生 tool calling / with_structured_output 让 API 保证结构，别再解析自由文本；暂时迁不了的把 format instructions 写进提示词并套 OutputFixingParser 修复层；先打印 e.llm_output 看模型到底回了什么再改。",
+    "severity": "中",
+    "source": "GitHub langchain-ai/langchainjs Issue #12585 及 LangChain 官方 OutputParserException 参考",
+    "sourceUrl": "https://github.com/langchain-ai/langchainjs/issues/12585",
+    "symptom": "LangChain Agent 频繁崩：OutputParserException: Invalid json output / Could not parse LLM output",
+    "verify": "同一批任务连跑 50 次解析失败率降到个位数或为零；失败时日志留有原始输出可复盘。"
+   },
+   {
+    "cause": "Whisper API 单文件上限 25MB，超了在网关层就拒，根本没进模型。一小时 WAV 约 600MB，两分半就超；报错还不告诉你限额是多少。",
+    "commands": "ls -lh 录音文件；ffprobe -hide_banner 录音文件 2>&1 | grep -E 'Duration|Audio'；ffmpeg -i in.mp4 -vn -ac 1 -ar 16000 -b:a 64k out.mp3",
+    "fix": "先转码再传：ffmpeg 抽音频转 16kHz 单声道低码率 MP3（模型内部本来就重采样到 16kHz，不损失识别率）；还超就按时长切段（切在静音处、段间留 1-2 秒重叠）分别转写再拼；上传前客户端先校验大小给用户明确提示。",
+    "severity": "中",
+    "source": "实测文《How to Transcribe Audio Over 25MB (Whisper Limit)》pepys.co",
+    "sourceUrl": "https://pepys.co/how-to/how-to-transcribe-audio-over-25mb",
+    "symptom": "会议录音转写直接被拒：413 Payload Too Large / Maximum content size limit exceeded",
+    "verify": "转码后文件小于 25MB 且转写完整，长录音切段拼接处无丢字、无重复句。"
+   },
+   {
+    "cause": "Azure 内容过滤分类器误判：安全/医疗/法律等专业词汇被打成中高严重度，默认阈值就拦截；提示侧拦截是 400，回答侧拦截是 200 但内容为空，只处理前者会给用户看空白。",
+    "commands": "grep -rn 'content_filter' 日志文件 | tail -n 3；grep -rn 'finish_reason' 代码目录 | head（确认有没有判 content_filter）",
+    "fix": "读 innererror.content_filter_result 看哪个类别触发；提示词补专业语境、去掉无关敏感段落；部署配置里按类别调阈值；确需放宽走微软 Modified Content Filters 申请；代码同时处理 400 拦截和 200 空内容两种形态并给用户明确提示，不要原样重试。",
+    "severity": "中",
+    "source": "Microsoft Learn 官方问答《Azure OpenAI: False positive blocks from content filtering》",
+    "sourceUrl": "https://learn.microsoft.com/en-us/answers/questions/5555268/azure-openai-false-positive-blocks-from-content-fi",
+    "symptom": "正常业务提示词被 Azure OpenAI 拦：400 content_filter, The response was filtered due to the prompt triggering Azure OpenAI's content management policy",
+    "verify": "同类正常业务请求通过率恢复，被拦时用户看到明确提示而非空白，日志记录触发类别与 request-id。"
+   },
+   {
+    "cause": "缓存只认完全相同的前缀：系统提示里混了时间戳/用户 ID、工具列表顺序每轮变、提示词不足 1024 token 不启用缓存、或两次请求间隔太久缓存已过期（内存缓存约 5-10 分钟）。前缀第一个变化点之后全部按全价重算。",
+    "commands": "grep -rn 'cached_tokens' 日志文件 | tail -n 5；grep -rn 'datetime\\|time()' 提示词模板目录 | head（查动态字段混入前缀）",
+    "fix": "静态内容（指令、示例、工具定义）放最前且逐字稳定，变量内容放最后；时间戳等动态字段移出系统提示；长前缀请求保持一定频率或用 prompt_cache_key 稳定路由；按 usage 里的 cached_tokens 监控命中率。",
+    "severity": "低",
+    "source": "OpenAI 官方 Cookbook《Prompt Caching 101》",
+    "sourceUrl": "https://cookbook.openai.com/examples/prompt_caching101",
+    "symptom": "提示词缓存一直不命中，cached_tokens 恒为 0，费用和延迟都没降下来",
+    "verify": "相同前缀连发两次，第二次 cached_tokens 大于 0 且占比合理；账单里缓存折扣生效。"
+   },
+   {
+    "cause": "开了 strict 模式后规则变了：properties 里每个字段都必须进 required（没有可选参数这一说），每层对象都要 additionalProperties:false；按普通 REST API 习惯只把必填字段写进 required，整单在模型调用前就被拒。",
+    "commands": "grep -rn 'invalid_function_parameters' 日志文件 | tail -n 3；grep -rn '\"strict\": true\\|strict=True' 代码目录 | head",
+    "fix": "strict 模式下 required 列全所有字段，可选字段类型写成 [\"string\",\"null\"] 用显式 null 表示没有；每层对象补 additionalProperties:false；枚举含 null 时把 null 也写进 enum。用 SDK 的 schema 生成工具少手写。",
+    "severity": "中",
+    "source": "OpenAI 开发者论坛帖《Tool def with a plain object JSON schema causes api error》",
+    "sourceUrl": "https://community.openai.com/t/tool-def-with-a-plain-object-json-schema-causes-api-error/1015246",
+    "symptom": "工具调用定义直接被 API 拒：400 Invalid schema for function 'xxx': 'required' is required to be supplied and to be an array including every key in properties (invalid_function_parameters)",
+    "verify": "工具定义不再 400，模型能正常发出 tool call，可选参数缺省时回 null 且处理代码不崩。"
+   },
+   {
+    "cause": "微调要的是 JSONL 不是 JSON：每行一个独立对象、没有外层数组括号、行间没有逗号。常见坑还有用旧版 prompt/completion 格式（聊天模型要 messages）、某行缺 assistant 消息、角色名写成 human/bot、文件带 BOM、一行坏全文件拒。",
+    "commands": "python3 -c \"import json,sys; [json.loads(l) for l in open('train.jsonl',encoding='utf-8') if l.strip()]; print('all lines ok')\"；head -c3 train.jsonl | xxd（查 BOM）；wc -l train.jsonl",
+    "fix": "转成每行 {\"messages\":[...]} 且至少含一条 assistant、至少 10 条；上传前本地逐行 json.loads 校验并报行号；文件存 UTF-8 无 BOM；tool call 的 arguments 是字符串不是对象。",
+    "severity": "中",
+    "source": "OpenAI 开发者论坛帖《does not appear to be in valid JSON format... every time》",
+    "sourceUrl": "https://community.openai.com/t/get-does-not-appear-to-be-in-valid-json-format-please-ensure-your-file-is-formatted-as-a-valid-json-file-every-time/71466",
+    "symptom": "微调训练文件上传就被拒：does not appear to be in valid JSONL format，明明 JSON 校验通过",
+    "verify": "本地逐行校验全过，上传后微调任务能进入 running 不再报格式错误。"
+   },
+   {
+    "cause": "超时只说明响应没回来，不说明对方没执行：请求可能已成功只是回包丢了，客户端/SDK/队列各层再重试一次，就成了两次真实调用。模型调用按 token 计费、工具动作有副作用，重复代价比普通接口大得多。",
+    "commands": "grep -rn 'Idempotency-Key\\|idempotency' 代码目录 | head；grep -c 'POST /api/chat' 访问日志（对同一用户短时重复计数）",
+    "fix": "每个逻辑动作生成一个幂等键（UUID 或 订单号+动作名），所有重试共用同一把键，服务端先占键再执行、重复请求返回已存结果；只重试 429/5xx/连接错误，400/401/404 快速失败；前端防重复点击、流式中禁用提交。",
+    "severity": "高",
+    "source": "DEV Community 实战文《How I Stop Duplicate LLM Requests From Double-Charging Users》",
+    "sourceUrl": "https://dev.to/gopigugan/how-i-stop-duplicate-llm-requests-from-double-charging-users-by-gopi-gugan-ik3",
+    "symptom": "接口超时重试后用户被扣两次费 / Agent 把同一动作执行两遍（重复发消息、重复下单）",
+    "verify": "模拟超时重试和双击提交，账单/动作记录只产生一次，第二次返回与第一次相同的结果。"
    }
   ]
  },
@@ -13000,6 +14620,216 @@
     "severity": "中",
     "commands": "看云监控 CPU 积分余额曲线；top -bn1 | head -15（确认不是程序自身吃满）",
     "verify": "换型/降负载后响应时间恢复，积分不再持续耗尽"
+   },
+   {
+    "symptom": "删了几十G大日志磁盘空间不回来，df 显示满、du 却找不到占用",
+    "cause": "日志文件被删了但进程还打开着它，空间要等进程关闭才真正释放。像把仓库门牌摘了，货还堆在里面。",
+    "fix": "lsof +L1 找到已删除仍打开的文件；重启对应服务释放，或 truncate /proc/<PID>/fd/<fd> 清空；以后用 logrotate 的 copytruncate 或通知服务重开日志，别直接 rm 正在写的日志。",
+    "commands": "df -h /; du -sh /* 2>/dev/null | sort -h | tail（df 与 du 对不上即此坑）；sudo lsof +L1 | head -20",
+    "verify": "处理后 df 可用空间明显回升，与 du 统计基本对得上",
+    "source": "brebri.com 文章《Linux disk full but df shows free / deleted files still open》",
+    "severity": "高",
+    "sourceUrl": "https://www.brebri.com/linux-disk-full-df-shows-free"
+   },
+   {
+    "symptom": "新连接时好时坏、被静默丢弃，内核日志报 nf_conntrack: table full, dropping packet",
+    "cause": "连接跟踪表满了，防火墙/NAT 记不住新连接就直接丢包。常见于连接数暴涨、P2P/扫描流量、或表大小按小内存机器默认太小。",
+    "fix": "调大 net.netfilter.nf_conntrack_max 并缩短超时（如 tcp timeout_established）；先查是谁在占连接，治本是限流/封扫描源。",
+    "commands": "dmesg -T | grep conntrack | tail；cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max；ss -s 看连接总数",
+    "verify": "count 明显低于 max，dmesg 不再刷 table full，新连接成功率恢复",
+    "source": "Netdata 官方指南《Apache httpd nf_conntrack table full》",
+    "severity": "高",
+    "sourceUrl": "https://www.netdata.cloud/guides/apache-httpd/apache-httpd-nf-conntrack-table-full/"
+   },
+   {
+    "symptom": "nginx error.log 报 accept4() failed (24: Too many open files)，高并发时连接被拒",
+    "cause": "进程能打开的文件数到上限（每个连接占一个 fd）。改 limits.conf 对 systemd 启动的服务无效，这是最常见的白忙活。",
+    "fix": "systemd 服务加 LimitNOFILE=65535（systemctl edit），nginx 再配 worker_rlimit_nofile 与 worker_connections 匹配；改完重启服务。",
+    "commands": "cat /proc/$(pgrep -o nginx)/limits | grep 'open files'；ls /proc/$(pgrep -o nginx)/fd | wc -l；systemctl show nginx -p LimitNOFILE",
+    "verify": "limits 里上限已抬高，压测/高峰期 error.log 不再出现 Too many open files",
+    "source": "ligahosting.com 文章《Too many open files, ulimit and LimitNOFILE》",
+    "severity": "高",
+    "sourceUrl": "https://www.ligahosting.com/news/too-many-open-files-ulimit-limitnofile"
+   },
+   {
+    "symptom": "SSH 密钥登录报 WARNING: UNPROTECTED PRIVATE KEY FILE / Permissions 0644 are too open，然后 Permission denied (publickey)",
+    "cause": "私钥文件权限太开，ssh 认为不安全直接忽略这把钥匙，转而失败。常发生在从 Windows 拷贝、解压备份、chmod -R 之后。",
+    "fix": "chmod 600 私钥文件，chmod 700 ~/.ssh，公钥 authorized_keys 600；属主必须是登录用户本人。",
+    "commands": "ls -l ~/.ssh/（看私钥是不是 644）；ssh -v user@host 2>&1 | grep -i 'too open\\|identity'",
+    "verify": "ssh -v 不再有 too open 警告，密钥登录直接成功",
+    "source": "lunchboxhands.com 博客《Permissions 0644 are too open SSH key fix》",
+    "severity": "中",
+    "sourceUrl": "https://lunchboxhands.com/blog/permissions-0644-are-too-open-ssh-key-fix/"
+   },
+   {
+    "symptom": "SSH 报 REMOTE HOST IDENTIFICATION HAS CHANGED / Host key verification failed，连不上",
+    "cause": "服务器重装、换了机器或云 IP 被回收给别人，主机指纹和本地记录对不上，ssh 按中间人攻击拦截。",
+    "fix": "先经云控制台/VNC 核对新指纹确实是自己的机器，再 ssh-keygen -R <主机> 清旧记录后重连；指纹对不上就别连，先排查。",
+    "commands": "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub（在服务器控制台看真实指纹）；ssh-keygen -R <主机名或IP>（本地清旧记录）",
+    "verify": "重连时新指纹与控制台核对一致，登录成功且不再警告",
+    "source": "jlauapps.com 指南《SSH host key changed》",
+    "severity": "中",
+    "sourceUrl": "https://jlauapps.com/guides/ssh-host-key-changed/"
+   },
+   {
+    "symptom": "fail2ban 把自己 IP 封了，SSH 登不上，重启服务器也没用",
+    "cause": "自己多次输错密码/密钥触发封禁；封禁规则存在 iptables/nftables 里，重启服务不解封。像把自己反锁在门外。",
+    "fix": "用云控制台 VNC 或换个网络 IP 登录，fail2ban-client set sshd unbanip <你的IP> 解封；把常用 IP 加进 ignoreip 白名单防再犯。",
+    "commands": "sudo fail2ban-client status sshd（看 Banned IP list）；sudo fail2ban-client set sshd unbanip <IP>",
+    "verify": "解封后原 IP 能正常 SSH 登录，status 里不再有该 IP",
+    "source": "fail2ban.dev 文档《Unban IP》",
+    "severity": "高",
+    "sourceUrl": "https://fail2ban.dev/unban-ip/"
+   },
+   {
+    "symptom": "df -h 明明有空间，却报 No space left on device 写不了文件",
+    "cause": "inode 用完了：海量小文件（PHP session、邮件队列、缓存碎片）把文件个数上限占满，容量还有余但建不了新文件。像停车场面积够，但车位编号发完了。",
+    "fix": "df -i 确认后找小文件重灾区清理（过期 session/队列），并给该目录加定期清理或改存储方式；扩容/重格式化时调大 inode 数。",
+    "commands": "df -i（看 IUse% 是否 100%）；sudo du --inodes -d 2 /var 2>/dev/null | sort -n | tail（找文件数最多的目录）",
+    "verify": "df -i 使用率降下来，能正常创建新文件",
+    "source": "cc.la 博客《No space left: inode exhaustion on VPS》",
+    "severity": "高",
+    "sourceUrl": "https://cc.la/blog/no-space-left-inode-exhaustion-vps"
+   },
+   {
+    "symptom": "服务起不来报 EADDRINUSE / address already in use，端口被占用",
+    "cause": "端口已被别的进程/容器/systemd socket 占着，常见于旧实例没退干净、两个服务配了同端口、或容器端口映射撞车。",
+    "fix": "ss -ltnp 查占用者 PID，确认是谁后再停它或改新服务端口；别不分青红皂白 kill，可能是正在服务的生产进程。",
+    "commands": "sudo ss -ltnp | grep :<端口>；sudo lsof -i :<端口>（看进程名与 PID）；docker ps 看容器端口映射",
+    "verify": "目标服务成功监听该端口，ss 能看到它在 LISTEN",
+    "source": "dev1.inetcloud.org 博客《Address already in use: find and free a busy port》",
+    "severity": "中",
+    "sourceUrl": "https://dev1.inetcloud.org/blog/post/address-already-in-use-find-and-free-a-busy-port"
+   },
+   {
+    "symptom": "certbot 签证书报 CAA record prevents issuance，证书签不下来",
+    "cause": "域名 DNS 里有 CAA 记录，只授权了别的证书机构，没给 letsencrypt.org 开门。像门卫名单上没有这家快递。",
+    "fix": "在 DNS 加 CAA 记录授权：<域名> CAA 0 issue \"letsencrypt.org\"，通配符再加 issuewild；或删掉过时的 CAA。等 DNS 生效后重签。",
+    "commands": "dig CAA <域名> +short（看授权了谁）；certbot certonly --dry-run 先试签",
+    "verify": "dry-run 成功，正式签发拿到证书且自动续期测试通过",
+    "source": "infranest.io 博客《CAA record prevents issuance》",
+    "severity": "中",
+    "sourceUrl": "https://infranest.io/blog/caa-record-prevents-issuance/"
+   },
+   {
+    "symptom": "桌面浏览器 HTTPS 正常，手机/curl 报证书不可信 unable to verify the first certificate",
+    "cause": "服务器只发了站点证书、没发中间证书链；桌面浏览器靠缓存补齐，手机和 curl 没缓存就验证失败。像只出示工牌、没带公司证明。",
+    "fix": "nginx ssl_certificate 指向 fullchain.pem（含中间链）而不是 cert.pem；Apache 用带链的完整文件。改完 reload。",
+    "commands": "openssl s_client -connect <域名>:443 -servername <域名> </dev/null 2>/dev/null | grep -E 's:|i:|Verify return code'（看链是否完整）；curl -v https://<域名> 2>&1 | grep -i certificate",
+    "verify": "curl 不加 -k 能正常访问，openssl 显示 Verify return code: 0 (ok)，手机打开无警告",
+    "source": "netchecklab.com 博客《Incomplete certificate chain fix》",
+    "severity": "高",
+    "sourceUrl": "https://netchecklab.com/blog/incomplete-certificate-chain-fix"
+   },
+   {
+    "symptom": "部分用户打不开站、自己却能开，AAAA 记录指向已下线的 IPv6 地址",
+    "cause": "域名留了条坏的 AAAA 记录，有 IPv6 的用户被带去死地址超时，没 IPv6 的人走 IPv4 一切正常，所以故障看起来随机。",
+    "fix": "要么修好 IPv6 监听与防火墙，要么删掉 AAAA 记录只留 A；删前确认没有服务依赖 IPv6。",
+    "commands": "dig AAAA <域名> +short；curl -4 -I https://<域名> 与 curl -6 -I https://<域名> 对比（-6 超时即坐实）；ss -ltnp 看服务是否监听 IPv6",
+    "verify": "curl -6 能通，或 AAAA 已删且各网络用户都能打开",
+    "source": "cc.la 博客《IPv6 AAAA record makes site unreachable for some users》",
+    "severity": "中",
+    "sourceUrl": "https://cc.la/blog/ipv6-aaaa-site-unreachable-some-users"
+   },
+   {
+    "symptom": "小请求正常、大页面/上传卡死超时，ping 通但传大文件就挂（MTU 黑洞）",
+    "cause": "链路实际 MTU 比 1500 小（PPPoE/VPN 隧道），大包要分片但 ICMP 分片通知被防火墙拦了，发送方一直傻等。像大货车进不了限高门，导航还不告诉它。",
+    "fix": "测出路径 MTU 后在出口做 MSS clamping，或把接口 MTU 调到合适值（如 PPPoE 1492、隧道更小）；放行 ICMP fragmentation-needed。",
+    "commands": "ping -M do -s 1472 <目标>（不通就逐步减小 -s 找临界值）；ip link show 看接口 mtu",
+    "verify": "大文件上传/大页面加载不再卡死，ping 大包在设定 MTU 内能通",
+    "source": "ittoolforge.com 指南《MTU and fragmentation》",
+    "severity": "中",
+    "sourceUrl": "https://ittoolforge.com/en/guides/mtu-and-fragmentation/"
+   },
+   {
+    "symptom": "systemd 服务起不来，status 显示 status=203/EXEC",
+    "cause": "ExecStart 指向的程序执行不了：路径写错、没执行权限、shebang 错误或脚本是 CRLF 换行。systemd 还没真正启动程序就失败了。",
+    "fix": "journalctl 看 Failed at step EXEC 的细节，逐项核路径/权限/shebang/换行；改完 systemctl daemon-reload 再 start。",
+    "commands": "systemctl status <服务> --no-pager；journalctl -u <服务> -n 30 --no-pager；ls -l <ExecStart路径>; file <脚本>",
+    "verify": "systemctl start 成功，status 显示 active (running)",
+    "source": "izidevops.com 错误页《systemd status=203/EXEC》",
+    "severity": "中",
+    "sourceUrl": "https://izidevops.com/en/errors/systemd-status-203-exec/"
+   },
+   {
+    "symptom": "云服务器无故变慢，自己进程 CPU 都不高，top 里 %st（steal time）持续很高",
+    "cause": "宿主机超售/邻居吵闹，你的 vCPU 时间被宿主机偷走给了别人。机器没坏，是房东把电分给了隔壁。",
+    "fix": "vmstat/mpstat 持续采样留证，找云厂商要求迁移宿主机或升配；业务层先做缓存/限流扛住，别在自己代码里瞎找。",
+    "commands": "vmstat 1 5（看 st 列）；mpstat -P ALL 1 3（看每核 %steal）；top -bn1 | head -5",
+    "verify": "迁移/处理后 st 回落到接近 0，响应时间恢复正常",
+    "source": "lumadock.com 教程《VPS CPU steal time and noisy neighbours》",
+    "severity": "中",
+    "sourceUrl": "https://lumadock.com/tutorials/vps-cpu-steal-time-noisy-neighbours"
+   },
+   {
+    "symptom": "套了 Cloudflare 后报 522 Connection Timed Out，源站直连却正常",
+    "cause": "Cloudflare 连不上源站且是静默丢包：安全组/防火墙没放行 Cloudflare 网段、源站 IP 已变更、或源站把 Cloudflare 的连接当攻击拦了。522 是无响应，521 才是被拒绝。",
+    "fix": "核对 DNS 里源站 IP 是否最新；安全组放行 80/443 给 Cloudflare 网段（或先全放行验证再收紧）；查源站防火墙/fail2ban 有没有封 Cloudflare IP。",
+    "commands": "curl -I --resolve <域名>:443:<源站IP> https://<域名>（绕过 Cloudflare 直连源站）；dig <域名> +short 对比源站真实 IP",
+    "verify": "直连源站正常且经 Cloudflare 访问不再 522，源站日志能看到 Cloudflare 来的请求",
+    "source": "stackharbor.com 知识库《Cloudflare 522 Connection Timed Out》",
+    "severity": "高",
+    "sourceUrl": "https://stackharbor.com/en/knowledge-base/cffix-cloudflare-522-connection-timed-out/"
+   },
+   {
+    "symptom": "网站间歇 502 Bad Gateway，nginx error.log 报 upstream prematurely closed connection while reading response header",
+    "cause": "后端进程在回响应头之前就把连接关了：应用崩溃、被 OOM 杀、工作进程超时被应用服务器掐掉，或 keepalive 复用了后端已关闭的连接。锅基本在后端不在 nginx。",
+    "fix": "按 error.log 的时间点对后端日志找崩溃/超时；修内存或调应用服务器超时（且小于 nginx proxy_read_timeout）；keepalive 场景让后端空闲超时长于 nginx。",
+    "commands": "sudo grep 'prematurely closed' /var/log/nginx/error.log | tail；journalctl -u <后端服务> --since '-10 min' | tail -30；dmesg -T | grep -i 'killed process'",
+    "verify": "复现请求返回 200，error.log 不再新增 prematurely closed",
+    "source": "hyperping.com 错误页《upstream prematurely closed connection while reading response header from upstream》",
+    "severity": "高",
+    "sourceUrl": "https://hyperping.com/errors/nginx-upstream-prematurely-closed-connection"
+   },
+   {
+    "symptom": "systemd 日志占了几个G，/var/log/journal 越来越大挤爆小磁盘",
+    "cause": "journald 默认上限是文件系统 10%、最高 4G，小盘 VPS 上这占比太大了；只 vacuum 不设上限还会长回来。",
+    "fix": "journalctl --rotate --vacuum-size=200M 立即瘦身；在 /etc/systemd/journald.conf.d/ 加 drop-in 设 SystemMaxUse=500M 并重启 systemd-journald 长期封顶。别手动 rm journal 文件。",
+    "commands": "journalctl --disk-usage；sudo du -sh /var/log/journal；systemd-analyze cat-config systemd/journald.conf | grep -i maxuse",
+    "verify": "--disk-usage 降到上限以内，过几天复查不再膨胀",
+    "source": "MdmHost 指南《Limit systemd journal size with journalctl --vacuum》",
+    "severity": "中",
+    "sourceUrl": "https://www.mdmhost.com/guides/journalctl-disk-usage-vacuum-persistent-logs"
+   },
+   {
+    "symptom": "云服务器自己搭的邮件服务发不出信，连接对方 25 端口一直超时",
+    "cause": "AWS、阿里云等云厂商默认封出站 25 端口防垃圾邮件，封锁在厂商网络层，改本机防火墙没用。症状是超时不是拒绝。",
+    "fix": "改走邮件中继服务，用 587/465 端口带账号认证发送；确需直发就向厂商申请解封（不保证批准），同时配好 SPF/DKIM/反向解析。",
+    "commands": "nc -vz -w 5 gmail-smtp-in.l.google.com 25（超时即被封）；nc -vz -w 5 smtp.<中继商> 587 对比",
+    "verify": "经中继 587 发送成功，对方收件箱能收到且不进垃圾箱",
+    "source": "AWS 官方文档《Configuring environment variables》注明 EC2 默认封出站 25 端口",
+    "severity": "中",
+    "sourceUrl": "https://docs.aws.amazon.com/mwaa/latest/userguide/configuring-env-variables.html"
+   },
+   {
+    "symptom": "换了 DNS 服务商后域名大面积解析失败，dig 返回 SERVFAIL，部分用户却正常",
+    "cause": "注册商处留着旧的 DS 记录，与新服务商的 DNSSEC 密钥对不上；做校验的解析器（1.1.1.1、8.8.8.8）拒绝回答，不校验的用户不受影响，所以看起来随机。",
+    "fix": "在注册商处删掉旧 DS，或换成新服务商提供的 DS；迁移的正确顺序是先删 DS、等 TTL 过期、再切 NS、最后在新服务商开 DNSSEC 发布新 DS。",
+    "commands": "dig @1.1.1.1 <域名> A（SERVFAIL）与 dig @1.1.1.1 <域名> A +cd（有答案即坐实 DNSSEC）；dig DS <域名> +short；dig DNSKEY <域名> +short",
+    "verify": "不加 +cd 也能正常解析，dig 显示 NOERROR 且有 ad 标志",
+    "source": "dnsdon.com 指南《DNSSEC Validation Failed? Fix DS Mismatch & SERVFAIL》",
+    "severity": "高",
+    "sourceUrl": "https://dnsdon.com/guides/common-dnssec-failures"
+   },
+   {
+    "symptom": "服务器卡到 SSH 都迟钝，CPU 却很闲，vmstat 的 si/so 持续几千（swap 抖动）",
+    "cause": "内存不够，进程的工作集装不进 RAM，内核不停把内存页在 RAM 和 swap（磁盘）之间搬来搬去，CPU 全在等磁盘。机器活着但基本废了。",
+    "fix": "先找吃内存的进程限流/重启止血（systemd MemoryMax 封顶）；治本是减进程数、修内存泄漏或加内存；调 swappiness 只是缓解不是解法。",
+    "commands": "vmstat 1 5（看 si/so 是否持续大数值、wa 是否高）；free -h；ps aux --sort=-%mem | head",
+    "verify": "si/so 回落到接近 0，SSH 和业务响应恢复正常",
+    "source": "cleveruptime.com 文档《Swap Thrashing: Symptoms, Diagnosis & Fixes》",
+    "severity": "高",
+    "sourceUrl": "https://cleveruptime.com/docs/problems/swap-thrashing"
+   },
+   {
+    "symptom": "负载均衡把后端全摘了报 503，后端直连明明正常，健康检查状态 Unhealthy",
+    "cause": "健康检查本身配错：检查路径返回 404/301 跳转、Host 头对不上虚拟主机、检查端口/协议与后端不一致。负载均衡不跟跳转、只认配置的状态码。",
+    "fix": "给后端加专用 /healthz 接口直接回 200 不跳转不要登录；或把健康检查路径/域名/健康状态码改成与后端实际一致。",
+    "commands": "curl -s -o /dev/null -w '%{http_code}\\n' -H 'Host: <检查域名>' http://<后端IP>:<端口>/<检查路径>（模拟健康检查看真实状态码）",
+    "verify": "控制台健康检查状态变 Healthy，经负载均衡访问返回 200",
+    "source": "阿里云官方文档《Troubleshoot ALB health check errors》",
+    "severity": "高",
+    "sourceUrl": "https://www.alibabacloud.com/help/en/slb/application-load-balancer/support/how-do-i-troubleshoot-health-check-errors"
    }
   ]
  }

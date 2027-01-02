@@ -16,6 +16,11 @@ DEEPENED = {
     ("ai", 11): (1200, 120, 60),  # 选型与成本
 }
 
+# 已按"每科排错>=30条真实问题"补齐的科目,下限只升不降
+TS_FLOOR = {"docker": 30, "python": 30, "php": 30, "go": 30,
+            "nginx": 30, "mysql": 30, "redis": 30, "shell": 30,
+            "ai": 30, "server": 30}
+
 subs = json.load(open("app-lab/subjects.json", encoding="utf-8"))
 errors = []
 
@@ -33,6 +38,15 @@ for s in subs:
 for s in subs:
     if not s.get("troubleshooting"):
         errors.append(f"{s['id']}: 排错库为空")
+    if len(s.get("troubleshooting", [])) < TS_FLOOR.get(s["id"], 0):
+        errors.append(f"{s['id']}: 排错 {len(s['troubleshooting'])} 条 < 下限 {TS_FLOOR[s['id']]}")
+    seen_symptom = set()
+    for e in s.get("troubleshooting", []):
+        if e["symptom"] in seen_symptom:
+            errors.append(f"{s['id']}: 排错症状重复 {e['symptom']}")
+        seen_symptom.add(e["symptom"])
+        if e.get("sourceUrl") and not e["sourceUrl"].startswith(("https://", "http://")):
+            errors.append(f"{s['id']}: 出处链接不合法 {e['symptom']}")
     for e in s.get("troubleshooting", []):
         for k in ("symptom", "cause", "fix", "commands", "verify", "source", "severity"):
             if not e.get(k):
