@@ -1,4 +1,4 @@
-FROM php:7.4-fpm-alpine
+FROM php:7.4.33-fpm-alpine
 RUN apk add --no-cache mysql-client freetype libpng libjpeg-turbo libzip \
  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS freetype-dev libpng-dev libjpeg-turbo-dev libzip-dev curl-dev oniguruma-dev libxml2-dev \
  && docker-php-ext-configure gd --with-freetype --with-jpeg \

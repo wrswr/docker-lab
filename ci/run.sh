@@ -348,18 +348,18 @@ PYEOF2
     rm -rf app && cp -r cases/wordpress app
     export DB_PASSWORD=ci-wp-123 DB_ROOT_PASSWORD=ci-root-123
     (cd app && docker compose up -d) || fail wordpress-up
-    code=000; for i in $(seq 1 40); do code=$(curl -sL -o /tmp/resp.txt -w '%{http_code}' http://localhost:8081/); code=${code:-000}; { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt; } && break; sleep 3; done
+    code=000; for i in $(seq 1 40); do code=$(curl -sL -o /tmp/resp.txt -w '%{http_code}' http://localhost:8081/); code=${code:-000}; { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt && ! grep -qi 'Error establishing a database connection' /tmp/resp.txt && grep -qiE 'wp-admin/install|wp-content|install\.php' /tmp/resp.txt; } && break; sleep 3; done
     echo "::notice title=wordpress-assert::GET / -> $code"
-    { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt; } || fail "assert-wordpress-$code"
+    { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt && ! grep -qi 'Error establishing a database connection' /tmp/resp.txt && grep -qiE 'wp-admin/install|wp-content|install\.php' /tmp/resp.txt; } || fail "assert-wordpress-$code"
     ;;
   thinkphp)
     git clone -q https://github.com/fastadminnet/fastadmin.git app && git -C app checkout -q 58f1e1e || fail clone
     cp -r cases/thinkphp/* app/
     export DB_PASSWORD=$(openssl rand -hex 18) DB_ROOT_PASSWORD=$(openssl rand -hex 18)
     (cd app && docker compose up -d --build) || fail build-up
-    code=000; for i in $(seq 1 30); do code=$(curl -s -o /tmp/resp.txt -w '%{http_code}' http://localhost:8001/); code=${code:-000}; { [ "$code" = "200" ] || [ "$code" = "302" ]; } && break; sleep 2; done
+    code=000; for i in $(seq 1 30); do code=$(curl -sL -o /tmp/resp.txt -w '%{http_code}' http://localhost:8001/); code=${code:-000}; { [ "$code" = "200" ] && grep -qiE 'fastadmin|安装' /tmp/resp.txt && ! grep -qiE 'Fatal error|Parse error|SQLSTATE' /tmp/resp.txt; } && break; sleep 2; done
     echo "::notice title=thinkphp-assert::GET / -> $code $(head -c 300 /tmp/resp.txt)"
-    { [ "$code" = "200" ] || [ "$code" = "302" ]; } || fail "assert-home-$code"
+    { [ "$code" = "200" ] && grep -qiE 'fastadmin|安装' /tmp/resp.txt && ! grep -qiE 'Fatal error|Parse error|SQLSTATE' /tmp/resp.txt; } || fail "assert-home-$code"
     (cd app && docker compose down -v) || true
     rm -rf app && cp -r cases/express app
     (cd app && docker compose up -d --build) || fail express-up
@@ -378,9 +378,9 @@ PYEOF2
     cp -r cases/wordpress app
     export DB_PASSWORD=ci-wp-123 DB_ROOT_PASSWORD=ci-root-123
     (cd app && docker compose up -d) || fail build-up
-    code=000; for i in $(seq 1 40); do code=$(curl -sL -o /tmp/resp.txt -w '%{http_code}' http://localhost:8081/); code=${code:-000}; { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt; } && break; sleep 3; done
+    code=000; for i in $(seq 1 40); do code=$(curl -sL -o /tmp/resp.txt -w '%{http_code}' http://localhost:8081/); code=${code:-000}; { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt && ! grep -qi 'Error establishing a database connection' /tmp/resp.txt && grep -qiE 'wp-admin/install|wp-content|install\.php' /tmp/resp.txt; } && break; sleep 3; done
     echo "::notice title=wordpress-assert::GET / -> $code"
-    { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt; } || fail "assert-wordpress-$code"
+    { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt && ! grep -qi 'Error establishing a database connection' /tmp/resp.txt && grep -qiE 'wp-admin/install|wp-content|install\.php' /tmp/resp.txt; } || fail "assert-wordpress-$code"
     ;;
   express)
     cp -r cases/express app

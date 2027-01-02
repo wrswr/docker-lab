@@ -38,48 +38,57 @@ function Wait-Http($url, $codes, $tries = 40) {
   return 0
 }
 
-function Run-Case($name, $dir, $project, $check) {
+function Run-Case($name, $dirScript, $project, $envVars, $check) {
   Write-Host "`n=== $name（项目 $project）===" -ForegroundColor Cyan
-  Push-Location $dir
-  $ok = $false
+  $ok = $false; $pushed = $false
+  # 环境变量每案例隔离：先存旧值，设本案例的，结束恢复，不串扰
+  $saved = @{}
+  foreach ($k in $envVars.Keys) {
+    $saved[$k] = [Environment]::GetEnvironmentVariable($k)
+    [Environment]::SetEnvironmentVariable($k, $envVars[$k])
+  }
   try {
+    $dir = & $dirScript
+    if (-not (Test-Path $dir)) { throw "案例目录不存在：$dir" }
+    Push-Location $dir -ErrorAction Stop; $pushed = $true
     docker compose -p $project up -d --build | Out-Host
     if ($LASTEXITCODE -ne 0) {
       Write-Host "$name 启动失败（docker compose up 退出码 $LASTEXITCODE），看上面输出定位。" -ForegroundColor Red
     } else {
-      # check 的全部输出只取最后一个布尔值判定，命令输出先 Out-Host 不污染
       $out = @(& $check $project)
       $ok = [bool]($out[-1])
     }
     docker compose -p $project ps | Out-Host
     if (-not $ok) { docker compose -p $project logs --tail=60 | Out-Host }
+  } catch {
+    Write-Host "$name 验收异常：$($_.Exception.Message)（记 FAIL，继续其余案例）" -ForegroundColor Red
+    $ok = $false
   } finally {
-    docker compose -p $project down -v | Out-Host
-    Pop-Location
+    if ($pushed) {
+      docker compose -p $project down -v | Out-Host
+      Pop-Location
+    }
+    foreach ($k in $envVars.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
   }
   $script:results += [pscustomobject]@{ Case = $name; Result = $(if ($ok) { 'PASS' } else { 'FAIL' }) }
 }
 
 function Clone-Case($name, $repo, $commit) {
   $tmp = Join-Path $env:TEMP "docker-lab-verify-$name"
-  if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+  if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp -ErrorAction Stop }
   git clone -q $repo $tmp | Out-Host
-  if ($LASTEXITCODE -ne 0) { throw "克隆 $repo 失败" }
+  if ($LASTEXITCODE -ne 0) { throw "克隆 $repo 失败（退出码 $LASTEXITCODE）" }
   git -C $tmp checkout -q $commit | Out-Host
-  Copy-Item -Recurse -Force "cases\$name\*" $tmp
+  if ($LASTEXITCODE -ne 0) { throw "checkout $commit 失败（退出码 $LASTEXITCODE）" }
+  Copy-Item -Recurse -Force "cases\$name\*" $tmp -ErrorAction Stop
   return $tmp
 }
 
-$env:POSTGRES_PASSWORD = 'local-verify-pg-123'
-$env:JWT_SECRET = 'local-verify-jwt-1234567890'
-Run-Case 'fastapi' (Clone-Case 'fastapi' 'https://github.com/Godde3s/taskflow-api.git' '3d0d741') 'docker-lab-verify-fastapi' {
+Run-Case 'fastapi' { Clone-Case 'fastapi' 'https://github.com/Godde3s/taskflow-api.git' '3d0d741' } 'docker-lab-verify-fastapi' @{ POSTGRES_PASSWORD='local-verify-pg-123'; JWT_SECRET='local-verify-jwt-1234567890' } {
   (Wait-Http 'http://127.0.0.1:8000/health' @(200)) -eq 200
 }
 
-$env:APP_KEY = 'base64:' + [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
-$env:DB_PASSWORD = 'local-verify-db-123'
-$env:DB_ROOT_PASSWORD = 'local-verify-root-123'
-Run-Case 'laravel' (Clone-Case 'laravel' 'https://github.com/Sonish2319/url-shortner.git' '13a8c6e') 'docker-lab-verify-laravel' {
+Run-Case 'laravel' { Clone-Case 'laravel' 'https://github.com/Sonish2319/url-shortner.git' '13a8c6e' } 'docker-lab-verify-laravel' @{ APP_KEY=('base64:' + [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))); DB_PASSWORD='local-verify-db-123'; DB_ROOT_PASSWORD='local-verify-root-123' } {
   param($project)
   $migrated = $false
   for ($i = 0; $i -lt 20; $i++) {
@@ -90,27 +99,33 @@ Run-Case 'laravel' (Clone-Case 'laravel' 'https://github.com/Sonish2319/url-shor
   $migrated -and ((Wait-Http 'http://127.0.0.1:8000/api/me' @(401)) -eq 401)
 }
 
-Run-Case 'thinkphp' (Clone-Case 'thinkphp' 'https://github.com/fastadminnet/fastadmin.git' '58f1e1e') 'docker-lab-verify-thinkphp' {
-  (Wait-Http 'http://127.0.0.1:8001/' @(200, 302)) -ne 0
+Run-Case 'thinkphp' { Clone-Case 'thinkphp' 'https://github.com/fastadminnet/fastadmin.git' '58f1e1e' } 'docker-lab-verify-thinkphp' @{ DB_PASSWORD='local-verify-db-123'; DB_ROOT_PASSWORD='local-verify-root-123' } {
+  $ok = $false
+  for ($i = 0; $i -lt 30; $i++) {
+    $body = curl.exe -sL --max-time 5 'http://127.0.0.1:8001/'
+    if (($body -match 'FastAdmin|安装') -and ($body -notmatch 'Fatal error|Parse error|SQLSTATE')) { $ok = $true; break }
+    Start-Sleep -Seconds 2
+  }
+  $ok
 }
 
-Run-Case 'wordpress' 'cases\wordpress' 'docker-lab-verify-wordpress' {
+Run-Case 'wordpress' { 'cases\wordpress' } 'docker-lab-verify-wordpress' @{ DB_PASSWORD='local-verify-db-123'; DB_ROOT_PASSWORD='local-verify-root-123' } {
   $ok = $false
   for ($i = 0; $i -lt 40; $i++) {
     $body = curl.exe -sL --max-time 5 'http://127.0.0.1:8081/'
-    if ($body -match 'WordPress') { $ok = $true; break }
+    if (($body -match 'WordPress') -and ($body -match 'wp-admin/install|wp-content|install\.php') -and ($body -notmatch 'Error establishing a database connection')) { $ok = $true; break }
     Start-Sleep -Seconds 3
   }
   $ok
 }
 
-Run-Case 'express' 'cases\express' 'docker-lab-verify-express' {
+Run-Case 'express' { 'cases\express' } 'docker-lab-verify-express' @{} {
   $healthy = (Wait-Http 'http://127.0.0.1:8082/health' @(200)) -eq 200
   $orders = curl.exe -s --max-time 5 'http://127.0.0.1:8082/api/orders'
   $healthy -and ($orders -match '"orders"')
 }
 
-Run-Case 'static' 'cases\static' 'docker-lab-verify-static' {
+Run-Case 'static' { 'cases\static' } 'docker-lab-verify-static' @{} {
   $httpsOk = $false
   for ($i = 0; $i -lt 30; $i++) {
     $body = curl.exe -ks --max-time 5 'https://127.0.0.1:8443/'

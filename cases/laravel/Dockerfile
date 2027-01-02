@@ -1,4 +1,4 @@
-FROM php:8.3-fpm-alpine
+FROM php:8.3.16-fpm-alpine
 RUN apk add --no-cache mysql-client \
  && docker-php-ext-install pdo_mysql bcmath \
  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS \

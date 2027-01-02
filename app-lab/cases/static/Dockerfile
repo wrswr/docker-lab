@@ -1,4 +1,4 @@
-FROM nginx:alpine
+FROM nginx:1.27-alpine
 # 教学用自签名证书：真上线换 Let's Encrypt 免费证书，配置形状一样
 RUN apk add --no-cache openssl \
  && mkdir -p /etc/nginx/certs \

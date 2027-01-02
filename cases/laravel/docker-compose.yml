@@ -25,7 +25,7 @@ services:
     ports: ["127.0.0.1:8000:80"]
     depends_on: [app]
   mysql:
-    image: mysql:8.4
+    image: mysql:8.4.4
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-blog}
       MYSQL_USER: ${DB_USERNAME:-blog}
@@ -37,8 +37,9 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+      start_period: 40s
   redis:
-    image: redis:7-alpine
+    image: redis:7.4-alpine
     command: redis-server --appendonly yes
     volumes: [redis_data:/data]
     healthcheck:
@@ -46,6 +47,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+      start_period: 40s
 volumes:
   mysql_data:
   redis_data:
