@@ -35,17 +35,17 @@ DEEPENED = {
 # 已按"每科排错>=30条真实问题"补齐的科目,下限只升不降
 TS_FLOOR = {"docker": 30, "python": 30, "php": 30, "go": 30,
             "nginx": 30, "mysql": 30, "redis": 30, "shell": 30,
-            "ai": 30, "server": 30}
+            "ai": 30, "server": 30, "node": 30}
 
 subs = json.load(open("app-lab/subjects.json", encoding="utf-8"))
 errors = []
 
 # 规模断言: 科目/章节数固定, 删科目删章必须报警(改规模时同步改这里与文档)
 total_chapters = sum(len(s["chapters"]) for s in subs)
-if len(subs) != 10:
-    errors.append(f"科目数 {len(subs)} != 10")
-if total_chapters != 68:
-    errors.append(f"章节数 {total_chapters} != 68")
+if len(subs) != 11:
+    errors.append(f"科目数 {len(subs)} != 11")
+if total_chapters != 74:
+    errors.append(f"章节数 {total_chapters} != 74")
 
 # 任务 id 全局唯一; scenario 必须带 predict(否则后端无条件记练过)
 seen_task_ids = set()
@@ -113,11 +113,11 @@ for s in subs:
             if any(a != "fault" for a in actions[first_fault:]):
                 errors.append(f"{s['id']} 第{c['id']}章 {c['title']}: 故障任务不在任务末尾(先学后排错)")
 
-# 排错出处: 旧 165 条无 sourceUrl 为存量白名单上限, 新增条目必须带出处, 只降不升
+# 排错出处: 全部条目必须带真实 sourceUrl(旧 165 条已于 2027-01-02 补齐)
 missing_source_url = sum(1 for s in subs for e in s.get("troubleshooting", [])
                          if not e.get("sourceUrl"))
-if missing_source_url > 165:
-    errors.append(f"排错缺 sourceUrl {missing_source_url} 条 > 存量白名单上限 165(新增条目必须带真实出处)")
+if missing_source_url > 0:
+    errors.append(f"排错缺 sourceUrl {missing_source_url} 条 > 上限 0(每条排错必须带真实出处)")
 
 node_ids = set()
 task_nodes = set()

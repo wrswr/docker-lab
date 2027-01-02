@@ -1122,6 +1122,7 @@ const ACTIONS = {
       shell: ['run', '--rm', 'alpine:3.20', 'sh', '-c', code],
       server: ['run', '--rm', 'alpine:3.20', 'sh', '-c', code],
       ai: ['run', '--rm', 'python:3.11-slim', 'python', '-c', code],
+      node: ['run', '--rm', 'node:22.14-alpine', 'node', '-e', code],
     };
     if (lang === 'mysql' || lang === 'redis') { // P0-1：先确保练习库就绪，密码后端注入
       const e = await ensureLabDb(lang);

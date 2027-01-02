@@ -335,7 +335,7 @@ function renderHome(){
   +`<div class="card"><h2>系统学习路线（四阶段，补齐知识面）</h2>
   <p><b>阶段一 · 地基</b>（会部署）：Docker → Shell → 服务器。学完能把任何项目装进容器、编排多服务、部署到服务器。里程碑案例：FastAPI 全栈。</p>
   <p><b>阶段二 · 入口与数据</b>（会接客存数据）：Nginx → MySQL → Redis。学完能配反向代理与 HTTPS、设计表与索引、用缓存抗流量。里程碑案例：Express API+nginx、静态站+HTTPS。</p>
-  <p><b>阶段三 · 语言补盲</b>（看懂别人的项目）：Python / PHP / Go 选主攻一门、其余扫读。学完能接手陌生语言项目、定位报错。里程碑案例：Laravel、ThinkPHP、WordPress。</p>
+  <p><b>阶段三 · 语言补盲</b>（看懂别人的项目）：Python / PHP / Go / Node与工程工具链 选主攻一门、其余扫读。学完能接手陌生语言项目、定位报错。里程碑案例：Laravel、ThinkPHP、WordPress、Express；Git/CI-CD/监控/日志在 Node与工程工具链 科补齐。</p>
   <p><b>阶段四 · AI 落地</b>（会把 AI 做成产品）：AI 应用。学完能做带出处、有限流、有评测的 AI 客服并算清成本。</p>
   <p class="muted">已经会的科目可跳章，但排错库（${DATA.subjects.reduce((a,x)=>a+(x.troubleshooting||[]).length,0)} 条真实问题）、故障演练（${DATA.subjects.reduce((a,x)=>a+x.chapters.reduce((b,c)=>b+c.tasks.filter(t=>t.action==='fault').length,0),0)} 个）和小测建议全过一遍——知识面窄往往窄在没踩过的坑上。<b>顺序别反：先学讲解、做任务、过小测，最后才排错和故障演练</b>，没学会上来就排错肯定懵。</p>
   <div class="pathstrip" role="navigation" aria-label="推荐学习路径">${path.map((id,i)=>{const sObj=DATA.subjects.find(x=>x.id===id);return (i?'<span aria-hidden="true">→</span>':'')+`<button class="ghost" onclick="enter('${id}')">${i+1}. ${esc0(sObj.title)}</button>`}).join('')}</div></div>`

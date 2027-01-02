@@ -293,7 +293,7 @@ PYEOF2
         grep -q "$kw" "$f" || fail "content2-doc-$f-$kw"
       done
     done
-    for kw in '十科' '68 章' '219' '条排错案例' 'PowerShell' '${PWD}' '%cd%' 'down -v' '先停' 'docker volume ls' 'docker system df' '未配置' '每百万 token' '导出进度' '停止案例'; do
+    for kw in '十一科' '74 章' '240' '条排错案例' 'PowerShell' '${PWD}' '%cd%' 'down -v' '先停' 'docker volume ls' 'docker system df' '未配置' '每百万 token' '导出进度' '停止案例'; do
       grep -qF "$kw" docs/启动与使用.md || fail "content2-doc-start-$kw"
       grep -qF "$kw" app-lab/docs/启动与使用.md || fail "content2-doc-app-start-$kw"
     done

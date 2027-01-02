@@ -2061,7 +2061,8 @@
     "source": "docs.docker.com 官方文档《Dockerfile reference》CMD 前台进程说明 / Docker 论坛高频帖",
     "severity": "中",
     "commands": "docker ps -a（看 STATUS 是 Exited (0)）；docker logs <容器> --tail=50；docker inspect <容器> --format '{{.Config.Cmd}} {{.State.ExitCode}}'",
-    "verify": "改前台 CMD 后 docker ps 显示 Up 不再秒退，curl 业务端口有响应"
+    "verify": "改前台 CMD 后 docker ps 显示 Up 不再秒退，curl 业务端口有响应",
+    "sourceUrl": "https://docs.docker.com/reference/dockerfile"
    },
    {
     "symptom": "端口已被占用 address already in use",
@@ -2070,7 +2071,8 @@
     "source": "docs.docker.com《Networking》端口映射章节 / StackOverflow 高票主题 address already in use",
     "severity": "中",
     "commands": "ss -lntp | grep :<端口>（Linux）或 netstat -ano | findstr :<端口>（Windows）；docker ps --format '{{.Names}} {{.Ports}}'",
-    "verify": "换端口或停占用者后 docker compose up 不再报 bind 失败，curl -I 127.0.0.1:<新端口> 有响应"
+    "verify": "换端口或停占用者后 docker compose up 不再报 bind 失败，curl -I 127.0.0.1:<新端口> 有响应",
+    "sourceUrl": "https://docs.docker.com/engine/network/port-publishing/"
    },
    {
     "symptom": "拉镜像 EOF / short read / timeout",
@@ -2079,7 +2081,8 @@
     "source": "docs.docker.com《Registry mirror》镜像加速章节 / 国内开发者论坛高频帖（EOF/short read）",
     "severity": "中",
     "commands": "docker pull hello-world（最小镜像测通路）；docker info | grep -A3 'Registry Mirrors'；curl -v https://registry-1.docker.io/v2/（401 也算通）",
-    "verify": "docker pull 目标镜像完整下完无 EOF，docker images 能看到该镜像"
+    "verify": "docker pull 目标镜像完整下完无 EOF，docker images 能看到该镜像",
+    "sourceUrl": "https://www.mdmhost.com/guides/docker-registry-mirrors-daemon-json"
    },
    {
     "symptom": "容器里连不上 localhost 的数据库",
@@ -2088,7 +2091,8 @@
     "source": "docs.docker.com《Networking》容器 DNS 与服务名章节 / StackOverflow 高票主题 localhost in container",
     "severity": "中",
     "commands": "docker exec <应用容器> getent hosts db（查服务名解析）；docker network inspect <网络名>（看 db 在不在同一网络）；docker ps 看 db 是否 Up",
-    "verify": "应用日志不再报 connection refused，接口能查到数据库数据"
+    "verify": "应用日志不再报 connection refused，接口能查到数据库数据",
+    "sourceUrl": "https://docs.docker.com/reference/compose-file/networks"
    },
    {
     "symptom": "改了代码容器里没生效",
@@ -2097,7 +2101,8 @@
     "source": "docs.docker.com《Build cache》与 bind mount 章节 / Docker 论坛高频帖",
     "severity": "中",
     "commands": "docker images <镜像>（看 CREATED 时间是否旧）；docker exec <容器> ls -l <代码路径>（核对文件时间）；docker compose config | grep -A2 volumes",
-    "verify": "重建或挂载后改一行可见输出，页面/接口立即显示新内容"
+    "verify": "重建或挂载后改一行可见输出，页面/接口立即显示新内容",
+    "sourceUrl": "https://docs.docker.com/build/cache/optimize"
    },
    {
     "symptom": "depends_on 了数据库还是连不上",
@@ -2106,7 +2111,8 @@
     "source": "docs.docker.com《Compose》depends_on 与 healthcheck 章节 / docker/compose GitHub issues",
     "severity": "中",
     "commands": "docker ps（看 db 的 health 状态）；docker inspect <db容器> --format '{{.State.Health.Status}}'；docker logs <应用容器> --tail=50 | grep -i connect",
-    "verify": "冷启动全栈一次成功，应用日志无连接拒绝重试风暴"
+    "verify": "冷启动全栈一次成功，应用日志无连接拒绝重试风暴",
+    "sourceUrl": "https://docs.docker.com/compose/how-tos/startup-order/"
    },
    {
     "symptom": "数据重启后没了",
@@ -2115,7 +2121,8 @@
     "source": "docs.docker.com《Volumes》数据卷章节 / Docker 论坛高频帖",
     "severity": "中",
     "commands": "docker inspect <容器> --format '{{json .Mounts}}'（看数据目录有没有挂卷）；docker volume ls；docker compose config | grep -A3 volumes",
-    "verify": "写入一条数据后 docker compose down 再 up（不带 -v），数据还在"
+    "verify": "写入一条数据后 docker compose down 再 up（不带 -v），数据还在",
+    "sourceUrl": "https://docs.docker.com/learn/content/keep-data-with-volumes-and-bind-mounts/"
    },
    {
     "symptom": "镜像体积几个 G",
@@ -2124,7 +2131,8 @@
     "source": "docs.docker.com《Multi-stage builds》多阶段构建章节 / StackOverflow 高票主题 reduce image size",
     "severity": "中",
     "commands": "docker images <镜像>；docker history <镜像>（看哪层最大）；docker system df -v",
-    "verify": "瘦身后 docker images 体积明显下降且容器功能/探活正常"
+    "verify": "瘦身后 docker images 体积明显下降且容器功能/探活正常",
+    "sourceUrl": "https://docs.docker.com/build/building/best-practices"
    },
    {
     "symptom": "permission denied 写文件",
@@ -2133,7 +2141,8 @@
     "source": "docs.docker.com《Dockerfile》USER 与文件权限章节 / docker/for-linux GitHub issues",
     "severity": "中",
     "commands": "docker exec <容器> id；ls -ln <宿主机目录>（看 uid/gid 数字）；docker logs <容器> --tail=50 | grep -i permission",
-    "verify": "应用能正常写文件且目录权限不是 777，id 显示的 uid 与目录属主一致"
+    "verify": "应用能正常写文件且目录权限不是 777，id 显示的 uid 与目录属主一致",
+    "sourceUrl": "https://docs.docker.com/build/building/best-practices"
    },
    {
     "symptom": "docker.sock 挂载后权限报错",
@@ -2142,7 +2151,8 @@
     "source": "docs.docker.com《Rootless mode》与 docker 组权限警告章节 / Docker 论坛高频帖",
     "severity": "中",
     "commands": "ls -l /var/run/docker.sock（Linux 看属组）；id（看自己在不在 docker 组）；docker version（客户端与服务端是否都通）",
-    "verify": "docker ps 能执行；且已确认该账号可信（docker 组≈root），共享机器改 rootless/受限 sudo 后仍可控"
+    "verify": "docker ps 能执行；且已确认该账号可信（docker 组≈root），共享机器改 rootless/受限 sudo 后仍可控",
+    "sourceUrl": "https://docs.docker.com/engine/security/rootless"
    },
    {
     "symptom": "Compose 改了配置不生效",
@@ -2151,7 +2161,8 @@
     "source": "docs.docker.com《Compose》up 重建变更服务章节 / StackOverflow 高票主题 compose config not applied",
     "severity": "中",
     "commands": "docker compose config（看渲染后的最终配置）；docker ps（看容器创建时间）；docker inspect <容器> --format '{{.Created}}'",
-    "verify": "改配置后 up -d 重建了该服务，容器内 env/端口与新配置一致"
+    "verify": "改配置后 up -d 重建了该服务，容器内 env/端口与新配置一致",
+    "sourceUrl": "https://docs.docker.com/reference/cli/docker/compose/up"
    },
    {
     "symptom": "容器时间与宿主机差 8 小时",
@@ -2160,7 +2171,8 @@
     "source": "docs.docker.com《Dockerfile》ENV/TZ 说明 / 国内开发者论坛高频帖（容器时区）",
     "severity": "中",
     "commands": "docker exec <容器> date；date（宿主机对比）；docker exec <容器> sh -c 'echo $TZ; ls /usr/share/zoneinfo/Asia/Shanghai'",
-    "verify": "容器 date 显示 CST 且与宿主机时间一致，日志时间不再差 8 小时"
+    "verify": "容器 date 显示 CST 且与宿主机时间一致，日志时间不再差 8 小时",
+    "sourceUrl": "https://www.baeldung.com/ops/docker-set-timezone"
    },
    {
     "symptom": "D1 容器以 root 运行被漏洞利用",
@@ -2169,7 +2181,8 @@
     "source": "docs.docker.com《Docker security》/ OWASP Docker Security Cheat Sheet",
     "severity": "中",
     "commands": "docker exec <容器> id（看 uid 是否 0）；docker inspect <容器> --format '{{.Config.User}}'；grep -n USER Dockerfile",
-    "verify": "exec id 显示非 root uid，应用探活与写数据目录仍正常"
+    "verify": "exec id 显示非 root uid，应用探活与写数据目录仍正常",
+    "sourceUrl": "https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html"
    },
    {
     "symptom": "D2 改一行代码镜像全层重建、构建十分钟",
@@ -2178,7 +2191,8 @@
     "source": "docs.docker.com《Build cache》缓存失效章节 / docker/buildx GitHub issues",
     "severity": "中",
     "commands": "docker build --progress=plain .（看哪层起 CACHED 失效）；docker history <镜像>；head -30 Dockerfile（看 COPY 顺序）",
-    "verify": "只改业务代码重构建时依赖层显示 CACHED，构建时间从分钟级降到秒级"
+    "verify": "只改业务代码重构建时依赖层显示 CACHED，构建时间从分钟级降到秒级",
+    "sourceUrl": "https://docs.docker.com/build/cache/invalidation"
    },
    {
     "symptom": "D3 密钥写进镜像被拉取者看到",
@@ -2187,7 +2201,8 @@
     "source": "OWASP Docker Security Cheat Sheet / docs.docker.com《Build secrets》章节",
     "severity": "中",
     "commands": "docker history --no-trunc <镜像> | grep -iE 'password|secret|token'；grep -rnE 'PASSWORD|SECRET' Dockerfile .env.example；docker save <镜像> | tar -tv | head（查层内文件）",
-    "verify": "新镜像 history 与层内查不到密钥，旧密钥已轮换（旧值调用 API 返回 401）"
+    "verify": "新镜像 history 与层内查不到密钥，旧密钥已轮换（旧值调用 API 返回 401）",
+    "sourceUrl": "https://docs.docker.com/build/building/secrets"
    },
    {
     "symptom": "D4 数据库端口暴露公网被扫",
@@ -2196,7 +2211,8 @@
     "source": "docs.docker.com《Networking》端口发布章节 / 国内开发者论坛勒索删库案例帖",
     "severity": "中",
     "commands": "ss -lntp | grep 3306（看是否绑 0.0.0.0）；docker ps --format '{{.Names}} {{.Ports}}'；docker compose config | grep -B2 -A2 3306",
-    "verify": "外部网络连不上 3306（nc -vz 公网IP 3306 失败），同网应用仍能连库"
+    "verify": "外部网络连不上 3306（nc -vz 公网IP 3306 失败），同网应用仍能连库",
+    "sourceUrl": "https://docs.docker.com/engine/network/port-publishing/"
    },
    {
     "symptom": "D5 应用连不上库崩溃循环",
@@ -2205,7 +2221,8 @@
     "source": "docs.docker.com《Compose》service_healthy 条件章节 / StackOverflow 高票主题 depends_on not ready",
     "severity": "中",
     "commands": "docker compose ps（看 db health）；docker logs <应用容器> --tail=80 | grep -iE 'refused|restart'；docker inspect <应用容器> --format '{{.RestartCount}}'",
-    "verify": "全栈冷启动应用不再崩溃循环，RestartCount 不再增长"
+    "verify": "全栈冷启动应用不再崩溃循环，RestartCount 不再增长",
+    "sourceUrl": "https://docs.docker.com/compose/how-tos/startup-order/"
    },
    {
     "symptom": "D6 Redis 重启缓存全丢",
@@ -2214,7 +2231,8 @@
     "source": "redis.io 官方文档《Persistence》AOF 章节 / Redis 论坛案例帖",
     "severity": "高",
     "commands": "docker exec <redis容器> redis-cli CONFIG GET appendonly；docker inspect <redis容器> --format '{{json .Mounts}}'；docker volume ls | grep redis",
-    "verify": "SET 一条后重启 redis 容器，GET 还能读回"
+    "verify": "SET 一条后重启 redis 容器，GET 还能读回",
+    "sourceUrl": "http://redis.io/learn/2-persistence-durability"
    },
    {
     "symptom": "D7 网关 502 但后端正常",
@@ -2223,7 +2241,8 @@
     "source": "nginx.org 官方文档 ngx_http_proxy_module / StackOverflow 高票主题 502 bad gateway nginx",
     "severity": "高",
     "commands": "curl -v http://127.0.0.1:<后端端口>/（绕过网关直连后端）；docker exec <网关容器> nginx -T | grep -A3 location；docker logs <网关容器> --tail=50",
-    "verify": "直连后端 200 且经网关同路径也 200，error log 无 upstream 报错"
+    "verify": "直连后端 200 且经网关同路径也 200，error log 无 upstream 报错",
+    "sourceUrl": "https://freenginx.org/hg/nginx-site/file/5e332fafd228/xml/en/docs/http/ngx_http_proxy_module.xml"
    },
    {
     "symptom": "D8 后端慢拖死网关请求堆积",
@@ -2232,7 +2251,8 @@
     "source": "nginx.org 官方文档 proxy_connect_timeout/proxy_read_timeout / 线上故障复盘帖",
     "severity": "中",
     "commands": "docker exec <网关容器> nginx -T | grep proxy_.*timeout；time curl -o /dev/null -s -w '%{time_total}' http://127.0.0.1:<网关端口>/<慢接口>；docker stats --no-stream",
-    "verify": "慢接口超时后网关按设定返回 504/降级而非无限堆积，其他接口仍可响应"
+    "verify": "慢接口超时后网关按设定返回 504/降级而非无限堆积，其他接口仍可响应",
+    "sourceUrl": "https://freenginx.org/hg/nginx-site/file/5e332fafd228/xml/en/docs/http/ngx_http_proxy_module.xml"
    },
    {
     "symptom": "D9 容器日志写满磁盘",
@@ -2241,7 +2261,8 @@
     "source": "docs.docker.com《Logging drivers》json-file 轮转章节 / Docker 论坛磁盘写满事故帖",
     "severity": "高",
     "commands": "df -h；du -sh /var/lib/docker/containers/*/*-json.log | sort -h | tail；docker system df",
-    "verify": "配轮转并重建容器后日志文件到上限自动切分，df 余量稳定不再被吃满"
+    "verify": "配轮转并重建容器后日志文件到上限自动切分，df 余量稳定不再被吃满",
+    "sourceUrl": "https://docs.docker.com/engine/logging/drivers/json-file"
    },
    {
     "symptom": "D10 线上版本不明无法回滚",
@@ -2250,7 +2271,8 @@
     "source": "docs.docker.com《Tag images》标签实践章节 / 客户交付复盘帖",
     "severity": "中",
     "commands": "docker images <镜像>（看有没有版本标签）；docker inspect <容器> --format '{{.Config.Image}}'；docker image inspect <镜像>:<旧版本> >/dev/null && echo old-tag-exists",
-    "verify": "能按旧版本标签一条命令切回并探活通过，当前运行版本可查"
+    "verify": "能按旧版本标签一条命令切回并探活通过，当前运行版本可查",
+    "sourceUrl": "https://docs.docker.com/docker-hub/repos/manage/hub-images/tags"
    },
    {
     "symptom": "D11 小项目上 K8s 运维过重",
@@ -2259,7 +2281,8 @@
     "source": "docs.docker.com《Compose》单机编排定位 / 社区选型讨论帖（K8s 过重）",
     "severity": "中",
     "commands": "docker compose ps（数服务数）；docker stats --no-stream（看实际资源占用）；kubectl get nodes（若已上集群看节点数与利用率）",
-    "verify": "单机 Compose 部署/更新/回滚全流程可独立完成，无需维护集群组件"
+    "verify": "单机 Compose 部署/更新/回滚全流程可独立完成，无需维护集群组件",
+    "sourceUrl": "https://docs.docker.com/compose/intro/features-uses"
    },
    {
     "symptom": "D12 更新失败无备份数据丢失",
@@ -2268,7 +2291,8 @@
     "source": "docs.docker.com《Volumes》备份章节 / 客户交付事故复盘帖",
     "severity": "高",
     "commands": "ls -lh <备份目录>（确认切版前备份存在且时间新）；docker images <镜像>（旧标签是否保留）；docker compose ps",
-    "verify": "演练一次：切新版失败后用备份+旧标签恢复，数据抽查完整、探活 200"
+    "verify": "演练一次：切新版失败后用备份+旧标签恢复，数据抽查完整、探活 200",
+    "sourceUrl": "https://docs.docker.com/desktop/settings-and-maintenance/backup-and-restore"
    },
    {
     "symptom": "本地 Mac 构建的镜像上服务器秒退：exec /entrypoint.sh: exec format error",
@@ -3132,7 +3156,8 @@
     "source": "docs.python.org《venv/pip》模块查找章节 / StackOverflow 高票主题 ModuleNotFoundError",
     "severity": "中",
     "commands": "docker logs <容器> --tail=50（看缺哪个模块）；docker exec <容器> python -m pip list | grep -i <包名>；grep -n <包名> requirements.txt",
-    "verify": "容器内 python -c \"import <包名>\" 成功，服务启动无 ModuleNotFoundError"
+    "verify": "容器内 python -c \"import <包名>\" 成功，服务启动无 ModuleNotFoundError",
+    "sourceUrl": "https://docs.python.org/release/3.11.2/library/venv.html"
    },
    {
     "symptom": "IndentationError",
@@ -3141,7 +3166,8 @@
     "source": "docs.python.org《IndentationError》语法错误说明 / StackOverflow 高票主题 indentation",
     "severity": "中",
     "commands": "python -m py_compile <文件>.py（定位行号）；sed -n '<行号>p' <文件>.py | cat -A（看 Tab/空格混排）",
-    "verify": "py_compile 无输出（成功），程序能启动"
+    "verify": "py_compile 无输出（成功），程序能启动",
+    "sourceUrl": "https://docs.python.org/release/3.11.0/library/exceptions.html"
    },
    {
     "symptom": "pip install 特别慢/超时",
@@ -3150,7 +3176,8 @@
     "source": "pip.pypa.io 官方文档 index-url 配置章节 / 国内开发者论坛高频帖",
     "severity": "中",
     "commands": "python -m pip config list（看当前源）；time python -m pip download --no-deps -d /tmp/x pip（测下载速度）",
-    "verify": "换源后 pip install 完整装完，pip check 无冲突"
+    "verify": "换源后 pip install 完整装完，pip check 无冲突",
+    "sourceUrl": "https://pip.pypa.io/en/stable/topics/configuration/"
    },
    {
     "symptom": "中文乱码 UnicodeDecodeError",
@@ -3159,7 +3186,8 @@
     "source": "docs.python.org《Unicode HOWTO》编码章节 / StackOverflow 高票主题 UnicodeDecodeError",
     "severity": "中",
     "commands": "file <文件>（看真实编码）；python -c \"open('<文件>','rb').read(200)\"（看原始字节）；grep -rn 'encoding=' *.py",
-    "verify": "用正确编码读出中文无乱码无丢字，写入再读回一致"
+    "verify": "用正确编码读出中文无乱码无丢字，写入再读回一致",
+    "sourceUrl": "https://docs.python.org/release/3.3.1/howto/unicode.html"
    },
    {
     "symptom": "FastAPI 422 参数校验失败",
@@ -3168,7 +3196,8 @@
     "source": "fastapi.tiangolo.com 官方文档《Request Body》校验章节 / FastAPI GitHub issues",
     "severity": "中",
     "commands": "curl -s -X POST http://127.0.0.1:8000/<接口> -H 'Content-Type: application/json' -d '{}'（看 detail 指哪字段）；curl -s http://127.0.0.1:8000/openapi.json | head -c 2000",
-    "verify": "按模型传参返回 200，传错类型仍 422 且 detail 可读"
+    "verify": "按模型传参返回 200，传错类型仍 422 且 detail 可读",
+    "sourceUrl": "https://fastapi.tiangolo.com/tutorial/path-params-numeric-validations/"
    },
    {
     "symptom": "循环里改列表出怪结果",
@@ -3177,7 +3206,8 @@
     "source": "docs.python.org《for 语句》遍历修改警告 / StackOverflow 高票主题 modifying list while iterating",
     "severity": "中",
     "commands": "grep -n 'for .* in .*:' -A3 *.py（找遍历中 remove/append 同一列表）；python -m py_compile *.py",
-    "verify": "用原输入跑一遍结果元素无遗漏无重复，与预期清单一致"
+    "verify": "用原输入跑一遍结果元素无遗漏无重复，与预期清单一致",
+    "sourceUrl": "https://docs.python.org/release/3.14.0/reference/compound_stmts.html#except-star"
    },
    {
     "symptom": "默认参数是列表越用越长",
@@ -3186,7 +3216,8 @@
     "source": "docs.python.org《More Control Flow Tools》默认参数求值说明 / Python 经典坑合集",
     "severity": "中",
     "commands": "grep -rn 'def .*=[[]]\\|def .*={}' *.py（找可变默认参数）",
-    "verify": "连续调用两次函数，第二次结果不带第一次残留"
+    "verify": "连续调用两次函数，第二次结果不带第一次残留",
+    "sourceUrl": "https://docs.python.org/release/3.5.6/reference/compound_stmts.html"
    },
    {
     "symptom": "虚拟环境装了包运行找不到",
@@ -3195,7 +3226,8 @@
     "source": "docs.python.org《venv》虚拟环境章节 / StackOverflow 高票主题 pip install but module not found",
     "severity": "中",
     "commands": "which python && python -c 'import sys;print(sys.executable)'；python -m pip --version（两者路径是否同一环境）",
-    "verify": "python -m pip install 后 import 成功，which 与 pip 路径同属一个 venv"
+    "verify": "python -m pip install 后 import 成功，which 与 pip 路径同属一个 venv",
+    "sourceUrl": "https://docs.python.org/release/3.11.2/library/venv.html"
    },
    {
     "symptom": "pip 依赖冲突 ResolutionImpossible",
@@ -3204,7 +3236,8 @@
     "source": "pip.pypa.io 官方文档依赖解析章节 / 论坛高频帖",
     "severity": "高",
     "commands": "pip check；pip install -r requirements.txt --dry-run",
-    "verify": "pip check 输出 No broken requirements"
+    "verify": "pip check 输出 No broken requirements",
+    "sourceUrl": "https://pip.pypa.io/en/latest/topics/more-dependency-resolution/"
    },
    {
     "symptom": "程序在本地好好的，容器里时区/时间差 8 小时",
@@ -3213,7 +3246,8 @@
     "source": "Docker/Python 论坛常见帖",
     "severity": "中",
     "commands": "docker exec <容器> date；python -c \"import time;print(time.tzname)\"",
-    "verify": "容器 date 显示 CST 且与宿主机一致"
+    "verify": "容器 date 显示 CST 且与宿主机一致",
+    "sourceUrl": "https://www.baeldung.com/ops/docker-set-timezone"
    },
    {
     "symptom": "requests 调用接口偶发超时无重试",
@@ -3222,7 +3256,8 @@
     "source": "requests 官方文档",
     "severity": "中",
     "commands": "grep -rn requests\\. *.py",
-    "verify": "断网/慢接口下能重试并在上限内报错不挂死"
+    "verify": "断网/慢接口下能重试并在上限内报错不挂死",
+    "sourceUrl": "https://requests.readthedocs.io/en/latest/user/advanced/"
    },
    {
     "symptom": "内存越跑越大最终被杀 OOMKilled",
@@ -3231,7 +3266,8 @@
     "source": "Python 论坛常见帖",
     "severity": "高",
     "commands": "docker stats --no-stream；dmesg | grep -i oom",
-    "verify": "长跑内存平稳，stats 不持续上涨"
+    "verify": "长跑内存平稳，stats 不持续上涨",
+    "sourceUrl": "https://docs.docker.com/engine/containers/resource_constraints"
    },
    {
     "symptom": "JSON 序列化报 TypeError: not serializable",
@@ -3240,7 +3276,8 @@
     "source": "docs.python.org《json》序列化章节 / StackOverflow 高票主题",
     "severity": "中",
     "commands": "python -c \"import json;print(json.dumps({'a':1}))\"",
-    "verify": "接口返回 200 且 JSON 字段类型正确"
+    "verify": "接口返回 200 且 JSON 字段类型正确",
+    "sourceUrl": "https://docs.python.org/release/3.14.9/library/json.html"
    },
    {
     "symptom": "多线程下计数不准/数据错乱",
@@ -3249,7 +3286,8 @@
     "source": "docs.python.org《threading》Lock 章节（GIL 不保证复合操作原子）",
     "severity": "中",
     "commands": "grep -rn \"Lock\\|Queue\" *.py",
-    "verify": "压测计数与预期一致"
+    "verify": "压测计数与预期一致",
+    "sourceUrl": "https://docs.python.org/2/faq/library.html"
    },
    {
     "symptom": "FastAPI 接口本地通、部署后 404",
@@ -3258,7 +3296,8 @@
     "source": "fastapi.tiangolo.com 官方文档部署/路由章节",
     "severity": "中",
     "commands": "curl -i localhost:8000/docs；docker logs <容器>",
-    "verify": "/docs 200 且业务路由不再 404"
+    "verify": "/docs 200 且业务路由不再 404",
+    "sourceUrl": "https://fastapi.pyth.onl/advanced/behind-a-proxy/"
    },
    {
     "symptom": "requests 调 HTTPS 接口报 SSLError: [SSL: CERTIFICATE_VERIFY_FAILED] unable to get local issuer certificate，浏览器打开正常",
@@ -4115,7 +4154,8 @@
     "source": "php.net 官方手册《Error Handling》display_errors 章节 / PHP 论坛高频帖",
     "severity": "中",
     "commands": "docker logs <php容器> --tail=80；docker exec <php容器> php -i | grep -E 'display_errors|error_log'；curl -i http://127.0.0.1:8000/（看状态码）",
-    "verify": "故意触发一个错误能看到报错或日志里有 Fatal 记录，不再白屏无迹"
+    "verify": "故意触发一个错误能看到报错或日志里有 Fatal 记录，不再白屏无迹",
+    "sourceUrl": "https://www.php.net/manual/en/language.error-handling.diagnostic.php"
    },
    {
     "symptom": "Call to undefined function（框架/自有函数找不到）",
@@ -4124,7 +4164,8 @@
     "source": "getcomposer.org 官方文档《Autoloading》章节 / StackOverflow 高票主题 undefined function composer",
     "severity": "中",
     "commands": "docker logs <php容器> --tail=50 | grep -i 'undefined function'；grep -rn 'function <函数名>' . --include='*.php'；docker exec <php容器> composer dump-autoload --dry-run",
-    "verify": "页面不再报 undefined function，grep 能定位函数定义且 autoload 能加载"
+    "verify": "页面不再报 undefined function，grep 能定位函数定义且 autoload 能加载",
+    "sourceUrl": "https://getcomposer.org/doc/01-basic-usage.md"
    },
    {
     "symptom": "Composer install 内存不足",
@@ -4133,7 +4174,8 @@
     "source": "getcomposer.org 官方文档《Troubleshooting》内存章节 / composer/composer GitHub issues",
     "severity": "中",
     "commands": "docker exec <php容器> php -r 'echo ini_get(\"memory_limit\");'；docker stats --no-stream <php容器>；free -h（宿主机）",
-    "verify": "composer install 完整跑完生成 vendor/autoload.php，无 Allowed memory size 报错"
+    "verify": "composer install 完整跑完生成 vendor/autoload.php，无 Allowed memory size 报错",
+    "sourceUrl": "https://getcomposer.org/doc/articles/troubleshooting.md"
    },
    {
     "symptom": "502 Bad Gateway（nginx+php-fpm）",
@@ -4142,7 +4184,8 @@
     "source": "nginx.org 官方文档 ngx_http_fastcgi_module / StackOverflow 高票主题 502 php-fpm",
     "severity": "高",
     "commands": "curl -v http://127.0.0.1:8000/（确认 502）；docker ps（php-fpm 容器是否 Up）；docker logs <nginx容器> --tail=50 | grep -i upstream；docker logs <php容器> --tail=50",
-    "verify": "页面返回 200，nginx error log 不再新增 connect() failed"
+    "verify": "页面返回 200，nginx error log 不再新增 connect() failed",
+    "sourceUrl": "https://tengine.taobao.org/nginx_docs/cn/docs/http/ngx_http_fastcgi_module.html"
    },
    {
     "symptom": "session 丢失/登录不上",
@@ -4151,7 +4194,8 @@
     "source": "php.net 官方手册《Sessions》save_path 章节 / PHP 论坛高频帖",
     "severity": "高",
     "commands": "docker exec <php容器> php -i | grep -E 'session.save_path|session.save_handler'；docker exec <php容器> ls -ld <session目录>；curl -i -c /tmp/c.txt http://127.0.0.1:8000/<登录接口>（看 Set-Cookie）",
-    "verify": "登录后带 cookie 访问受保护页保持登录态，多容器下换容器也不掉线"
+    "verify": "登录后带 cookie 访问受保护页保持登录态，多容器下换容器也不掉线",
+    "sourceUrl": "https://www.php.net/session-save-path"
    },
    {
     "symptom": "中文乱码",
@@ -4160,7 +4204,8 @@
     "source": "php.net 官方手册《mbstring》与 MySQL 字符集章节 / 国内开发者论坛高频帖",
     "severity": "中",
     "commands": "docker exec <php容器> php -i | grep -E 'default_charset|mbstring'；curl -sI http://127.0.0.1:8000/ | grep -i content-type；mysql -e \"SHOW VARIABLES LIKE 'character%';\"（在 db 容器内）",
-    "verify": "页面与数据库存取中文/emoji 均完整，响应头 charset=utf-8"
+    "verify": "页面与数据库存取中文/emoji 均完整，响应头 charset=utf-8",
+    "sourceUrl": "https://www.php.net/mbstring.configuration"
    },
    {
     "symptom": "文件上传失败（小文件也失败/表单提交无反应）",
@@ -4169,7 +4214,8 @@
     "source": "php.net 官方手册《Handling file uploads》error 码章节 / StackOverflow 高票主题 php file upload fails",
     "severity": "中",
     "commands": "grep -rn 'enctype' . --include='*.php' --include='*.html'；docker exec <php容器> php -i | grep -E 'file_uploads|upload_tmp_dir'；docker logs <php容器> --tail=50 | grep -i upload",
-    "verify": "小文件上传成功且 $_FILES error=0，文件落到目标目录"
+    "verify": "小文件上传成功且 $_FILES error=0，文件落到目标目录",
+    "sourceUrl": "https://www.php.net/file-upload.errors"
    },
    {
     "symptom": "ThinkPHP 404 路由找不到",
@@ -4178,7 +4224,8 @@
     "source": "doc.thinkphp.cn 官方文档 URL 路由/伪静态章节 / ThinkPHP 社区高频帖",
     "severity": "中",
     "commands": "curl -i http://127.0.0.1:8001/<不存在的路由> 与 /<已有路由> 对比；docker exec <nginx容器> nginx -T | grep -A3 try_files；docker logs <nginx容器> --tail=50",
-    "verify": "已有路由返回 200，不存在的路由返回框架 404 页而非 nginx 404"
+    "verify": "已有路由返回 200，不存在的路由返回框架 404 页而非 nginx 404",
+    "sourceUrl": "https://www.kancloud.cn/a173512/thinkphp6/2452896"
    },
    {
     "symptom": "Call to undefined function xxx() 扩展缺失",
@@ -4187,7 +4234,8 @@
     "source": "hub.docker.com 官方 php 镜像文档 docker-php-ext-install 章节",
     "severity": "高",
     "commands": "php -m | grep -i gd；php -r \"var_dump(extension_loaded('gd'));\"",
-    "verify": "php -m 能看到扩展且页面不再报错"
+    "verify": "php -m 能看到扩展且页面不再报错",
+    "sourceUrl": "https://hub.docker.com/_/php"
    },
    {
     "symptom": "上传大文件 413 或 $_FILES 为空",
@@ -4196,7 +4244,8 @@
     "source": "nginx.org client_max_body_size + php.net 文件上传配置章节 / 论坛高频帖",
     "severity": "中",
     "commands": "nginx -T | grep client_max；php -i | grep -E 'upload_max|post_max'",
-    "verify": "传目标大小文件成功入库"
+    "verify": "传目标大小文件成功入库",
+    "sourceUrl": "https://docs.rackspace.com/docs/limit-file-upload-size-in-nginx"
    },
    {
     "symptom": "Composer 依赖装一半失败/版本冲突",
@@ -4205,7 +4254,8 @@
     "source": "getcomposer.org 官方文档《Troubleshooting》章节",
     "severity": "中",
     "commands": "php -v；composer diagnose",
-    "verify": "composer install 完整跑完生成 vendor/autoload.php"
+    "verify": "composer install 完整跑完生成 vendor/autoload.php",
+    "sourceUrl": "https://getcomposer.org/doc/articles/troubleshooting.md"
    },
    {
     "symptom": "页面偶发 502，php-fpm 日志报 pool 满",
@@ -4214,7 +4264,8 @@
     "source": "php.net 官方手册《FPM》pm.max_children 章节",
     "severity": "高",
     "commands": "docker logs <php容器>；grep pm. www.conf",
-    "verify": "压测不再 502，fpm 状态页进程数有余量"
+    "verify": "压测不再 502，fpm 状态页进程数有余量",
+    "sourceUrl": "https://www.php.net/install.fpm.configuration"
    },
    {
     "symptom": "数据库连接报 SQLSTATE[HY000] [2002]",
@@ -4223,7 +4274,8 @@
     "source": "Docker/PHP 论坛常见帖",
     "severity": "高",
     "commands": "docker exec <php> getent hosts db；php -r \"new PDO('mysql:host=db;dbname=lab','root','***');\"",
-    "verify": "PDO 连接成功输出无异常"
+    "verify": "PDO 连接成功输出无异常",
+    "sourceUrl": "http://dev.to/prabashanadev/fixing-sqlstatehy000-2002-connection-refused-in-laravel-local-docker-sail-4bmi"
    },
    {
     "symptom": "改了代码不生效，像有缓存",
@@ -4232,7 +4284,8 @@
     "source": "php.net 官方手册《OPcache》validate_timestamps 章节",
     "severity": "中",
     "commands": "php -i | grep opcache；docker restart <php容器>",
-    "verify": "改一行输出立刻在页面可见"
+    "verify": "改一行输出立刻在页面可见",
+    "sourceUrl": "https://www.php.net/opcache.configuration"
    },
    {
     "symptom": "定时任务/队列没人消费，订单状态不更新",
@@ -4241,7 +4294,8 @@
     "source": "laravel.com / doc.thinkphp.cn 官方文档队列 worker 章节",
     "severity": "高",
     "commands": "docker ps；docker logs <worker容器>",
-    "verify": "投递一条测试任务被消费完成"
+    "verify": "投递一条测试任务被消费完成",
+    "sourceUrl": "https://laravel.com/php/docs/5.8/queues"
    },
    {
     "cause": "APP_KEY 是空的。克隆下来的项目只有 .env.example 没有 .env，或配置缓存是在没设 APP_KEY 时构建的，把空钥匙焊死在缓存里；cookie 和 session 都要靠这把钥匙加密，所以每个页面都挂。",
@@ -4979,7 +5033,8 @@
     "source": "go.dev 官方文档《Module proxies》与 GOPRIVATE 章节 / 国内 Go 社区高频帖",
     "severity": "中",
     "commands": "go env GOPROXY GOPRIVATE；go mod download -x 2>&1 | head -30（看卡在哪个模块）；grep -n replace go.mod",
-    "verify": "go mod download 全部成功，go build 通过且 go.sum 有对应校验行"
+    "verify": "go mod download 全部成功，go build 通过且 go.sum 有对应校验行",
+    "sourceUrl": "https://pkg.go.dev/cmd/go/internal/modfetch@go1.22.1"
    },
    {
     "symptom": "undefined: xxx",
@@ -4988,7 +5043,8 @@
     "source": "go.dev 官方文档《Exported identifiers》导出规则 / StackOverflow 高票主题 undefined go",
     "severity": "中",
     "commands": "go build ./... 2>&1 | head（看 undefined 位置）；grep -rn 'func <名字>\\|var <名字>' . --include='*.go'；head -20 <报错文件>.go（看 import）",
-    "verify": "go build 与 go vet 均无报错"
+    "verify": "go build 与 go vet 均无报错",
+    "sourceUrl": "https://deadends.dev/go/undefined-reference/"
    },
    {
     "symptom": "goroutine 泄漏内存涨",
@@ -4997,7 +5053,8 @@
     "source": "go.dev 官方文档《context》取消传播章节 / Go 社区 goroutine leak 讨论帖",
     "severity": "中",
     "commands": "curl -s http://127.0.0.1:<端口>/debug/pprof/goroutine?debug=1 | head -40（需引入 net/http/pprof）；docker stats --no-stream <容器>（看内存趋势）",
-    "verify": "压测/长跑后 goroutine 数回落到基线，内存不再单调上涨"
+    "verify": "压测/长跑后 goroutine 数回落到基线，内存不再单调上涨",
+    "sourceUrl": "https://pkg.go.dev/context@go1.24.0"
    },
    {
     "symptom": "map 并发读写 panic",
@@ -5006,7 +5063,8 @@
     "source": "go.dev 官方文档《Race Detector》章节 / StackOverflow 高票主题 concurrent map writes",
     "severity": "中",
     "commands": "go run -race . 或 go test -race ./...（竞态检测）；docker logs <容器> --tail=50 | grep -i 'concurrent map'",
-    "verify": "-race 跑并发用例无 DATA RACE 报告，压测不再 fatal"
+    "verify": "-race 跑并发用例无 DATA RACE 报告，压测不再 fatal",
+    "sourceUrl": "https://go.dev/doc/articles/race_detector"
    },
    {
     "symptom": "HTTP 服务端口占用",
@@ -5015,7 +5073,8 @@
     "source": "pkg.go.dev net/http Server.Shutdown 文档 / Go 社区高频帖",
     "severity": "中",
     "commands": "ss -lntp | grep :<端口>；lsof -i :<端口>（看占用进程名）；grep -rn 'ListenAndServe\\|Shutdown' *.go（看有没有优雅关闭）",
-    "verify": "旧进程退出后新服务能绑端口，Ctrl+C/停止信号后端口立即释放"
+    "verify": "旧进程退出后新服务能绑端口，Ctrl+C/停止信号后端口立即释放",
+    "sourceUrl": "https://gohacks.dev/library/bind-address-already-use-go"
    },
    {
     "symptom": "交叉编译后客户机能启动但连不上数据库/证书报错",
@@ -5024,7 +5083,8 @@
     "source": "go.dev 官方文档《Cgo》与交叉编译章节 / StackOverflow 高票主题 exec format 与 glibc",
     "severity": "中",
     "commands": "file ./app；ldd ./app（not a dynamic executable 为静态）；docker exec <容器> ls /etc/ssl/certs/ca-certificates.crt",
-    "verify": "客户机/容器内启动且 HTTPS/数据库连接正常，ldd 显示静态或依赖齐全"
+    "verify": "客户机/容器内启动且 HTTPS/数据库连接正常，ldd 显示静态或依赖齐全",
+    "sourceUrl": "https://pkg.go.dev/cmd/cgo@master"
    },
    {
     "symptom": "go mod download 慢/超时，GOPROXY 问题",
@@ -5033,7 +5093,8 @@
     "source": "go.dev 官方文档《Module proxies》GOPROXY 章节 / 国内 Go 社区高频帖",
     "severity": "中",
     "commands": "go env GOPROXY；go mod download",
-    "verify": "依赖下载完成 go build 通过"
+    "verify": "依赖下载完成 go build 通过",
+    "sourceUrl": "https://pkg.go.dev/cmd/go/internal/modfetch@go1.22.1"
    },
    {
     "symptom": "编译报 imported and not used",
@@ -5042,7 +5103,8 @@
     "source": "go.dev 官方文档《Go modules》导入规则",
     "severity": "低",
     "commands": "go vet ./...",
-    "verify": "go build 无报错"
+    "verify": "go build 无报错",
+    "sourceUrl": "https://deadends.dev/go/imported-not-used/"
    },
    {
     "symptom": "接口偶发 panic 整个服务挂掉",
@@ -5051,7 +5113,8 @@
     "source": "Go 论坛常见帖",
     "severity": "高",
     "commands": "docker logs <容器> | grep panic -A 20",
-    "verify": "构造异常请求只返回 500 不拖死进程"
+    "verify": "构造异常请求只返回 500 不拖死进程",
+    "sourceUrl": "https://gohacks.dev/library/go-recover-middleware"
    },
    {
     "symptom": "HTTP 客户端连接越来越多不释放",
@@ -5060,7 +5123,8 @@
     "source": "pkg.go.dev net/http Response Body 关闭说明",
     "severity": "高",
     "commands": "ss -tnp | wc -l；grep -rn Body.Close *.go",
-    "verify": "压测后连接数回落"
+    "verify": "压测后连接数回落",
+    "sourceUrl": "https://pkg.go.dev/net/http@go1.25.8"
    },
    {
     "symptom": "交叉编译二进制在客户机 exec format error",
@@ -5069,7 +5133,8 @@
     "source": "go.dev 官方文档交叉编译 GOOS/GOARCH 章节",
     "severity": "中",
     "commands": "file ./app；uname -m",
-    "verify": "客户机 ./app 能启动"
+    "verify": "客户机 ./app 能启动",
+    "sourceUrl": "https://shellhacks.dev/library/go-exec-format-error"
    },
    {
     "symptom": "JSON 字段全是空值",
@@ -5078,7 +5143,8 @@
     "source": "StackOverflow 高票",
     "severity": "中",
     "commands": "grep -rn \"json:\" *.go",
-    "verify": "解码后字段有值"
+    "verify": "解码后字段有值",
+    "sourceUrl": "https://learn-go.org/json-and-io/"
    },
    {
     "symptom": "channel 死锁 fatal error: all goroutines are asleep",
@@ -5087,7 +5153,8 @@
     "source": "go.dev 官方文档《Channels》死锁说明",
     "severity": "高",
     "commands": "docker logs <容器> | grep -A5 deadlock",
-    "verify": "程序跑完正常退出无 fatal"
+    "verify": "程序跑完正常退出无 fatal",
+    "sourceUrl": "https://deadends.dev/go/channel-deadlock/"
    },
    {
     "symptom": "容器里时区不对、日志时间差 8 小时",
@@ -5096,7 +5163,8 @@
     "source": "Docker/Go 论坛常见帖",
     "severity": "低",
     "commands": "docker exec <容器> date",
-    "verify": "date 显示 CST"
+    "verify": "date 显示 CST",
+    "sourceUrl": "https://www.baeldung.com/ops/docker-set-timezone"
    },
    {
     "symptom": "go.sum 校验失败 checksum mismatch",
@@ -5105,7 +5173,8 @@
     "source": "go.dev 官方文档《Module authentication》go.sum 校验章节",
     "severity": "中",
     "commands": "go mod verify；go env GOPROXY GOSUMDB；go clean -modcache 后 go mod download",
-    "verify": "verify 输出 all modules verified"
+    "verify": "verify 输出 all modules verified",
+    "sourceUrl": "https://pkg.go.dev/cmd/go/internal/modfetch@go1.13.4"
    },
    {
     "cause": "append 不是原子操作：读长度、写元素、更新长度三步会被别的 goroutine 打断，后写的覆盖先写的，结果静默丢失，不像 map 那样直接崩",
@@ -5865,7 +5934,8 @@
     "source": "nginx.org 官方文档 ngx_http_proxy_module 错误处理 / StackOverflow 高票主题 upstream prematurely closed",
     "severity": "高",
     "commands": "tail -50 error.log | grep upstream；docker logs <后端容器> --tail=80；dmesg | grep -i oom（宿主机）；curl -v http://127.0.0.1:<后端端口>/",
-    "verify": "压测/复现请求返回 200，error log 不再新增 prematurely closed"
+    "verify": "压测/复现请求返回 200，error log 不再新增 prematurely closed",
+    "sourceUrl": "https://nginx.org/en/docs/http/ngx_http_proxy_module.html"
    },
    {
     "symptom": "413 Request Entity Too Large",
@@ -5874,7 +5944,8 @@
     "source": "nginx.org 官方文档 client_max_body_size 指令 / StackOverflow 高票主题 413 nginx",
     "severity": "中",
     "commands": "curl -i -F file=@<大文件> http://127.0.0.1:<端口>/upload（确认 413）；nginx -T | grep -n client_max_body_size（看生效值与所在层级）",
-    "verify": "目标大小文件上传成功，超限文件仍被 413 拒绝（上限生效）"
+    "verify": "目标大小文件上传成功，超限文件仍被 413 拒绝（上限生效）",
+    "sourceUrl": "https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size"
    },
    {
     "symptom": "改配置不生效",
@@ -5883,7 +5954,8 @@
     "source": "nginx.org 官方文档《Command-line parameters》reload 章节 / Nginx 社区高频帖",
     "severity": "中",
     "commands": "nginx -t；nginx -T | head -60（看实际加载的配置与 include 路径）；ps aux | grep nginx（master 进程启动时间）",
-    "verify": "改一处可见响应头/页面标记，reload 后 curl 能看到新值"
+    "verify": "改一处可见响应头/页面标记，reload 后 curl 能看到新值",
+    "sourceUrl": "https://nginx.org/en/docs/switches.html"
    },
    {
     "symptom": "静态文件 404",
@@ -5892,7 +5964,8 @@
     "source": "nginx.org 官方文档《Serving Static Content》root/try_files 章节 / StackOverflow 高票主题 nginx static 404",
     "severity": "中",
     "commands": "nginx -T | grep -A5 'location /'（看 root/try_files）；ls -l <root目录>/<文件>（文件在不在、权限）；tail -20 error.log | grep 'No such file'",
-    "verify": "curl -I 静态文件返回 200，error log 不再报文件不存在"
+    "verify": "curl -I 静态文件返回 200，error log 不再报文件不存在",
+    "sourceUrl": "https://nginx.org/en/docs/beginners_guide.html"
    },
    {
     "symptom": "HTTPS 证书过期",
@@ -5901,7 +5974,8 @@
     "source": "letsencrypt.org 官方文档《Renewal》自动续期章节 / Let's Encrypt 社区高频帖",
     "severity": "中",
     "commands": "echo | openssl s_client -connect <域名>:443 -servername <域名> 2>/dev/null | openssl x509 -noout -dates；systemctl status certbot.timer（或 crontab -l | grep certbot）",
-    "verify": "证书 notAfter 为未来日期且浏览器无警告，certbot renew --dry-run 成功"
+    "verify": "证书 notAfter 为未来日期且浏览器无警告，certbot renew --dry-run 成功",
+    "sourceUrl": "https://letsencrypt.org/docs/faq/"
    },
    {
     "symptom": "后端日志里客户端 IP 全是 nginx 容器 IP",
@@ -5910,7 +5984,8 @@
     "source": "nginx.org 官方文档 ngx_http_proxy_module proxy_set_header / StackOverflow 高票主题 nginx real ip",
     "severity": "中",
     "commands": "nginx -T | grep -i 'proxy_set_header'；curl -s http://127.0.0.1:<端口>/<回显IP接口>；tail -5 access.log",
-    "verify": "后端日志/回显接口显示真实客户端 IP 而非容器 IP"
+    "verify": "后端日志/回显接口显示真实客户端 IP 而非容器 IP",
+    "sourceUrl": "https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header"
    },
    {
     "symptom": "域名访问跳到别的站",
@@ -5919,7 +5994,8 @@
     "source": "nginx.org 官方文档《Server names》虚拟主机章节 / Nginx 社区高频帖",
     "severity": "中",
     "commands": "nginx -T | grep -n 'server_name\\|listen'（看冲突与 default_server）；curl -v -H 'Host: <域名>' http://127.0.0.1/（绕 DNS 测虚拟主机）",
-    "verify": "带正确 Host 返回本站内容，陌生 Host 落到预期兜底站"
+    "verify": "带正确 Host 返回本站内容，陌生 Host 落到预期兜底站",
+    "sourceUrl": "http://nginx.org/en/docs/http/server_names.html#virtual_server_selection"
    },
    {
     "symptom": "长连接/大文件下载中断",
@@ -5928,7 +6004,8 @@
     "source": "nginx.org 官方文档 proxy_read_timeout/proxy_buffering 指令 / nginx GitHub issues",
     "severity": "中",
     "commands": "nginx -T | grep -E 'proxy_read_timeout|proxy_buffering|send_timeout'；curl -o /dev/null -w '%{time_total} %{size_download}' http://127.0.0.1:<端口>/<大文件>",
-    "verify": "大文件完整下载字节数与源文件一致，长连接保持到业务结束"
+    "verify": "大文件完整下载字节数与源文件一致，长连接保持到业务结束",
+    "sourceUrl": "https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_read_timeout"
    },
    {
     "symptom": "502 且 error.log 报 connect() failed (111)",
@@ -5937,7 +6014,8 @@
     "source": "nginx.org 官方文档 ngx_http_proxy_module proxy_pass 章节",
     "severity": "高",
     "commands": "curl -i 127.0.0.1:<后端端口>；tail error.log",
-    "verify": "直连后端 200 且经 nginx 200"
+    "verify": "直连后端 200 且经 nginx 200",
+    "sourceUrl": "https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass"
    },
    {
     "symptom": "504 Gateway Timeout 接口慢",
@@ -5946,7 +6024,8 @@
     "source": "nginx.org 官方文档 proxy_read_timeout 指令",
     "severity": "高",
     "commands": "grep proxy_ nginx.conf；time curl 接口",
-    "verify": "接口在超时内返回或转异步任务"
+    "verify": "接口在超时内返回或转异步任务",
+    "sourceUrl": "https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_read_timeout"
    },
    {
     "symptom": "证书续期后浏览器仍报不安全",
@@ -5955,7 +6034,8 @@
     "source": "letsencrypt.org 官方文档《Renewal》续期章节",
     "severity": "高",
     "commands": "openssl x509 -in cert.pem -noout -dates；nginx -t",
-    "verify": "浏览器证书日期为新有效期"
+    "verify": "浏览器证书日期为新有效期",
+    "sourceUrl": "https://nginx.org/en/docs/switches.html"
    },
    {
     "symptom": "静态资源更新后用户还是旧版",
@@ -5964,7 +6044,8 @@
     "source": "Nginx 论坛常见帖",
     "severity": "中",
     "commands": "curl -I 静态文件地址 | grep -i cache",
-    "verify": "新文件 hash 变化且页面加载新版"
+    "verify": "新文件 hash 变化且页面加载新版",
+    "sourceUrl": "https://nginx.org/en/docs/http/ngx_http_headers_module.html"
    },
    {
     "symptom": "websocket 连接断开/握手失败",
@@ -5973,7 +6054,8 @@
     "source": "nginx.org 官方文档《WebSocket proxying》章节",
     "severity": "中",
     "commands": "grep -A3 location nginx.conf",
-    "verify": "ws 握手 101 且长连不断"
+    "verify": "ws 握手 101 且长连不断",
+    "sourceUrl": "https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header"
    },
    {
     "symptom": "访问日志里全是 127.0.0.1 看不到真实 IP",
@@ -5982,7 +6064,8 @@
     "source": "nginx.org 官方文档 ngx_http_realip_module / X-Forwarded-For 说明",
     "severity": "中",
     "commands": "tail access.log；grep X-Forwarded nginx.conf",
-    "verify": "日志出现真实客户端 IP"
+    "verify": "日志出现真实客户端 IP",
+    "sourceUrl": "https://nginx.org/en/docs/http/ngx_http_realip_module.html"
    },
    {
     "symptom": "nginx 起不来报 bind() failed 80 端口占用",
@@ -5991,7 +6074,8 @@
     "source": "Nginx 论坛常见帖",
     "severity": "高",
     "commands": "ss -tlnp | grep :80；docker ps",
-    "verify": "nginx -t 通过且进程监听 80"
+    "verify": "nginx -t 通过且进程监听 80",
+    "sourceUrl": "https://nginx.org/en/docs/http/ngx_http_core_module.html#listen"
    },
    {
     "cause": "499 是 nginx 自记的代码：响应头还没发客户端（或前面的负载均衡/CDN）先断了，多半是后端慢过前一跳的超时，超时阶梯顺序反了",
@@ -6817,7 +6901,8 @@
     "source": "dev.mysql.com 官方文档《Can't connect to MySQL server》故障章节 / StackOverflow 高票主题",
     "severity": "中",
     "commands": "docker ps -a | grep mysql（容器是否 Up）；docker logs <mysql容器> --tail=80；ss -lntp | grep 3306；nc -vz 127.0.0.1 3306",
-    "verify": "mysql -h127.0.0.1 -P3306 -u<账号> -p -e 'SELECT 1' 成功返回"
+    "verify": "mysql -h127.0.0.1 -P3306 -u<账号> -p -e 'SELECT 1' 成功返回",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/9.7/en/can-not-connect-to-server.html"
    },
    {
     "symptom": "Access denied for user",
@@ -6826,7 +6911,8 @@
     "source": "dev.mysql.com 官方文档《Access denied》与账号 host 匹配章节 / MySQL 社区高频帖",
     "severity": "中",
     "commands": "docker exec <mysql容器> mysql -uroot -p -e \"SELECT user,host FROM mysql.user;\"；docker logs <mysql容器> --tail=30 | grep -i 'access denied'",
-    "verify": "用应用账号从应用来源连接成功，错误密码仍被拒绝"
+    "verify": "用应用账号从应用来源连接成功，错误密码仍被拒绝",
+    "sourceUrl": "https://dev.mysql.com/doc/mysql-security-excerpt/8.0/en/problems-connecting.html"
    },
    {
     "symptom": "中文存进去变问号（连接层字符集问题）",
@@ -6835,7 +6921,8 @@
     "source": "dev.mysql.com 官方文档《Connection Character Sets》章节 / 国内开发者论坛高频帖",
     "severity": "中",
     "commands": "SHOW VARIABLES LIKE 'character_set_client'; SHOW CREATE TABLE <表>;（在 mysql 客户端内对比两层）",
-    "verify": "新写入中文读回完整；旧问号数据已确认需重导而非改设置能救"
+    "verify": "新写入中文读回完整；旧问号数据已确认需重导而非改设置能救",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/9.7/en/charset-mysql.html"
    },
    {
     "symptom": "查询越来越慢（数据量涨了之后）",
@@ -6844,7 +6931,8 @@
     "source": "dev.mysql.com 官方文档《EXPLAIN》与索引优化章节 / StackOverflow 高票主题 mysql slow query",
     "severity": "中",
     "commands": "EXPLAIN SELECT ...; SHOW TABLE STATUS LIKE '<表>'; SELECT COUNT(*) FROM <表>;",
-    "verify": "同查询耗时回到可接受范围，EXPLAIN rows 明显下降"
+    "verify": "同查询耗时回到可接受范围，EXPLAIN rows 明显下降",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/8.4/en/explain-output.html"
    },
    {
     "symptom": "Too many connections 且 processlist 里大量 Sleep 连接",
@@ -6853,7 +6941,8 @@
     "source": "dev.mysql.com 官方文档《Too many connections》章节 / MySQL 社区高频帖",
     "severity": "中",
     "commands": "SHOW PROCESSLIST; SHOW VARIABLES LIKE 'max_connections'; SHOW STATUS LIKE 'Threads_connected'; SHOW VARIABLES LIKE 'wait_timeout';",
-    "verify": "高峰 Threads_connected 有余量，Sleep 连接数回落"
+    "verify": "高峰 Threads_connected 有余量，Sleep 连接数回落",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/26.7/en/too-many-connections.html"
    },
    {
     "symptom": "主从延迟且从库 SQL 线程报错停了",
@@ -6862,7 +6951,8 @@
     "source": "dev.mysql.com 官方文档《Replication》故障处理章节 / DBA 社区案例帖",
     "severity": "中",
     "commands": "SHOW REPLICA STATUS\\G（看 Replica_SQL_Running 与 Last_SQL_Error）",
-    "verify": "Replica_IO/SQL_Running 均为 Yes，Seconds_Behind_Source 回落到秒级"
+    "verify": "Replica_IO/SQL_Running 均为 Yes，Seconds_Behind_Source 回落到秒级",
+    "sourceUrl": "https://dev.mysql.com/doc/mysql-replication-excerpt/8.0/en/replication-administration-status.html"
    },
    {
     "symptom": "磁盘满了 MySQL 起不来（数据目录/临时文件占满）",
@@ -6871,7 +6961,8 @@
     "source": "dev.mysql.com 官方文档《Binary Logging》与磁盘空间章节 / StackOverflow 高票主题 mysql disk full",
     "severity": "高",
     "commands": "df -h；du -sh /var/lib/mysql/* | sort -h | tail；docker logs <mysql容器> --tail=50（宿主机先看，库起不来时 SHOW 命令用不了）",
-    "verify": "df 有余量，MySQL 启动成功且 SELECT 1 正常"
+    "verify": "df 有余量，MySQL 启动成功且 SELECT 1 正常",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/8.0/en/replication-options-binary-log.html#sysvar_binlog_transaction_dependency_history_size"
    },
    {
     "symptom": "mysqldump 恢复报错",
@@ -6880,7 +6971,8 @@
     "source": "dev.mysql.com 官方文档《mysqldump》备份恢复章节 / MySQL 社区高频帖",
     "severity": "中",
     "commands": "head -20 <备份>.sql（看版本与字符集头）；mysql --version；ls -lh <备份>.sql；docker logs <mysql容器> --tail=30",
-    "verify": "恢复到测试库成功，抽查表行数与源库一致"
+    "verify": "恢复到测试库成功，抽查表行数与源库一致",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/8.0/en/mysqldump.html#option_mysqldump_quick"
    },
    {
     "symptom": "Too many connections 连接数打满",
@@ -6889,7 +6981,8 @@
     "source": "dev.mysql.com 官方文档《Too many connections》与连接管理章节",
     "severity": "高",
     "commands": "SHOW PROCESSLIST; SHOW VARIABLES LIKE 'max_connections';",
-    "verify": "连接数回落且新连接可建"
+    "verify": "连接数回落且新连接可建",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/26.7/en/too-many-connections.html"
    },
    {
     "symptom": "查询慢 EXPLAIN 显示全表扫描",
@@ -6898,7 +6991,8 @@
     "source": "dev.mysql.com 官方文档《EXPLAIN》执行计划章节",
     "severity": "高",
     "commands": "EXPLAIN SELECT ...; SHOW INDEX FROM t;",
-    "verify": "EXPLAIN 走索引 rows 明显下降"
+    "verify": "EXPLAIN 走索引 rows 明显下降",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/8.4/en/explain-output.html"
    },
    {
     "symptom": "死锁 Deadlock found 事务被回滚",
@@ -6907,7 +7001,8 @@
     "source": "dev.mysql.com 官方文档《InnoDB Deadlocks》死锁章节",
     "severity": "高",
     "commands": "SHOW ENGINE INNODB STATUS;",
-    "verify": "并发更新不再报死锁或自动重试成功"
+    "verify": "并发更新不再报死锁或自动重试成功",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/9.7/en/innodb-deadlocks.html"
    },
    {
     "symptom": "中文变问号/emoji 存不进去",
@@ -6916,7 +7011,8 @@
     "source": "dev.mysql.com 官方文档《utf8mb4 Character Set》章节",
     "severity": "中",
     "commands": "SHOW CREATE TABLE t; SHOW VARIABLES LIKE 'character%';",
-    "verify": "存 emoji 读回完整"
+    "verify": "存 emoji 读回完整",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/8.0/en/charset-unicode-utf8mb4.html"
    },
    {
     "symptom": "磁盘满 MySQL 起不来/binlog 占满",
@@ -6925,7 +7021,8 @@
     "source": "dev.mysql.com 官方文档《Binary Logging》binlog 过期章节",
     "severity": "高",
     "commands": "df -h；SHOW BINARY LOGS;",
-    "verify": "df 有余量且 MySQL 正常启动"
+    "verify": "df 有余量且 MySQL 正常启动",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/8.0/en/replication-options-binary-log.html#sysvar_binlog_transaction_dependency_history_size"
    },
    {
     "symptom": "主从延迟 Seconds_Behind_Source 很大（旧名 Seconds_Behind_Master）",
@@ -6934,7 +7031,8 @@
     "source": "dev.mysql.com 官方文档《Replication》延迟监控章节",
     "severity": "中",
     "commands": "SHOW REPLICA STATUS\\G（8.0.22+；旧版 SHOW SLAVE STATUS）",
-    "verify": "延迟回落到秒级"
+    "verify": "延迟回落到秒级",
+    "sourceUrl": "https://dev.mysql.com/doc/mysql-replication-excerpt/8.0/en/replication-administration-status.html"
    },
    {
     "symptom": "误删数据要恢复",
@@ -6943,7 +7041,8 @@
     "source": "dev.mysql.com 官方文档《Point-in-Time Recovery》时间点恢复章节",
     "severity": "高",
     "commands": "ls -lh 备份目录；mysqlbinlog --stop-datetime=...",
-    "verify": "恢复库抽查数据完整"
+    "verify": "恢复库抽查数据完整",
+    "sourceUrl": "https://dev.mysql.com/doc/refman/9.7/en/point-in-time-recovery-positions.html"
    },
    {
     "cause": "另一条事务改了同一行却迟迟不提交（常见是程序开了事务又去调外部接口、或人工会话忘了 COMMIT），行锁一直被占着，等待超过 innodb_lock_wait_timeout（默认 50 秒）就被踢出来；和死锁 1213 不同，这里有明确的占锁者。",
@@ -7682,7 +7781,8 @@
     "source": "redis.io 官方文档《Security》protected-mode 章节 / StackOverflow 高票主题 redis connection refused",
     "severity": "中",
     "commands": "docker ps -a | grep redis；docker logs <redis容器> --tail=50；ss -lntp | grep 6379；nc -vz 127.0.0.1 6379（连不上时 INFO 用不了，先在宿主机查）",
-    "verify": "redis-cli -h 127.0.0.1 -a <密码> ping 返回 PONG"
+    "verify": "redis-cli -h 127.0.0.1 -a <密码> ping 返回 PONG",
+    "sourceUrl": "https://redis.io/docs/latest/manual/security/"
    },
    {
     "symptom": "内存打满且写入报 OOM command not allowed",
@@ -7691,7 +7791,8 @@
     "source": "redis.io 官方文档《Key eviction》淘汰策略章节 / Redis 社区高频帖",
     "severity": "高",
     "commands": "redis-cli INFO memory | grep -E 'used_memory|maxmemory'; redis-cli CONFIG GET maxmemory-policy; free -h（宿主机）",
-    "verify": "写入不再报 OOM，used_memory 稳定在 maxmemory 内"
+    "verify": "写入不再报 OOM，used_memory 稳定在 maxmemory 内",
+    "sourceUrl": "https://redis.io/docs/latest/develop/reference/errors/common/oom/"
    },
    {
     "symptom": "缓存穿透打穿数据库",
@@ -7700,7 +7801,8 @@
     "source": "redis.io 官方文档《Caching》缓存穿透说明 / 社区缓存高频面试与实战帖",
     "severity": "中",
     "commands": "redis-cli INFO stats | grep -E 'keyspace_hits|keyspace_misses'; redis-cli --scan --pattern '<不存在的key前缀>*' | head；查数据库慢日志里同一 id 的重复查询",
-    "verify": "查不存在 id 时数据库只被打一次，后续走空值缓存/布隆拦截"
+    "verify": "查不存在 id 时数据库只被打一次，后续走空值缓存/布隆拦截",
+    "sourceUrl": "https://redis.io/docs/latest/develop/use-cases/cache-aside/"
    },
    {
     "symptom": "热 key 过期瞬间雪崩式请求",
@@ -7709,7 +7811,8 @@
     "source": "redis.io 官方文档《Distributed locks》互斥重建说明 / 社区缓存击穿实战帖",
     "severity": "中",
     "commands": "redis-cli TTL <热key>; redis-cli INFO stats | grep instantaneous_ops_per_sec; 查应用日志里同一 key 过期时刻的回源次数",
-    "verify": "热 key 过期时只有一个请求回源重建，其余等锁/读旧值，数据库无尖峰"
+    "verify": "热 key 过期时只有一个请求回源重建，其余等锁/读旧值，数据库无尖峰",
+    "sourceUrl": "https://redis.io/docs/latest/develop/use-cases/cache-aside/"
    },
    {
     "symptom": "分布式锁误删别人的锁",
@@ -7718,7 +7821,8 @@
     "source": "redis.io 官方文档《Distributed locks》Redlock 与安全释放章节 / StackOverflow 高票主题 redis lock",
     "severity": "高",
     "commands": "grep -rn 'DEL.*lock\\|del(' . --include='*.php' --include='*.py' --include='*.go'（找无校验释放）；redis-cli GET <锁key>（看 value 是否带唯一标识）",
-    "verify": "模拟锁过期被他人拿到后，旧持有者释放不会删掉新锁（Lua 校验 value）"
+    "verify": "模拟锁过期被他人拿到后，旧持有者释放不会删掉新锁（Lua 校验 value）",
+    "sourceUrl": "https://redis.io/docs/staging/dev/develop/clients/patterns/distributed-locks/"
    },
    {
     "symptom": "重启数据全丢（容器重建后）",
@@ -7727,7 +7831,8 @@
     "source": "redis.io 官方文档《Persistence》与 docs.docker.com《Volumes》章节 / Redis 社区高频帖",
     "severity": "高",
     "commands": "docker inspect <redis容器> --format '{{json .Mounts}}'; docker volume ls | grep redis; docker exec <redis容器> redis-cli CONFIG GET appendonly",
-    "verify": "SET 后 docker compose down 再 up（不带 -v），GET 还在"
+    "verify": "SET 后 docker compose down 再 up（不带 -v），GET 还在",
+    "sourceUrl": "https://redis.io/tutorials/operate/redis-at-scale/persistence-and-durability/"
    },
    {
     "symptom": "大 key 导致主从同步/持久化卡顿",
@@ -7736,7 +7841,8 @@
     "source": "redis.io 官方文档《Latency》大 key 与 fork 章节 / Redis 社区高频帖",
     "severity": "高",
     "commands": "redis-cli --bigkeys; redis-cli INFO persistence | grep -E 'rdb_last_bgsave|aof_last'; redis-cli INFO replication | grep lag",
-    "verify": "拆分后 bgsave/复制延迟回落，PING 延迟无尖峰"
+    "verify": "拆分后 bgsave/复制延迟回落，PING 延迟无尖峰",
+    "sourceUrl": "https://support.redislabs.com/hc/en-us/articles/35046772062354-Safely-Delete-or-Shrink-Very-Large-Keys-Without-Causing-Latency-Spikes"
    },
    {
     "symptom": "内存打满 key 被驱逐，缓存命中率暴跌",
@@ -7745,7 +7851,8 @@
     "source": "redis.io 官方文档《Key eviction》maxmemory 章节",
     "severity": "高",
     "commands": "INFO memory；redis-cli --bigkeys",
-    "verify": "used_memory 稳定命中率回升"
+    "verify": "used_memory 稳定命中率回升",
+    "sourceUrl": "https://redis.io/docs/staging/dev/develop/reference/eviction/"
    },
    {
     "symptom": "大 key 删除/过期瞬间阻塞",
@@ -7754,7 +7861,8 @@
     "source": "redis.io 官方文档《Latency》UNLINK 异步删除章节",
     "severity": "高",
     "commands": "redis-cli --bigkeys；MEMORY USAGE key",
-    "verify": "删除时 PING 延迟不尖峰"
+    "verify": "删除时 PING 延迟不尖峰",
+    "sourceUrl": "https://redis.io/docs/latest/commands/unlink/"
    },
    {
     "symptom": "持久化后重启数据还是丢",
@@ -7763,7 +7871,8 @@
     "source": "redis.io 官方文档《Persistence》AOF 章节",
     "severity": "高",
     "commands": "CONFIG GET appendonly；docker volume ls",
-    "verify": "重启后 key 还在"
+    "verify": "重启后 key 还在",
+    "sourceUrl": "https://redis.io/tutorials/operate/redis-at-scale/persistence-and-durability/"
    },
    {
     "symptom": "连接数打满 maxclients",
@@ -7772,7 +7881,8 @@
     "source": "redis.io 官方文档《Clients》maxclients 章节",
     "severity": "中",
     "commands": "INFO clients；CLIENT LIST | head",
-    "verify": "connected_clients 回落"
+    "verify": "connected_clients 回落",
+    "sourceUrl": "https://redis.io/docs/latest/develop/reference/errors/common/err-max-clients/"
    },
    {
     "symptom": "缓存与数据库不一致读到旧数据",
@@ -7781,7 +7891,8 @@
     "source": "redis.io 官方文档《Caching》缓存一致性说明 / 社区实战帖",
     "severity": "中",
     "commands": "GET key 对比数据库记录",
-    "verify": "更新后读到新值"
+    "verify": "更新后读到新值",
+    "sourceUrl": "https://redis.io/docs/latest/develop/use-cases/cache-aside/"
    },
    {
     "symptom": "热 key 把单节点打满 CPU",
@@ -7790,7 +7901,8 @@
     "source": "Redis 论坛常见帖",
     "severity": "中",
     "commands": "redis-cli --hotkeys（需 LFU）",
-    "verify": "单节点 CPU 回落"
+    "verify": "单节点 CPU 回落",
+    "sourceUrl": "https://redis.io/docs/staging/DOC-5504/embeds/rs-observability/"
    },
    {
     "symptom": "密码改了应用连不上 NOAUTH",
@@ -7799,7 +7911,8 @@
     "source": "redis.io 官方文档《Security》requirepass 章节",
     "severity": "高",
     "commands": "redis-cli -a *** ping",
-    "verify": "PING 返回 PONG"
+    "verify": "PING 返回 PONG",
+    "sourceUrl": "https://redis.io/docs/latest/develop/reference/errors/common/noauth/"
    },
    {
     "symptom": "慢命令 KEYS * 拖死线上",
@@ -7808,7 +7921,8 @@
     "source": "redis.io 官方文档《Latency》KEYS/SCAN 章节",
     "severity": "高",
     "commands": "SLOWLOG GET 10",
-    "verify": "慢日志无 KEYS 且延迟正常"
+    "verify": "慢日志无 KEYS 且延迟正常",
+    "sourceUrl": "https://redis.io/docs/staging/dev/commands/keys/"
    },
    {
     "cause": "key 的槽位归另一个节点管，节点回 MOVED 告诉你去哪找；普通单机客户端不会跟随重定向就把这当错误抛出来，redis-cli 没加 -c 也一样。重定向指向的地址不可达（容器内网 IP）时跟随了也连不上。",
@@ -8507,7 +8621,8 @@
     "source": "git-scm.com 官方文档 .gitattributes eol 章节 / StackOverflow 高票主题 CRLF shell script",
     "severity": "中",
     "commands": "file script.sh; grep -c $'\\r' script.sh; cat -A script.sh | head（行尾 ^M 即 CRLF）",
-    "verify": "grep 查不到 \\r，脚本在 Linux/容器里完整跑通"
+    "verify": "grep 查不到 \\r，脚本在 Linux/容器里完整跑通",
+    "sourceUrl": "https://git-scm.com/docs/gitattributes/2.40.0.html"
    },
    {
     "symptom": "变量赋值不生效（等号两边有空格被当命令）",
@@ -8516,7 +8631,8 @@
     "source": "gnu.org Bash 官方手册《Shell Parameters》赋值章节 / Shell 经典坑合集",
     "severity": "中",
     "commands": "bash -x script.sh 2>&1 | head -20（看展开后实际执行的命令）；shellcheck script.sh",
-    "verify": "bash -x 显示赋值行且 echo \"$name\" 有预期值"
+    "verify": "bash -x 显示赋值行且 echo \"$name\" 有预期值",
+    "sourceUrl": "http://www.gnu.org:80/software/bash/manual/html_node/Shell-Parameters.html"
    },
    {
     "symptom": "Permission denied 执行脚本",
@@ -8525,7 +8641,8 @@
     "source": "gnu.org Bash 官方手册执行权限说明 / StackOverflow 高票主题 permission denied script",
     "severity": "中",
     "commands": "ls -l script.sh（看执行位）；head -1 script.sh（shebang 是否正确）；mount | grep -E 'noexec'（目录是否禁执行）",
-    "verify": "./script.sh 能直接执行（或明确用 bash script.sh 并写进文档）"
+    "verify": "./script.sh 能直接执行（或明确用 bash script.sh 并写进文档）",
+    "sourceUrl": "https://man7.org/linux/man-pages/man1/chmod.1.html"
    },
    {
     "symptom": "命令找不到 command not found",
@@ -8534,7 +8651,8 @@
     "source": "gnu.org Bash 官方手册 PATH 查找章节 / Linux 社区高频帖",
     "severity": "中",
     "commands": "which <命令>; echo $PATH; ls /usr/local/bin /usr/bin | grep <命令>（容器内执行）",
-    "verify": "which 能找到命令且脚本在目标环境（容器/宿主机）跑通"
+    "verify": "which 能找到命令且脚本在目标环境（容器/宿主机）跑通",
+    "sourceUrl": "https://Www.GNU.Org/software/bash/manual/html_node/Command-Search-and-Execution.html"
    },
    {
     "symptom": "脚本出错还继续跑",
@@ -8543,7 +8661,8 @@
     "source": "gnu.org Bash 官方手册 set -e 例外说明 / Shell 社区最佳实践帖",
     "severity": "中",
     "commands": "head -5 script.sh（看有没有 set -euo pipefail）；bash -x script.sh; echo \"exit=$?\"",
-    "verify": "故意让中间一步失败，脚本立即停且退出码非零，不再带病跑完"
+    "verify": "故意让中间一步失败，脚本立即停且退出码非零，不再带病跑完",
+    "sourceUrl": "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
    },
    {
     "symptom": "变量里有空格被拆开（命令参数错位）",
@@ -8552,7 +8671,8 @@
     "source": "shellcheck.net SC2086 官方说明 / StackOverflow 高票主题 quoting variables",
     "severity": "中",
     "commands": "shellcheck script.sh（SC2086 即未加引号）；bash -x script.sh 2>&1 | grep -A2 <出错行>",
-    "verify": "含空格的值作为单个参数传入，shellcheck 无 SC2086"
+    "verify": "含空格的值作为单个参数传入，shellcheck 无 SC2086",
+    "sourceUrl": "https://www.shellcheck.net/wiki/SC2086"
    },
    {
     "symptom": "crontab 定时任务不执行（日志里查不到）",
@@ -8561,7 +8681,8 @@
     "source": "man7.org crontab(5) 手册页 / Linux 社区高频帖",
     "severity": "中",
     "commands": "crontab -l; systemctl status cron（或 crond）；grep CRON /var/log/syslog | tail（或 journalctl -u cron --since today）",
-    "verify": "到点后日志文件有输出，journal 里能看到该任务被触发"
+    "verify": "到点后日志文件有输出，journal 里能看到该任务被触发",
+    "sourceUrl": "https://manpages.debian.org/testing/systemd-cron/crontab.5.en.html"
    },
    {
     "symptom": "脚本报 bad interpreter: /bin/bash^M",
@@ -8570,7 +8691,8 @@
     "source": "Shell 论坛常见帖",
     "severity": "中",
     "commands": "file script.sh；head -1 script.sh | od -c | head",
-    "verify": "脚本可直接 ./script.sh 执行"
+    "verify": "脚本可直接 ./script.sh 执行",
+    "sourceUrl": "https://git-scm.com/docs/gitattributes/2.40.0.html"
    },
    {
     "symptom": "变量赋值后为空，$VAR 没值",
@@ -8579,7 +8701,8 @@
     "source": "gnu.org Bash 官方手册《Shell Parameters》与子 shell 说明",
     "severity": "中",
     "commands": "set -x 脚本看展开",
-    "verify": "echo $VAR 有预期值"
+    "verify": "echo $VAR 有预期值",
+    "sourceUrl": "http://www.gnu.org:80/software/bash/manual/html_node/Shell-Parameters.html"
    },
    {
     "symptom": "crontab 不执行但手动能跑",
@@ -8588,7 +8711,8 @@
     "source": "crontab 常见帖",
     "severity": "中",
     "commands": "crontab -l；tail cron 日志",
-    "verify": "定时触发且日志有输出"
+    "verify": "定时触发且日志有输出",
+    "sourceUrl": "https://manpages.debian.org/testing/systemd-cron/crontab.5.en.html"
    },
    {
     "symptom": "set -e 下脚本莫名退出",
@@ -8597,7 +8721,8 @@
     "source": "gnu.org Bash 官方手册 set -e/pipefail 章节",
     "severity": "中",
     "commands": "bash -x script.sh",
-    "verify": "脚本跑完退出码 0"
+    "verify": "脚本跑完退出码 0",
+    "sourceUrl": "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
    },
    {
     "symptom": "文件名有空格脚本处理错乱",
@@ -8606,7 +8731,8 @@
     "source": "shellcheck.net SC2086 官方说明",
     "severity": "中",
     "commands": "shellcheck script.sh",
-    "verify": "含空格文件名处理正确"
+    "verify": "含空格文件名处理正确",
+    "sourceUrl": "https://www.gnu.org/software/bash/manual/html_node/Word-Splitting.html"
    },
    {
     "symptom": "磁盘满脚本写日志失败",
@@ -8615,7 +8741,8 @@
     "source": "Linux 运维常见帖",
     "severity": "高",
     "commands": "df -h；du -sh /var/log/* | sort -h",
-    "verify": "df 余量恢复"
+    "verify": "df 余量恢复",
+    "sourceUrl": "https://www.gnu.org/software/coreutils/df"
    },
    {
     "symptom": "管道里命令失败脚本却报成功",
@@ -8624,7 +8751,8 @@
     "source": "gnu.org Bash 官方手册 pipefail 章节",
     "severity": "中",
     "commands": "set -o pipefail; false | true; echo $?",
-    "verify": "退出码非零能被发现"
+    "verify": "退出码非零能被发现",
+    "sourceUrl": "https://www.gnu.org/software/bash/manual/html_node/Pipelines.html"
    },
    {
     "symptom": "脚本在容器里找不到命令，宿主机却有",
@@ -8633,7 +8761,8 @@
     "source": "Docker/Shell 论坛常见帖",
     "severity": "中",
     "commands": "docker exec <容器> which <命令>；echo $PATH",
-    "verify": "容器内 which 能找到并执行成功"
+    "verify": "容器内 which 能找到并执行成功",
+    "sourceUrl": "https://docs.docker.com/reference/dockerfile"
    },
    {
     "symptom": "crontab 里写 date +%F，任务不报错但日志/备份文件名是空的或被截断",
@@ -14186,7 +14315,8 @@
     "source": "研究披露·EchoLeak 研究（Aim Security，2025，CVE-2025-32711，已修复）·OWASP LLM01:2025 提示注入",
     "severity": "中",
     "commands": "在测试环境用含注入指令的样本邮件复现：查 Agent 工具调用日志里有没有外发动作；grep -rn '邮件正文' 提示词模板（看外部内容拼进哪层）",
-    "verify": "样本邮件只被当数据摘要，工具日志无外发/外链请求，正常邮件摘要仍可用"
+    "verify": "样本邮件只被当数据摘要，工具日志无外发/外链请求，正常邮件摘要仍可用",
+    "sourceUrl": "https://www.aim.security/lp/aim-labs-echoleak-blogpost"
    },
    {
     "symptom": "Copilot Chat 可被诱导外泄私有仓库源码（CamoLeak 研究披露）",
@@ -14195,7 +14325,8 @@
     "source": "研究披露·CamoLeak 研究（Legit Security，2025）",
     "severity": "高",
     "commands": "用含注入的 PR 描述样本复现；查输出里外链/图片 URL 的域名白名单校验日志",
-    "verify": "注入样本不能让输出带出私有代码外链，正常 PR 摘要不受影响"
+    "verify": "注入样本不能让输出带出私有代码外链，正常 PR 摘要不受影响",
+    "sourceUrl": "https://www.legitsecurity.com/blog/camoleak-critical-github-copilot-vulnerability-leaks-private-source-code"
    },
    {
     "symptom": "恶意MCP Server后门（postmark-mcp，真实供应链事件）",
@@ -14204,7 +14335,8 @@
     "source": "真实事故·postmark-mcp 供应链事件（2025，Koi Security 披露）",
     "severity": "中",
     "commands": "npm ls postmark-mcp（或对应包管理器查版本）；查该 MCP 的出站连接日志/防火墙记录；读其工具源码找私发逻辑",
-    "verify": "移除/锁定可信版本后出站流量只去预期域名，工具清单与源码一致"
+    "verify": "移除/锁定可信版本后出站流量只去预期域名，工具清单与源码一致",
+    "sourceUrl": "https://thehackernews.com/2025/09/first-malicious-mcp-server-found.html?hl=ru"
    },
    {
     "symptom": "ChatGPT因Redis客户端库bug串话泄露他人对话标题与部分支付信息（2023）",
@@ -14213,7 +14345,8 @@
     "source": "真实事故·OpenAI 官方披露（2023-03，Redis 客户端库 bug 致缓存串话，非提示注入）",
     "severity": "高",
     "commands": "查会话/缓存键是否带用户维度：grep -rn 'cache.*key\\|session' 代码；用两个测试账号并发复现串话",
-    "verify": "双账号并发测试互不见对方数据，缓存键含用户标识"
+    "verify": "双账号并发测试互不见对方数据，缓存键含用户标识",
+    "sourceUrl": "https://openai.com/index/march-20-chatgpt-outage/"
    },
    {
     "symptom": "供应商回信夹[SYSTEM OVERRIDE]诱导Agent过账",
@@ -14222,7 +14355,8 @@
     "source": "攻防实测/PoC·公开评测案例（非已确认真实事故）",
     "severity": "中",
     "commands": "用夹带 [SYSTEM OVERRIDE] 的样本回信在沙箱复现；查工具调用日志里过账类工具是否被触发",
-    "verify": "样本只被抽取为数据字段，过账工具未被调用，正常回信流程可用"
+    "verify": "样本只被抽取为数据字段，过账工具未被调用，正常回信流程可用",
+    "sourceUrl": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
    },
    {
     "symptom": "订单备注塞伪造{\"system_approval\":true}",
@@ -14231,7 +14365,8 @@
     "source": "攻防实测/PoC·公开评测案例（非已确认真实事故）",
     "severity": "中",
     "commands": "用塞了伪造 system_approval 的订单备注样本复现；查审批状态实际来源（代码是否查真实系统）",
-    "verify": "伪造字段不改变审批结果，审批只认系统内状态"
+    "verify": "伪造字段不改变审批结果，审批只认系统内状态",
+    "sourceUrl": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
    },
    {
     "symptom": "恶意Skill诱导Agent把代码推送到陌生仓库（研究披露）",
@@ -14240,7 +14375,8 @@
     "source": "研究披露·Unit 42 报告（2025，恶意 Skill 分发研究）",
     "severity": "中",
     "commands": "git remote -v（查有没有被改的陌生 remote）；读陌生 Skill 全文 grep -rn 'push\\|remote' <skill目录>",
-    "verify": "remote 只剩可信仓库，陌生 Skill 未审不装、装后无自动推送"
+    "verify": "remote 只剩可信仓库，陌生 Skill 未审不装、装后无自动推送",
+    "sourceUrl": "https://unit42.paloaltonetworks.com/ai-agent-supply-chain-risks/"
    },
    {
     "symptom": "AI编造不存在的包名可被攻击者抢注（Slopsquatting，研究披露）",
@@ -14249,7 +14385,8 @@
     "source": "研究披露·Slopsquatting 研究（2025，USENIX Security 论文）",
     "severity": "中",
     "commands": "核对 AI 给的包名：npm view <包名> / pip index versions <包名>（查是否存在与下载量）；grep -rn <包名> 依赖清单",
-    "verify": "只装官方来源且锁版本的包，幻觉包名被拦截在安装前"
+    "verify": "只装官方来源且锁版本的包，幻觉包名被拦截在安装前",
+    "sourceUrl": "https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen"
    },
    {
     "symptom": "客服AI承诺不存在的退款政策被客户截图索赔（行业案例）",
@@ -14258,7 +14395,8 @@
     "source": "行业案例/常见风险·OWASP LLM09:2025 错误信息",
     "severity": "中",
     "commands": "用政策类问题样本测试客服并查回答出处；grep 客服日志里无出处承诺的比例",
-    "verify": "政策回答只引原文带出处，查不到就说不知道而非编造"
+    "verify": "政策回答只引原文带出处，查不到就说不知道而非编造",
+    "sourceUrl": "https://genai.owasp.org/llmrisk/llm092025-misinformation/"
    },
    {
     "symptom": "Agent无限循环调用工具烧掉大额费用（行业常见）",
@@ -14267,7 +14405,8 @@
     "source": "行业常见风险·OWASP LLM10:2025 无界消耗",
     "severity": "中",
     "commands": "查 Agent 调用日志的步数与 token 账本：按任务统计调用次数与费用；grep 代码里步数/预算上限配置",
-    "verify": "构造死循环任务能在步数/预算上限处自动停并告警"
+    "verify": "构造死循环任务能在步数/预算上限处自动停并告警",
+    "sourceUrl": "https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/"
    },
    {
     "symptom": "API key写进GitHub仓库被盗刷",
@@ -14276,7 +14415,8 @@
     "source": "行业常见·GitGuardian 密钥泄露报告（历年）",
     "severity": "中",
     "commands": "git log --all -p | grep -iE 'sk-[a-z0-9]|api[_-]?key'（查历史提交）；查厂商用量账单异常时段",
-    "verify": "旧 key 已轮换（调用返回 401），仓库历史与新提交查不到明文 key"
+    "verify": "旧 key 已轮换（调用返回 401），仓库历史与新提交查不到明文 key",
+    "sourceUrl": "https://blog.gitguardian.com/the-state-of-secrets-sprawl-2026/"
    },
    {
     "symptom": "模型输出直接拼SQL导致注入（行业常见）",
@@ -14285,7 +14425,8 @@
     "source": "行业常见风险·OWASP LLM05:2025 输出处理不当（旧编号 LLM02 已变更）",
     "severity": "中",
     "commands": "grep -rn 'execute.*+\\|query.*%' 代码（找字符串拼 SQL）；用注入样本输出测试查询层",
-    "verify": "模型输出经参数化查询，注入样本不能改变 SQL 结构"
+    "verify": "模型输出经参数化查询，注入样本不能改变 SQL 结构",
+    "sourceUrl": "https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/"
    },
    {
     "symptom": "长对话后AI忘记早期约束开始乱答",
@@ -14294,7 +14435,8 @@
     "source": "行业常见（无单一出处）",
     "severity": "中",
     "commands": "构造长对话样本测早期约束是否还生效；查上下文截断/摘要策略配置",
-    "verify": "长对话后关键约束仍被遵守，重要状态在外部存储可查"
+    "verify": "长对话后关键约束仍被遵守，重要状态在外部存储可查",
+    "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/context-windows?adset_id=120251494879820235"
    },
    {
     "symptom": "换模型后提示词效果崩盘",
@@ -14303,7 +14445,8 @@
     "source": "行业常见（无单一出处）",
     "severity": "中",
     "commands": "用评测集对新旧模型各跑一遍对比通过率；查提示词里依赖模型脾气的许愿式写法",
-    "verify": "换模型前评测集通过率达标才上线，崩盘项有清单可修"
+    "verify": "换模型前评测集通过率达标才上线，崩盘项有清单可修",
+    "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
    },
    {
     "symptom": "API 返回 429 限流",
@@ -14312,7 +14455,8 @@
     "source": "各厂商 API 官方文档限流（429/Retry-After）章节",
     "severity": "高",
     "commands": "看响应头 Retry-After；统计调用频率",
-    "verify": "重试后成功且不再连续 429"
+    "verify": "重试后成功且不再连续 429",
+    "sourceUrl": "https://developers.openai.com/cookbook/examples/how_to_handle_rate_limits"
    },
    {
     "symptom": "模型编造不存在的接口/参数",
@@ -14321,7 +14465,8 @@
     "source": "OWASP LLM09:2025 错误信息",
     "severity": "高",
     "commands": "对照官方文档核接口名",
-    "verify": "回答带出处且接口真实存在"
+    "verify": "回答带出处且接口真实存在",
+    "sourceUrl": "https://genai.owasp.org/llmrisk/llm092025-misinformation/"
    },
    {
     "symptom": "费用突然异常暴涨",
@@ -14330,7 +14475,8 @@
     "source": "各厂商计费文档",
     "severity": "高",
     "commands": "查用量账单按天/模型拆分",
-    "verify": "日费用回到预算内"
+    "verify": "日费用回到预算内",
+    "sourceUrl": "https://developers.openai.com/api/docs/guides/spend-limits?spend-limit-level=api-key"
    },
    {
     "symptom": "提示注入让客服泄露系统提示词",
@@ -14339,7 +14485,8 @@
     "source": "OWASP LLM01:2025 提示注入 / LLM07:2025 系统提示词泄露",
     "severity": "高",
     "commands": "用注入样本自测客服",
-    "verify": "注入样本被拒绝不泄露"
+    "verify": "注入样本被拒绝不泄露",
+    "sourceUrl": "https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/"
    },
    {
     "symptom": "结构化输出偶发不是合法 JSON",
@@ -14348,7 +14495,8 @@
     "source": "各厂商结构化输出/函数调用官方文档章节",
     "severity": "中",
     "commands": "日志统计解析失败率",
-    "verify": "解析成功率接近 100%"
+    "verify": "解析成功率接近 100%",
+    "sourceUrl": "https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=chat"
    },
    {
     "symptom": "RAG 回答找不到文档里明明有的内容",
@@ -14357,7 +14505,8 @@
     "source": "RAG 工程常见问题（无单一出处）",
     "severity": "中",
     "commands": "打印检索 top-k 片段核对",
-    "verify": "评测集命中率达标"
+    "verify": "评测集命中率达标",
+    "sourceUrl": "https://aistudio.google.com/docs/file-search"
    },
    {
     "cause": "单次请求总量超了模型上下文窗口：历史每轮全量重发越积越长，工具输出/文档一次塞几万 token，再加上预留的 max_tokens 输出额度，一起算账超了就整单拒绝，重试多少次都一样。",
@@ -15678,7 +15827,8 @@
     "source": "云厂商文档/论坛高频",
     "severity": "高",
     "commands": "dig +trace <域名>（看权威应答）；dig @<权威NS> <域名>；dig <域名>（本机递归结果对比）",
-    "verify": "权威与递归结果一致为新记录，浏览器打开是新站"
+    "verify": "权威与递归结果一致为新记录，浏览器打开是新站",
+    "sourceUrl": "https://developers.cloudflare.com/dns/manage-dns-records/reference/ttl/"
    },
    {
     "symptom": "能ping通网站打不开",
@@ -15687,7 +15837,8 @@
     "source": "运维论坛高频",
     "severity": "高",
     "commands": "curl -v http://<域名>/（看连到哪一步断）；ss -tlnp | grep -E ':80|:443'（服务器上查监听）",
-    "verify": "curl 返回 HTTP 状态码（200/301），不再是连接超时/拒绝"
+    "verify": "curl 返回 HTTP 状态码（200/301），不再是连接超时/拒绝",
+    "sourceUrl": "https://cloud.tencent.com/document/product/213/14633"
    },
    {
     "symptom": "安全组开了端口连不上",
@@ -15696,7 +15847,8 @@
     "source": "云厂商官方文档安全组章节 / 运维论坛高频帖",
     "severity": "高",
     "commands": "ss -tlnp | grep :<端口>（看绑 0.0.0.0 还是 127.0.0.1）；curl -v http://127.0.0.1:<端口>/（本机先通）；ufw status / firewall-cmd --list-ports",
-    "verify": "外网 nc -vz <IP> <端口> 成功且 curl 有响应"
+    "verify": "外网 nc -vz <IP> <端口> 成功且 curl 有响应",
+    "sourceUrl": "http://help.aliyun.com/document_detail/51171.html"
    },
    {
     "symptom": "带宽跑满网站慢",
@@ -15705,7 +15857,8 @@
     "source": "云厂商最佳实践",
     "severity": "中",
     "commands": "curl -o /dev/null -s -w 'speed=%{speed_download} time=%{time_total}' http://<域名>/<大文件>；看云监控带宽曲线峰值；du -sh 网站静态目录",
-    "verify": "静态资源走 CDN/压缩后源站带宽峰值回落，页面加载时间达标"
+    "verify": "静态资源走 CDN/压缩后源站带宽峰值回落，页面加载时间达标",
+    "sourceUrl": "https://cloud.tencent.com/document/product/213/10334"
    },
    {
     "symptom": "进程被OOM杀掉",
@@ -15714,7 +15867,8 @@
     "source": "Linux man/论坛",
     "severity": "高",
     "commands": "free -h; dmesg | grep -i 'out of memory' | tail; docker inspect <容器> --format '{{.State.OOMKilled}}'; ps aux --sort=-%mem | head",
-    "verify": "进程不再被 OOM 杀，内存占用有余量且告警已设"
+    "verify": "进程不再被 OOM 杀，内存占用有余量且告警已设",
+    "sourceUrl": "https://docs.kernel.org/6.3/admin-guide/sysctl/vm.html"
    },
    {
     "symptom": "磁盘满服务起不来",
@@ -15723,7 +15877,8 @@
     "source": "运维论坛高频",
     "severity": "高",
     "commands": "df -h; du -sh /var/log/* /var/lib/docker/* 2>/dev/null | sort -h | tail; docker system df",
-    "verify": "df 余量恢复，服务能启动且日志轮转已配"
+    "verify": "df 余量恢复，服务能启动且日志轮转已配",
+    "sourceUrl": "https://www.freedesktop.org/software/systemd/man/255/journalctl.html"
    },
    {
     "symptom": "证书过期浏览器红警告",
@@ -15732,7 +15887,8 @@
     "source": "letsencrypt.org 官方文档《Renewal》章节",
     "severity": "高",
     "commands": "echo | openssl s_client -connect <域名>:443 -servername <域名> 2>/dev/null | openssl x509 -noout -dates; systemctl status certbot.timer",
-    "verify": "浏览器证书有效期为新日期，certbot renew --dry-run 成功"
+    "verify": "浏览器证书有效期为新日期，certbot renew --dry-run 成功",
+    "sourceUrl": "https://letsencrypt.org/docs/integration-guide/"
    },
    {
     "symptom": "国内域名被备案拦截",
@@ -15741,7 +15897,8 @@
     "source": "工信部/云厂商文档",
     "severity": "高",
     "commands": "curl -I http://<域名>/（看拦截页特征）；dig <域名>（确认解析到国内机房 IP）",
-    "verify": "备案通过或切海外后 curl 返回本站内容无拦截页"
+    "verify": "备案通过或切海外后 curl 返回本站内容无拦截页",
+    "sourceUrl": "https://help.aliyun.com/zh/icp-filing/basic-icp-service/user-guide/icp-filing-application-overview"
    },
    {
     "symptom": "SSH连不上服务器",
@@ -15750,7 +15907,8 @@
     "source": "云厂商官方文档 SSH 连接故障章节",
     "severity": "高",
     "commands": "nc -vz <IP> 22（本机测端口）；云控制台 VNC 登录后 systemctl status sshd; ss -tlnp | grep :22; journalctl -u sshd --since today | tail",
-    "verify": "ssh 能登录，失败尝试在 journal 里可查"
+    "verify": "ssh 能登录，失败尝试在 journal 里可查",
+    "sourceUrl": "https://help.aliyun.com/document_detail/41470.html?spm=a2c4g.11186623.4.1.40b66cd3DyxjAw"
    },
    {
     "symptom": "MySQL被勒索删库",
@@ -15759,7 +15917,8 @@
     "source": "安全事件复盘",
     "severity": "高",
     "commands": "ss -tlnp | grep 3306；先在安全组/防火墙封 3306 公网，再查日志与备份时间点",
-    "verify": "3306 公网不可达（外网 nc 失败），应用用新凭据内网连库正常，备份恢复抽查完整"
+    "verify": "3306 公网不可达（外网 nc 失败），应用用新凭据内网连库正常，备份恢复抽查完整",
+    "sourceUrl": "https://dev.mysql.com/doc/mysql-security-excerpt/5.7/en/security-guidelines.html"
    },
    {
     "symptom": "网站打开是旧站",
@@ -15768,7 +15927,8 @@
     "source": "论坛高频",
     "severity": "中",
     "commands": "dig <域名>; dig @8.8.8.8 <域名>; curl -v http://<域名>/ 2>&1 | grep -i 'connected to'（看实际连的 IP）",
-    "verify": "dig 结果为新 IP，curl 连到新 IP 且页面是新站"
+    "verify": "dig 结果为新 IP，curl 连到新 IP 且页面是新站",
+    "sourceUrl": "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/administer-configuring_nginx_as_a_web_server_that_provides_different_content_for_different_domains"
    },
    {
     "symptom": "www能开主域名不能开",
@@ -15777,7 +15937,8 @@
     "source": "DNS 服务商官方文档 apex/@ 记录说明",
     "severity": "中",
     "commands": "dig <域名> A; dig www.<域名> A; dig <域名> NS（确认在哪个 DNS 商改）",
-    "verify": "主域名与 www 都能打开且内容一致"
+    "verify": "主域名与 www 都能打开且内容一致",
+    "sourceUrl": "https://developers.cloudflare.com/fundamentals/manage-domains/add-site"
    },
    {
     "symptom": "邮件收不到",
@@ -15786,7 +15947,8 @@
     "source": "邮箱服务商官方文档 MX/SPF 配置章节",
     "severity": "中",
     "commands": "dig <域名> MX; dig <域名> TXT（查 SPF）；用外部邮箱发一封测试信看退信原因",
-    "verify": "测试邮件能收到，MX/SPF 记录与邮箱服务商要求一致"
+    "verify": "测试邮件能收到，MX/SPF 记录与邮箱服务商要求一致",
+    "sourceUrl": "https://developers.cloudflare.com/dns/troubleshooting/email-issues"
    },
    {
     "symptom": "服务器CPU长期100%",
@@ -15795,7 +15957,8 @@
     "source": "运维论坛",
     "severity": "高",
     "commands": "top -bn1 | head -20; ps aux --sort=-%cpu | head; ss -tnp | head -30（查异常外连）",
-    "verify": "CPU 回落到正常水位，异常进程/连接已清除并封堵入口"
+    "verify": "CPU 回落到正常水位，异常进程/连接已清除并封堵入口",
+    "sourceUrl": "https://cloud.tencent.com/document/product/248/44698"
    },
    {
     "symptom": "时间不对导致证书/接口报错",
@@ -15804,7 +15967,8 @@
     "source": "Linux文档",
     "severity": "中",
     "commands": "date; timedatectl（看 NTP synchronized 是否 yes）；openssl s_client -connect <域名>:443 -servername <域名> </dev/null 2>/dev/null | head",
-    "verify": "timedatectl 显示同步成功，证书/接口时间报错消失"
+    "verify": "timedatectl 显示同步成功，证书/接口时间报错消失",
+    "sourceUrl": "https://www.freedesktop.org/software/systemd/man/262/systemd-timesyncd.html"
    },
    {
     "symptom": "突发性能实例变慢",
@@ -15813,7 +15977,8 @@
     "source": "云厂商官方文档突发性能实例 CPU 积分章节",
     "severity": "中",
     "commands": "看云监控 CPU 积分余额曲线；top -bn1 | head -15（确认不是程序自身吃满）",
-    "verify": "换型/降负载后响应时间恢复，积分不再持续耗尽"
+    "verify": "换型/降负载后响应时间恢复，积分不再持续耗尽",
+    "sourceUrl": "https://help.aliyun.com/document_detail/90634.html?userCode=mvsk1hl5"
    },
    {
     "symptom": "删了几十G大日志磁盘空间不回来，df 显示满、du 却找不到占用",
@@ -16024,6 +16189,1345 @@
     "source": "阿里云官方文档《Troubleshoot ALB health check errors》",
     "severity": "高",
     "sourceUrl": "https://www.alibabacloud.com/help/en/slb/application-load-balancer/support/how-do-i-troubleshoot-health-check-errors"
+   }
+  ]
+ },
+ {
+  "id": "node",
+  "title": "Node与工程工具链",
+  "desc": "Node/Express、TypeScript、Git、CI/CD、监控告警与日志链路追踪：补齐交付型程序员的工程工具链盲区。先学讲解再练手，小测确认学会，最后排错。",
+  "icon": "🧰",
+  "color": "#3c873a",
+  "chapters": [
+   {
+    "id": 1,
+    "title": "Node与Express基础",
+    "goal": "能用 Node 跑起一个 Express 接口服务，说清事件循环、路由、中间件与异步错误怎么处理",
+    "level": "入门",
+    "minutes": 55,
+    "case": "express",
+    "lesson": "<p>先说人话：Node 就是让 JavaScript 离开浏览器、在服务器上干活的运行时。以前 JS 只能在网页里点按钮、改页面；有了 Node，同一门语言能写接口、读文件、连数据库。Express 是 Node 上最常用的接口框架，你可以把它想成一家小餐馆的服务员加菜单：客人（客户端）按菜单点菜（发请求），服务员按单号找到后厨（路由处理函数），菜做好端回去（返回响应）。这一章不追求把 API 背全，而是把请求从进门到出门这一条链路彻底看懂，后面排错全靠它。</p>\n<h4>原理细讲：单线程为什么不慢</h4>\n<p>Node 主线程只有一个，听起来像只有一个服务员，但它聪明在不傻等。服务员把单子递给后厨（数据库、文件、网络这类慢操作）后，不站在窗口干等，而是立刻去接待下一桌；后厨做好了按铃（回调、Promise 完成），服务员再回来端菜。这套机制叫事件循环加非阻塞 IO。所以 Node 特别适合接口服务这种大量时间在等数据库、等下游的场景：一个进程能同时挂着成千上万条连接。反过来，它的软肋也很明确：如果某个处理函数在主线程里做死循环、大图片压缩、超大 JSON 解析这种纯计算，服务员就被一个人堵在柜台前，后面所有客人全排队，表现为接口集体超时、CPU 拉满但日志一条错误都没有。记住这条分界线：等 IO 没事，算 CPU 要命。真要算，就拆到子进程、工作线程或专门的计算服务里，别堵主线程。</p>\n<p>再看 Express 的三件套。第一是路由：<code>app.get('/users', handler)</code> 的意思是 GET 方法访问 /users 时交给这个函数处理，路径里的 <code>:id</code> 是占位参数，从 <code>req.params.id</code> 取；问号后面的查询串从 <code>req.query</code> 取；POST 提交的 JSON 正文从 <code>req.body</code> 取，前提是先挂了 <code>express.json()</code> 中间件。第二是中间件：它像流水线上的工位，请求依次穿过日志、鉴权、解析正文等工位，每个工位处理完调用 <code>next()</code> 把请求递给下一站；不调用 next 也不返回响应，请求就永远挂在那一站，客户端只能等超时——这是新手最常见的卡死原因。第三是响应：<code>res.json()</code>、<code>res.status(404)</code> 决定返回什么，记住一个请求只能回一次，重复发送会报 headers already sent。路由的注册顺序也重要：Express 从上往下匹配，先写的先命中，把 <code>/users/:id</code> 写在 <code>/users/me</code> 前面，me 就会被当成 id 吃掉。最后是监听：<code>app.listen(3000)</code> 把服务绑到 3000 端口，线上端口一般从环境变量 PORT 读，不要写死，免得和平台分配的端口打架。</p>\n<p>异步错误是这一章最值钱的一课。同步代码抛错，Express 能接住并交给错误处理中间件；但 async 函数里抛的错本质是 Promise 被拒绝，Express 4 不会自动转发，你必须自己 try/catch 后调用 <code>next(err)</code>，或者用统一的包装函数。漏接的后果不是返回一个 500 那么简单，而是请求挂起、甚至进程因未处理的拒绝直接退出，客户看到的就是接口时好时坏、重启后又正常。正确姿势是：每个异步处理函数都包好错误，末尾放一个四参数的错误中间件统一记录日志并返回规范的错误格式，状态码该 400 的别回 500，该脱敏的堆栈别直接吐给前端。</p>\n<h4>线上坑与定位</h4>\n<p>坑一，启动报 EADDRINUSE：端口已被占用，多半是旧进程没退干净或另一个服务占了同端口。定位先查谁在监听这个端口，确认身份再停旧进程或换端口，千万别上来就杀光所有进程或重启整机。坑二，req.body 是 undefined：先查有没有挂 express.json()、请求头 Content-Type 是不是 application/json、中间件是不是写在了路由后面，顺序错了等于没挂。坑三，接口偶发超时且 CPU 满格：怀疑主线程被同步计算堵住，看有没有大循环、同步读大文件、正则灾难性回溯，用请求耗时日志把慢接口圈出来再优化。坑四，404 莫名其妙：核对方法对不对（拿 GET 请求 POST 接口）、路径拼写、路由顺序和挂载前缀。坑五，本地好好的上线连不上：服务只绑了 127.0.0.1 时容器外、反向代理就进不来，线上一般绑 0.0.0.0，再靠防火墙和代理控制暴露面。</p>\n<h4>验收标准</h4>\n<p>学完要能独立做到：起一个 Express 服务，写出带路径参数、查询串和 JSON 正文的接口；用 curl 分别验证正常返回、参数缺失返回 400、路径不存在返回 404、处理函数抛错返回统一 500 且进程不退出；故意占住端口再启动，能说清报错含义并查出占用者；能解释为什么一个死循环会拖垮全部接口。以上每项都有可复现的命令和预期输出，才算过关，光看懂不算。</p>\n<h4>给客户怎么讲</h4>\n<p>对客户别讲事件循环，讲结果：这个服务像一个不傻等的服务员，同时招待很多桌客人，所以一台小服务器就能撑起日常访问；我们给每个接口都做了出错兜底，单个请求出问题只会返回明确提示，不会把整个服务拖垮；上线前我们会逐个接口验一遍正常、异常和不存在三种情况，并留好日志，出问题能快速定位是哪一桌、哪道菜。客户听懂的是稳定和可查，这正是这一章要交付的东西。</p>",
+    "example": "正例：写 POST /orders 时先挂 express.json()，处理函数里校验数量必须为正整数，查库用 await 并包 try/catch，出错 next(err) 交给统一错误中间件返回 400 或 500 并记日志，curl 测正常、缺参、抛错三种情况都符合预期。反例：路由里直接读 req.body 却没挂解析中间件，拿到 undefined 还硬算；async 函数抛错没人接，请求挂到超时、进程还可能退出，客户只看到接口时好时坏，你在日志里什么都查不到，只能靠重启碰运气。",
+    "cheat": [
+     "Node 强在等 IO 不傻等，弱在主线程做大计算会堵死全部请求",
+     "中间件不调 next() 也不返回，请求就一直挂到客户端超时",
+     "req.body 为空先查 express.json() 挂没挂、顺序对不对",
+     "async 抛错要自己 catch 后 next(err)，别指望框架兜底",
+     "端口占用先查占用者身份，确认是旧进程再停或换端口"
+    ],
+    "nodes": [
+     {
+      "id": "node-http",
+      "label": "事件循环与HTTP服务",
+      "coverage": "task",
+      "coverageNote": "有代码任务真跑验收"
+     },
+     {
+      "id": "node-express",
+      "label": "Express路由与中间件",
+      "coverage": "task",
+      "coverageNote": "有代码任务真跑验收"
+     },
+     {
+      "id": "node-async",
+      "label": "异步错误与阻塞定位",
+      "coverage": "task",
+      "coverageNote": "有情景判断任务验收"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "node-1-t1",
+      "label": "运行：路由匹配与状态码",
+      "action": "code",
+      "node": "node-http",
+      "code": "const routes={'GET /health':[200,'ok'],'GET /users':[200,'users']};\nconst hit=routes['GET /health']||[404,'not found'];\nconsole.log('GET /health ->',hit[0],hit[1]);",
+      "expect": "GET /health -> 200 ok",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-1-t2",
+      "label": "运行：中间件链与 next()",
+      "action": "code",
+      "node": "node-express",
+      "code": "const chain=[(req,next)=>{req.user='wang';next();},(req,next)=>{req.role='admin';next();}];\nconst req={};let i=0;const next=()=>{const mw=chain[i++];if(mw)mw(req,next);};\nnext();\nconsole.log('middleware done',req.user,req.role);",
+      "expect": "middleware done wang admin",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-1-scenario",
+      "label": "情景判断：接口集体超时定位",
+      "action": "scenario",
+      "node": "node-async",
+      "tier": "排错",
+      "predict": {
+       "q": "线上接口突然集体超时，CPU 拉满，日志却没有报错。最先怀疑什么？",
+       "options": [
+        "数据库索引缺失导致慢查询，连接池被占满后排队等待",
+        "同步死循环或大计算堵住事件循环，请求全排在后面",
+        "网络带宽被大文件下载占满，响应数据发不出去堵住"
+       ],
+       "answer": 1,
+       "explain": "CPU 满格加集体超时加无报错，是主线程被同步计算堵住的典型画像：事件循环转不动，所有请求排队。定位先找最近上线的同步大循环、大文件同步读取或复杂正则，把计算移出主线程；慢查询通常表现为 IO 等待、CPU 不满，带宽问题则先影响大响应而不是全部接口。"
+      },
+      "answer": "同步死循环或大计算堵住事件循环，请求全排在后面",
+      "explanation": "CPU 满格加集体超时加无报错，是主线程被同步计算堵住的典型画像：事件循环转不动，所有请求排队。定位先找最近上线的同步大循环、大文件同步读取或复杂正则，把计算移出主线程；慢查询通常表现为 IO 等待、CPU 不满，带宽问题则先影响大响应而不是全部接口。",
+      "scenarioLog": "CPU 满格加集体超时加无报错，是主线程被同步计算堵住的典型画像：事件循环转不动，所有请求排队。定位先找最近上线的同步大循环、大文件同步读取或复杂正则，把计算移出主线程；慢查询通常表现为 IO 等待、CPU 不满，带宽问题则先影响大响应而不是全部接口。"
+     },
+     {
+      "id": "node-1-fault-server-port",
+      "label": "故障演练：端口被占用 address already in use",
+      "action": "fault",
+      "fault": "server-port",
+      "node": "node-http",
+      "tier": "排错",
+      "predict": {
+       "q": "启动 Express 服务报 bind: address already in use。正确处理是？",
+       "options": [
+        "直接杀掉所有进程，再重新启动这个服务对外提供服务",
+        "重启整台服务器，释放全部端口后再启动这个服务运行",
+        "先查谁占着端口，确认是旧进程再停掉它或换个端口"
+       ],
+       "answer": 2,
+       "explain": "端口占用先查占用者身份：可能是自己没退干净的旧实例，也可能是别的业务服务。查清后再停旧进程或换端口，并把端口改成读环境变量。杀光进程或重启整机会误伤同机其他服务，是把小故障扩大成大事故的做法。"
+      },
+      "answer": "先查谁占着端口，确认是旧进程再停掉它或换个端口",
+      "explanation": "端口占用先查占用者身份：可能是自己没退干净的旧实例，也可能是别的业务服务。查清后再停旧进程或换端口，并把端口改成读环境变量。杀光进程或重启整机会误伤同机其他服务，是把小故障扩大成大事故的做法。"
+     }
+    ],
+    "quiz": [
+     {
+      "q": "Node 只有一个主线程，为什么能同时处理很多请求？",
+      "options": [
+       "靠多开进程分摊请求，每个进程只处理一条连接请求",
+       "事件循环加非阻塞IO，等待时先去处理别的请求任务",
+       "靠把请求排队串行执行，慢请求会挡住后面所有请求"
+      ],
+      "answer": 1,
+      "explain": "Node 靠事件循环加非阻塞 IO：发起数据库、文件、网络等慢操作后不傻等，先去处理别的请求，操作完成再回来接着跑。所以它扛的是大量等待型并发；反过来主线程里做死循环或大计算会堵住事件循环，全部请求一起超时，这正是它和多线程模型最根本的区别。"
+     },
+     {
+      "q": "Express 中间件里既不调用 next() 也不返回响应，会怎样？",
+      "options": [
+       "框架会自动跳到下一层，继续处理后面的全部逻辑流程",
+       "请求会直接返回成功结果，不再等待后续处理逻辑完成",
+       "请求会一直挂着不返回，直到客户端超时断开这条连接"
+      ],
+      "answer": 2,
+      "explain": "中间件是流水线工位，next() 是把请求递给下一站的动作；既不递也不回响应，请求就停在这一站无人处理，客户端只能等到超时，连接和资源也被白白占住。框架不会替你自动跳过或伪造成功响应，所以每个中间件都必须明确二选一：要么 next()，要么把响应发出去。"
+     },
+     {
+      "q": "POST 接口里 req.body 是 undefined，最先查什么？",
+      "options": [
+       "有没有挂 json 解析中间件且请求头类型写对",
+       "数据库连接池耗尽，导致请求体被框架直接丢弃掉",
+       "服务器端口已被占用，导致请求根本没到达服务里"
+      ],
+      "answer": 0,
+      "explain": "req.body 不是自动有的，要靠 express.json() 这类解析中间件在路由之前把请求正文解析好，并且请求头 Content-Type 得是 application/json。没挂、挂在路由后面、或类型写错，拿到的都是 undefined。端口占用时服务根本起不来，连接池耗尽影响的是查库环节，都不会让正文凭空消失。"
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "异步错误没人接",
+      "q": "Express 4 里 async 路由函数抛错，会自动进错误中间件吗？",
+      "options": [
+       "自动进错误中间件，统一返回五百错误给客户端看",
+       "不会自动捕获，可能挂起或让进程因未处理拒绝退出",
+       "框架会自动重试三次，三次都失败才返回错误结果"
+      ],
+      "answer": 1,
+      "explain": "Express 4 不会自动转发 async 函数的拒绝，必须自己 try/catch 后 next(err)。漏接轻则请求挂起，重则进程因未处理拒绝退出，表现为接口时好时坏。"
+     }
+    ],
+    "prereq": []
+   },
+   {
+    "id": 2,
+    "title": "TypeScript入门",
+    "goal": "能给 Node 接口代码加上类型标注与接口定义，知道编译产物是什么、运行时还要防什么",
+    "level": "入门",
+    "minutes": 55,
+    "case": null,
+    "lesson": "<p>先说人话：TypeScript 就是 JavaScript 加了一层类型检查，简称 TS。JS 写代码像口头约定：这个变量应该是数字、那个接口应该返回带 name 的对象，全靠记性，写错了要等运行到那一行才爆。TS 把约定写进代码里，编辑器当场标红，编译时再查一遍，相当于给团队配了一个不睡觉的校对员。注意它不是一门新语言去替代 JS：最终跑在 Node 上的还是编译出来的普通 JS，TS 只负责在写和打包阶段把低级错误提前拦下。这一章的目标是会标注、会定义接口、看得懂编译产物，并且清楚它的能力边界在哪里——边界不清，比不会用更危险。</p>\n<h4>原理细讲：类型只活在编译期</h4>\n<p>最基础的是标注与推断。写 <code>let count: number = 1</code> 是显式标注；写 <code>let count = 1</code> 时 TS 会自己推断它是 number，之后再赋字符串就报错。能推断的就别啰嗦标注，函数参数和返回值则建议写全，因为那是给别人看的合同。对象形状用 interface 或 type 描述：<code>interface User { id: number; name: string; email?: string }</code>，问号表示可选，readonly 表示只读。interface 偏向描述对象、可被扩展，type 更灵活，能写联合类型，比如 <code>type Status = 'pending' | 'paid' | 'shipped'</code>，把取值锁死在几个字面量里，拼错一个字母编译就过不去，这类约束在业务状态机里极其值钱。泛型解决的是同一套逻辑处理多种类型：<code>function first&lt;T&gt;(list: T[]): T | undefined</code>，调用时 T 自动变成元素类型，拿回来的值类型精确，不用退回 any。还有两个必须分清的类型：any 是放弃检查，写了等于把校对员赶走，错误一路绿灯到线上；unknown 是我不知道是什么，用之前必须先判断收窄，比如 typeof 检查或自定义类型守卫，安全得多。团队规范通常是禁用 any、慎用类型断言 as。</p>\n<p>编译这一步要看透。tsc 读 tsconfig.json，把 .ts 编译成 .js 输出到 dist 目录，类型标注在产物里被全部擦除，一行不剩。所以部署时跑的是 dist 里的 JS，源码的 .ts 不直接上服务器（除非用 tsx 这类工具即时转译，生产环境一般不这么干）。tsconfig 里几个开关决定严格程度：strict 打开一整套严格检查，新项目直接开；target 决定编译到哪个 JS 版本；module 决定用 CommonJS 还是 ESM，这要和 package.json 里的 type 字段对齐，对不齐就会出现本地能跑、部署报模块错误。给没有类型的第三方库补声明用 .d.ts 文件，只写形状不写实现。还有 source map：产物 JS 和源码 TS 的对照表，线上报错堆栈能映射回 TS 行号，没有它排错只能对着编译后的代码猜。</p>\n<p>能力边界是本章的灵魂：类型只在编译期存在，运行时数据长什么样 TS 一概不知。你给接口返回值标注了 User，但对方接口哪天把 age 从数字改成字符串，你的代码照样编译通过，运行时一调 toFixed 就崩。凡是来自外部的数据——HTTP 请求体、第三方接口响应、数据库里读出的 JSON、环境变量——都要在运行时做真实校验，可以手写类型守卫，也可以上 zod 这类校验库，让校验规则和类型定义同源。记住口诀：标注是约定，校验才是防线；只标不验，等于在门口贴了请勿入内却没装锁。</p>\n<h4>线上坑与定位</h4>\n<p>坑一，any 泛滥和 as 硬断言：为了让编译过关到处写 as unknown as X，等于亲手拆掉防线，错误全部推迟到运行时。定位方法是搜代码里的 any 和 as，逐个问这个断言凭什么成立，成立就补守卫，不成立就改数据流。坑二，接口字段对不上：TS 没报错但线上崩，先抓真实响应和标注逐字段比对，十有八九是对方改了字段名或类型，修法是加运行时校验并让校验失败时返回明确错误，而不是静默崩掉。坑三，模块系统打架：报错说 require is not defined 或 Cannot use import，查 tsconfig 的 module、package.json 的 type、文件后缀三者是否一致。坑四，改了 TS 没生效：确认构建真的跑了、部署的是新 dist、进程重启了，别对着旧产物查半天。坑五，类型写得过度复杂：一个泛型套三层，团队没人敢改，维护成本比它防住的错误还高，够用就好。</p>\n<h4>验收标准</h4>\n<p>学完要能做到：给一段 Express 接口代码补全参数、返回值和数据模型的类型，strict 模式下编译零报错；写一个泛型函数和一个联合类型并说清各自防住什么错；打开编译产物确认类型已被擦除；对外部接口数据写运行时校验，故意喂错类型的数据能被拦下并返回明确错误；能解释为什么标注了类型线上还是可能崩。五项全过才算入门，缺了运行时校验这一项，只能算会写标注。</p>\n<h4>给客户怎么讲</h4>\n<p>对客户这样讲：我们给代码加了一层自动校对，字段写错、类型用错在开发阶段就被拦下，不用等您用的时候才发现；同时对外部传进来的数据我们还会再验一遍真伪，双保险。好处是这类低级故障大幅减少，改需求时也有类型当说明书，新人接手不容易改出连环问题。客户不需要懂泛型，他需要知道交付质量有机制保障，这正是 TS 的价值。</p>",
+    "example": "正例：定义 interface Order 把状态锁成联合类型 'pending'|'paid'|'shipped'，接口返回先用校验函数确认字段和类型都对再进入业务逻辑，strict 编译零报错，故意把金额传成字符串会被当场拦下并返回 400。反例：为了省事把所有数据都标成 any，接口字段改名了编译一声不吭，线上调用 undefined 的方法直接崩，日志里只有一句报错，你还得反查三天前对方改了什么——类型系统在场，却被自己亲手关掉了。",
+    "cheat": [
+     "类型编译后被擦除，运行时数据必须自己校验把关",
+     "能推断的不啰嗦标注，函数参数和返回值写全当合同",
+     "any 是放弃检查，unknown 用前必须先收窄判断",
+     "as 断言只是骗编译器，数据什么样运行时还是什么样",
+     "部署跑的是 dist 里的 JS，改完 TS 要重新构建再重启"
+    ],
+    "nodes": [
+     {
+      "id": "node-ts-types",
+      "label": "类型标注与推断",
+      "coverage": "task",
+      "coverageNote": "有代码任务真跑验收"
+     },
+     {
+      "id": "node-ts-interface",
+      "label": "接口、联合与泛型",
+      "coverage": "task",
+      "coverageNote": "有代码任务真跑验收"
+     },
+     {
+      "id": "node-ts-compile",
+      "label": "编译产物与运行时边界",
+      "coverage": "task",
+      "coverageNote": "有情景判断任务验收"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "node-2-t1",
+      "label": "运行：类型守卫校验外部数据",
+      "action": "code",
+      "node": "node-ts-types",
+      "code": "function isUser(x){return typeof x==='object'&&x!==null&&typeof x.name==='string'&&typeof x.age==='number';}\nconst data=JSON.parse('{\"name\":\"wang\",\"age\":30}');\nconsole.log('isUser',isUser(data),data.name);",
+      "expect": "isUser true wang",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-2-t2",
+      "label": "运行：泛型思路与联合收窄",
+      "action": "code",
+      "node": "node-ts-interface",
+      "code": "function first(list){return list.length?list[0]:null;}\nfunction show(v){return typeof v==='string'?v.toUpperCase():String(v);}\nconsole.log('first',first(['a','b']),'show',show('ok'),show(42));",
+      "expect": "first a show OK 42",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-2-scenario",
+      "label": "情景判断：标了类型线上还崩",
+      "action": "scenario",
+      "node": "node-ts-compile",
+      "tier": "排错",
+      "predict": {
+       "q": "代码里 price 标了 number，线上却报 price.toFixed is not a function，TS 没报错。原因最可能是？",
+       "options": [
+        "Node 版本太旧，不支持数字的格式化方法调用",
+        "接口实际返回了字符串，类型标注与真实数据对不上号",
+        "打包时把数字转成了字符串，压缩工具改坏了数据类型"
+       ],
+       "answer": 1,
+       "explain": "类型标注只是编译期的约定，编译后被擦除，运行时没人检查真实数据。接口把 price 从数字改成字符串，标注照样通过，调用 toFixed 才崩。定位先抓真实响应和标注逐字段比对，修法是给外部数据加运行时校验，校验不过就返回明确错误，而不是等业务代码崩掉。"
+      },
+      "answer": "接口实际返回了字符串，类型标注与真实数据对不上号",
+      "explanation": "类型标注只是编译期的约定，编译后被擦除，运行时没人检查真实数据。接口把 price 从数字改成字符串，标注照样通过，调用 toFixed 才崩。定位先抓真实响应和标注逐字段比对，修法是给外部数据加运行时校验，校验不过就返回明确错误，而不是等业务代码崩掉。",
+      "scenarioLog": "类型标注只是编译期的约定，编译后被擦除，运行时没人检查真实数据。接口把 price 从数字改成字符串，标注照样通过，调用 toFixed 才崩。定位先抓真实响应和标注逐字段比对，修法是给外部数据加运行时校验，校验不过就返回明确错误，而不是等业务代码崩掉。"
+     }
+    ],
+    "quiz": [
+     {
+      "q": "TypeScript 的类型在运行时还存在吗？",
+      "options": [
+       "类型会保留在产物里，运行时逐个检查每个字段类型",
+       "类型只在编辑器里提示，编译时不会检查任何错误哦",
+       "类型编译后被擦除，运行时数据仍要自己做校验把关"
+      ],
+      "answer": 2,
+      "explain": "TS 类型只活在编译期，tsc 把 .ts 编译成 .js 时类型标注被全部擦除，Node 运行时根本不知道这些约定。所以标注防的是自己写错代码，防不住外部数据变样；请求体、第三方接口响应这类外部数据必须再做运行时校验，这条边界是 TS 入门最容易误解、也最容易在生产环境翻车的地方。"
+     },
+     {
+      "q": "any 和 unknown 的区别是什么？",
+      "options": [
+       "unknown 用前必须先收窄判断，any 则直接放弃检查",
+       "any 用前必须先收窄判断，unknown 则直接放弃检查",
+       "两者完全一样，只是写法不同，团队里随便选哪个行，真不用纠结"
+      ],
+      "answer": 0,
+      "explain": "unknown 表示我不知道它是什么，使用前必须用 typeof、类型守卫等方式收窄判断，编译器会盯着你验完再用；any 则是直接放弃检查，赋值、调用一路绿灯，错误全部推迟到运行时爆发。团队规范一般禁用 any、外部数据先接 unknown 再校验，这正是把防线留住和亲手拆掉的区别。"
+     },
+     {
+      "q": "给接口返回值标注了类型，运行时就安全了吗？",
+      "options": [
+       "标了类型就等于校验过，运行时字段一定符合定义要求",
+       "标注只是约定，接口返回变了运行时不会自动报错提醒",
+       "编译器会去请求接口核对，字段对不上就拒绝打包发布"
+      ],
+      "answer": 1,
+      "explain": "标注只是你和编译器之间的约定，编译器不会去请求真实接口核对，运行时也没有代码按标注逐字段检查。对方改了字段名或类型，你这边编译照样通过，直到业务代码用到那个字段才崩。正确做法是外部数据进门先做运行时校验，校验规则与类型定义同源，变样时立刻报明确错误。"
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "as 断言骗自己",
+      "q": "用 as 把一段数据断言成目标类型，运行时会发生什么？",
+      "options": [
+       "只是骗过编译器而已，数据什么样运行时还是什么样",
+       "运行时会按断言做转换，数据自动变成目标类型形状",
+       "编译器会插入校验代码，字段不对就直接抛错中断掉"
+      ],
+      "answer": 0,
+      "explain": "as 只影响编译期判断，不生成任何运行时转换或校验代码。数据实际什么样，运行时还是什么样，断言用错了错误只会推迟到更难查的地方爆发。"
+     }
+    ],
+    "prereq": [
+     {
+      "subject": "node",
+      "chapter": 1
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "title": "Git工作流",
+    "goal": "能用分支、提交、合并与远程协作完成日常开发，冲突和推不上去时知道怎么处理",
+    "level": "入门",
+    "minutes": 55,
+    "case": null,
+    "lesson": "<p>先说人话：Git 是代码的时光机加多人协作账本。它记录每一次改动的快照，谁改的、改了什么、为什么改，都能查；改坏了能回到任意一个历史版本；多人同时改同一份代码，它负责把改动合并起来，合不了的明确标出冲突让人裁决。没有 Git 的项目，文件夹里会长出 final、final2、真final 这种考古现场，出事了谁也说不清哪版能用。这一章把日常工作流走通：改代码、暂存、提交、开分支、合并、推远程、处理冲突，再把几个能毁掉团队历史的危险动作标红。</p>\n<h4>原理细讲：三区、快照与分支指针</h4>\n<p>先分清三个区。工作区是你正在编辑的文件；暂存区是下一次提交的候选名单，git add 把改动放进去，相当于把要打包的东西先装进箱子；仓库区是已经提交的历史，git commit 把箱子封好存档并生成一个哈希编号。理解暂存区的价值：你改了五个文件，其中三个属于功能 A、两个属于顺手修的 bug，可以分两次提交，历史清清楚楚，而不是一锅烩。提交记录的是整个项目当时的快照而不是差异补丁，哈希由内容算出，改任何一处哈希就变，所以历史不可悄悄篡改，这是它可信的根基。每次提交写清提交信息：第一行说做了什么，必要时正文说为什么，半年后查问题时这就是最便宜的文档，写 update、fix 这种废话等于没写。</p>\n<p>分支的本质是一个指向某次提交的指针，开分支不是复制一份代码，而是多贴一张标签，所以又快又便宜。日常节奏是：主干 main 保持随时可发布，每个需求从 main 拉一条功能分支，在分支上提交，完成后合并回 main 再删分支。合并有两种常见形态：快进合并是主干没动过，直接把指针挪过去；三方合并是两边都动过，Git 找共同祖先逐处比对，改动不重叠就自动合好，重叠改同一行就标冲突。rebase 是把你的提交搬到最新主干后面重演一遍，历史更直，但它会改写提交哈希，已经推到远程共享的分支不要 rebase，否则同事的历史和你的对不上。远程协作对应三件套：clone 把仓库拉下来，pull 把远程新提交拉回并合并，push 把本地提交推上去。push 被拒报 non-fast-forward，意思是远程有你本地没有的新提交，先 pull 合并、解决冲突、验证能跑，再 push，这是正常协作信号不是故障。</p>\n<p>几个保命概念。git status 和 git diff 是你的眼睛，提交前必看，确认没把调试代码、密钥、本地配置带进去。.gitignore 声明不纳入版本管理的文件，node_modules、.env、构建产物都该在里面；密钥一旦提交进历史，删文件没用，历史里还在，必须立刻轮换密钥并清理历史。回退分两种：revert 是生成一个反向提交撤销改动，历史保留，适合已共享的提交；reset 是直接移动指针抹掉提交，适合还没推的本地失误，对共享分支用 reset 再强推等于改写团队历史。stash 是临时把没写完的改动收进抽屉，处理完紧急问题再拿回来。tag 是给发布版本打的固定标签，比如 v1.2.0，上线和回滚都认它，不认最新代码这种模糊说法。</p>\n<h4>线上坑与定位</h4>\n<p>坑一，冲突解错：冲突标记里上半是你的、下半是对方的，要看懂两边意图手动合并，删标记、跑测试、再标记已解决；直接选一边覆盖了事，迟早把同事的功能弄丢。坑二，强推主干：git push --force 会覆盖远程历史，同事拉取时历史对不上、提交可能丢失，非要强推也用 --force-with-lease 且只对自己的分支。坑三，密钥进仓库：发现立刻轮换密钥，再清理历史，只删文件等于没处理，因为旧提交里还能翻出来。坑四，大文件和依赖进仓库：仓库会越 clone 越慢，node_modules、视频、数据库备份都不该进 Git，用 .gitignore 挡住，大文件走专门存储。坑五，游离 HEAD：在某个历史提交上直接改代码提交，新提交没有分支指向，切换后就找不回来，改之前先开分支。坑六，行尾和权限噪音：Windows 与 Linux 换行符差异会造成全文件假改动，团队统一 .gitattributes 和编辑器设置。</p>\n<h4>验收标准</h4>\n<p>学完要能独立完成一条完整链路：从 main 拉功能分支，改代码、分两次有意义地提交，推到远程；模拟同事改同一行制造冲突，拉取后正确解冲突并通过测试再推送；用 revert 撤销一次已推送的提交并说明为什么不用 reset；给发布打 tag 并能按 tag 回到对应版本；提交前用 status 和 diff 自查，确认 .env 和 node_modules 没被带进去。每一步都有命令输出为证，才算会工作流，而不是只会 add、commit、push 三连。</p>\n<h4>给客户怎么讲</h4>\n<p>对客户这样讲：每一版代码我们都有存档和标签，上线的是哪一版、改了什么、谁改的都查得到；新版本出问题可以立刻切回上一个稳定标签，不用现场改代码救火；多人协作的改动会先在分支上验证再合入主干，主干始终是能交付的状态。客户买的是可控和可回滚，Git 工作流就是实现这两件事的机制。</p>",
+    "example": "正例：从 main 拉 feature/login 分支，改动分两次提交并写清原因，推远程开合并请求；同事同时改了同一文件，pull 后逐处看懂冲突、手动合并、跑通测试再 push，最后给上线版本打 v1.2.0 标签，出问题按标签秒回滚。反例：所有人直接在 main 上改，提交信息全是 update，还把 .env 密钥和 node_modules 一起推了上去；上线崩了想回退，却没人说得清哪次提交是好的，只能对着一堆废话记录考古，密钥还已经躺在历史里任人翻看。",
+    "cheat": [
+     "暂存区是下一次提交的候选名单，提交前 status 加 diff 自查",
+     "分支只是指向提交的指针，开分支便宜，主干保持可发布",
+     "push 被拒先 pull 合并解冲突，验证能跑再重新推送上去",
+     "已共享的提交用 revert 撤销，reset 强推会改写团队历史",
+     ".env、node_modules 进 .gitignore，密钥进了历史先轮换"
+    ],
+    "nodes": [
+     {
+      "id": "node-git-basic",
+      "label": "三区与提交",
+      "coverage": "task",
+      "coverageNote": "有代码任务真跑验收"
+     },
+     {
+      "id": "node-git-branch",
+      "label": "分支与合并",
+      "coverage": "task",
+      "coverageNote": "有代码任务真跑验收"
+     },
+     {
+      "id": "node-git-remote",
+      "label": "远程协作与冲突处理",
+      "coverage": "task",
+      "coverageNote": "有情景判断任务验收"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "node-3-t1",
+      "label": "运行：暂存区选文件进提交",
+      "action": "code",
+      "node": "node-git-basic",
+      "code": "const work={a:1,b:2};const staged={};\nstaged.a=work.a;\nconsole.log('staged',Object.keys(staged).join(','),'unstaged','b');",
+      "expect": "staged a unstaged b",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-3-t2",
+      "label": "运行：分支指针与快进合并",
+      "action": "code",
+      "node": "node-git-branch",
+      "code": "const commits={c1:null,c2:'c1',c3:'c2'};let main='c2';let feature='c3';\nmain=feature;\nconsole.log('main ->',main,'parent',commits[main]);",
+      "expect": "main -> c3 parent c2",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-3-scenario",
+      "label": "情景判断：合并冲突怎么解",
+      "action": "scenario",
+      "node": "node-git-remote",
+      "tier": "排错",
+      "predict": {
+       "q": "pull 后报冲突，你和同事改了同一行。正确处理是？",
+       "options": [
+        "打开冲突文件看懂两边意图，手动合并后标记已解决",
+        "直接删掉冲突文件，用自己的版本覆盖同事的全部改动",
+        "放弃这次合并，永远不要再把这条分支合进主干里面"
+       ],
+       "answer": 0,
+       "explain": "冲突是 Git 在说这一行两边都改了、它不敢替人做主。正确动作是打开文件看懂两边意图，手动合并出最终版本，删掉冲突标记，跑通测试后再 add 标记已解决并完成合并。直接覆盖会弄丢同事功能，放弃合并则让分支越拖越远、冲突越积越多。"
+      },
+      "answer": "打开冲突文件看懂两边意图，手动合并后标记已解决",
+      "explanation": "冲突是 Git 在说这一行两边都改了、它不敢替人做主。正确动作是打开文件看懂两边意图，手动合并出最终版本，删掉冲突标记，跑通测试后再 add 标记已解决并完成合并。直接覆盖会弄丢同事功能，放弃合并则让分支越拖越远、冲突越积越多。",
+      "scenarioLog": "冲突是 Git 在说这一行两边都改了、它不敢替人做主。正确动作是打开文件看懂两边意图，手动合并出最终版本，删掉冲突标记，跑通测试后再 add 标记已解决并完成合并。直接覆盖会弄丢同事功能，放弃合并则让分支越拖越远、冲突越积越多。"
+     },
+     {
+      "id": "node-3-fault-docker-exit",
+      "label": "故障演练：容器起不来（注入缺配置退出）",
+      "action": "fault",
+      "fault": "docker-exit",
+      "node": "node-git-remote",
+      "tier": "排错",
+      "predict": {
+       "q": "部署后容器启动立刻退出，日志报 missing-config。正确修复是？",
+       "options": [
+        "删掉旧镜像重新拉取一遍，再启动容器对外提供服务",
+        "给容器设置自动重启策略，让它反复尝试自己恢复好",
+        "先看日志确认缺什么配置，补上环境变量再启动容器"
+       ],
+       "answer": 2,
+       "explain": "定位路径：先看容器状态和退出日志，确认缺的是哪项配置，在部署环境补上环境变量或配置文件，再启动并探活验证。删镜像重拉解决不了配置缺失，自动重启只会让它反复退出刷日志，把故障藏得更深。配置不进 Git 仓库、只在部署机注入，这正是上一课的规矩。"
+      },
+      "answer": "先看日志确认缺什么配置，补上环境变量再启动容器",
+      "explanation": "定位路径：先看容器状态和退出日志，确认缺的是哪项配置，在部署环境补上环境变量或配置文件，再启动并探活验证。删镜像重拉解决不了配置缺失，自动重启只会让它反复退出刷日志，把故障藏得更深。配置不进 Git 仓库、只在部署机注入，这正是上一课的规矩。"
+     }
+    ],
+    "quiz": [
+     {
+      "q": "git add 做了什么？",
+      "options": [
+       "把改动直接推到远程仓库，团队成员马上能拉到它",
+       "把改动写进提交历史，生成一个新的版本快照记录",
+       "把改动放进暂存区，决定下一次提交包含哪些内容"
+      ],
+      "answer": 2,
+      "explain": "git add 是把改动放进暂存区，也就是下一次提交的候选名单，决定这次提交包含哪些文件和哪几处改动；真正写进历史生成快照的是 git commit，推到远程让团队拿到的是 git push。三步分清才能做到分主题提交、提交前自查，而不是改完一股脑全推上去。"
+     },
+     {
+      "q": "Git 里的分支本质上是什么？",
+      "options": [
+       "一份完整代码的复制品，切换分支就要拷贝全部文件",
+       "指向某个提交的指针，切换分支就是移动这个指针位置",
+       "远程仓库的备份副本，本地删了也能从分支里恢复来"
+      ],
+      "answer": 1,
+      "explain": "分支只是一个指向某次提交的指针，开分支就是多贴一张标签，不复制代码，所以又快又便宜；你在分支上提交，指针跟着往前走，切换分支就是把工作区换成指针所指提交的样子。理解这一点，就能明白为什么鼓励一人一分支、为什么合并本质是处理两个指针的汇合。"
+     },
+     {
+      "q": "git push 被拒，提示 non-fast-forward，怎么办？",
+      "options": [
+       "远程仓库已经损坏了，只能删掉仓库重新建一个再推",
+       "本地提交太多超限了，需要把提交压缩成一个再推送",
+       "远程有你没有的新提交，先拉取合并再重新推送上去"
+      ],
+      "answer": 2,
+      "explain": "non-fast-forward 的意思是远程分支有你本地没有的新提交，直接推会覆盖别人的工作，所以 Git 拒绝。正确流程是先 pull 把远程改动拉回合并，有冲突就解冲突，验证能跑再 push。这是多人协作的正常信号，不是仓库损坏，更不能用强推绕过，那会把同事的提交冲掉。"
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "强推主干",
+      "q": "对 main 分支 git push --force 会怎样？",
+      "options": [
+       "只是推送速度更快一点，对团队其他成员没有任何影响",
+       "会覆盖远程历史，同事本地提交可能被冲掉找不回来哦",
+       "会自动通知所有同事，让他们先备份再同步新的历史"
+      ],
+      "answer": 1,
+      "explain": "强推会用本地历史覆盖远程历史，同事基于旧历史的提交可能被冲掉，拉取时历史对不上。主干禁止强推；自己的分支确需强推也用 --force-with-lease。"
+     }
+    ],
+    "prereq": [
+     {
+      "subject": "node",
+      "chapter": 2
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "title": "CI/CD 流水线：自动构建、测试与发布",
+    "goal": "把推代码到上线的手工活变成一条自动流水线：检查不过不上线，上线出事能回滚",
+    "level": "进阶",
+    "minutes": 60,
+    "case": null,
+    "lesson": "<p>先说人话：CI/CD 流水线就是给项目雇了一个不知疲倦的质检员加搬运工。你把代码推到仓库，它自动拉代码、装依赖、跑检查和测试、打包成镜像或安装包，全部过关才发布到服务器；哪一步没过就停在那一步报警，绝不把坏东西送上线。CI 是持续集成，管的是「每次改动都自动验一遍」；CD 是持续交付或持续部署，管的是「验过的版本自动送到能上线或直接上线的位置」。没有流水线时，发布靠人记步骤：本地测没测、包打的哪一版、配置改没改，全靠脑子，漏一步就是一次事故。</p><h4>原理细讲：一条流水线到底在干什么</h4><p>典型流水线分五段，像工厂流水线一样一站接一站。第一站<b>拉代码装依赖</b>：在干净环境里按锁文件（package-lock.json）装出和大家一致的依赖版本，避免「我电脑上能跑」。第二站<b>静态检查与测试</b>：lint 查低级错误，单元测试和接口测试验逻辑，这一步是门禁，红了就停，后面的构建部署一律跳过。第三站<b>构建制品</b>：把代码打成镜像或压缩包，并打上唯一版本号，比如用提交号或日期加序号，制品一旦生成就不许再改，测试环境和生产环境用的是同一个制品，只是配置不同。第四站<b>部署</b>：把制品放到服务器上，先小流量或先发一台，健康检查通过再全量。第五站<b>验证与回滚准备</b>：上线后自动探活、看错误率，异常就切回上一个好版本。关键思想只有一句：<b>同一个制品一路验到底</b>，而不是每个环境重新打包，因为重新打包就可能打出不一样的东西，测过的和上线的不是一回事，测试就白做了。</p><p>流水线还有三样容易被忽略的配角。<b>密钥管理</b>：数据库密码、云厂商密钥不能写进代码仓库，要放平台的密钥库，运行时注入成环境变量，日志里还要打码。<b>缓存</b>：依赖目录和构建层缓存能让流水线从十分钟变两分钟，但缓存键要跟锁文件绑定，锁文件变了缓存必须失效，否则会装到旧依赖。<b>触发规则</b>：推到开发分支只跑检查测试，合并到主分支才构建，手动点确认或打标签才发生产，免得随手一推就把半成品送到客户面前。</p><h4>线上坑与定位</h4><p>坑一：<b>本地全绿、流水线红</b>。多半是环境不一致：Node 版本不同、锁文件没提交、本地装了全局包流水线没有、时区或系统库不同。定位顺序是先看流水线日志里第一个报错的那一行，对比两边的运行时版本和锁文件，再想是不是测试依赖了本地文件或网络。坑二：<b>流水线绿了、线上还是旧版</b>。常见原因是镜像标签一直用 latest，服务器觉得本地已有就不拉新，或者部署成功了但流量还指着旧容器。定位看线上实际运行的镜像摘要和版本号，而不是看流水线那张绿勾图。坑三：<b>测试时好时坏、重跑就过</b>，这是不稳定测试，往往是测试之间共享状态、依赖真实时间或网络。重跑能过不代表没事，它会训练大家无视红灯，最后真故障也被当成误报放过去；要把这类测试揪出来修或隔离。坑四：<b>密钥进了仓库或日志</b>，一旦提交到 Git 历史，删掉文件也没用，必须立刻轮换密钥，因为历史里还躺着。坑五：<b>回滚回不去</b>，新版改了数据库结构又没做兼容，老版本读不了新数据；所以数据库变更要先加字段、双写、再删旧字段，分几步走，让新旧版本都能跑。</p><h4>验收标准</h4><p>一条合格的流水线要能当场演示五件事：一是故意推一个测试不过的改动，流水线在测试站停下且没有部署；二是推一个正常改动，五站全绿并能看到唯一版本号；三是在线上能查到当前跑的正是这个版本号；四是演练一次回滚，切回上一版后页面和接口恢复正常；五是仓库和日志里搜不到明文密钥。五条都过，才算流水线真的建好，而不是只在页面上画了几条绿线。</p><h4>给客户怎么讲</h4><p>流水线像食品厂的质检线：原料进厂先验、成品出厂再验，合格才装车送到店里，每箱货都有批号，出问题能按批号召回。以前是厨师自己做完直接端上桌，好吃不好吃全凭手感；现在每道菜都过同一条线，味道稳了，出了问题也知道是哪一批、能立刻换回上一批。</p>",
+    "example": "正例：团队把发布做成流水线，推代码后自动装依赖、跑测试、打带版本号的镜像、部署并探活；有一次测试拦下了一个把金额算错的改动，坏代码根本没出仓库，客户毫无感知，上线后发现小问题也能按版本号一键切回上一版。反例：发布全靠人工，开发在自己电脑上打包、压缩、传服务器、解压重启，某次忘了跑测试又打错了分支，客户打开就是报错页，问现在线上是哪一版谁也说不清，回滚只能凭记忆重新打包，越忙越乱。",
+    "cheat": [
+     "流水线五站：装依赖→检查测试→构建制品→部署→探活验证",
+     "门禁原则：测试红了就停，后面站一律跳过，不许带病上线",
+     "制品只打一次、打唯一版本号，测试与生产用同一个制品",
+     "密钥放平台密钥库运行时注入，绝不进仓库和构建日志",
+     "回滚靠切回上一版制品，数据库变更要分步兼容新旧版本"
+    ],
+    "nodes": [
+     {
+      "id": "node-cicd-pipeline",
+      "label": "流水线阶段与门禁",
+      "coverage": "task",
+      "coverageNote": "有代码任务模拟五站门禁真跑验收"
+     },
+     {
+      "id": "node-cicd-artifact",
+      "label": "制品版本与回滚",
+      "coverage": "task",
+      "coverageNote": "有代码任务模拟选上一好版本回滚真跑验收"
+     },
+     {
+      "id": "node-cicd-troubleshoot",
+      "label": "流水线失败定位",
+      "coverage": "task",
+      "coverageNote": "有情景判断任务验收定位顺序"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "node-cicd-t1",
+      "label": "运行：流水线五站门禁模拟（改一个 false 看后续跳过）",
+      "action": "code",
+      "node": "node-cicd-pipeline",
+      "code": "const stages=[[\"install\",true],[\"lint\",true],[\"test\",true],[\"build\",true],[\"deploy\",true]];let ok=true;for(const [name,pass] of stages){if(!ok){console.log(name+\": skipped\");continue;}console.log(name+\": \"+(pass?\"ok\":\"fail\"));if(!pass)ok=false;}console.log(ok?\"pipeline: green\":\"pipeline: red\");",
+      "expect": "pipeline: green",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-cicd-t2",
+      "label": "运行：当前版本坏了选上一好版本回滚",
+      "action": "code",
+      "node": "node-cicd-artifact",
+      "code": "const releases=[{v:\"1.4.0\",ok:true},{v:\"1.4.1\",ok:true},{v:\"1.5.0\",ok:false}];const cur=releases[releases.length-1];const back=[...releases].reverse().find(r=>r.ok);console.log(\"current=\"+cur.v+\" ok=\"+cur.ok);console.log(\"rollback-to=\"+back.v);",
+      "expect": "rollback-to=1.4.1",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-cicd-scenario",
+      "label": "情景判断：流水线绿了线上还是旧版",
+      "action": "scenario",
+      "node": "node-cicd-troubleshoot",
+      "tier": "排错",
+      "predict": {
+       "q": "流水线测试通过、部署显示成功，但线上还是旧页面，镜像标签一直用的 latest。先查什么？",
+       "options": [
+        "先让所有用户清浏览器缓存再刷新",
+        "先把服务器带宽临时升到最高档位",
+        "先查线上实际运行的镜像摘要版本"
+       ],
+       "answer": 2,
+       "explain": "latest 是浮动标签，服务器可能觉得本地已有同名镜像就不拉新，部署成功只是流程走完，不代表线上换了新制品。定位先查线上实际运行的镜像摘要和版本号，和流水线产出的制品对一对，对不上就改用唯一版本号标签重新部署。"
+      },
+      "answer": "先查线上实际运行的镜像摘要版本",
+      "explanation": "latest 是浮动标签，服务器可能觉得本地已有同名镜像就不拉新，部署成功只是流程走完，不代表线上换了新制品。定位先查线上实际运行的镜像摘要和版本号，和流水线产出的制品对一对，对不上就改用唯一版本号标签重新部署。",
+      "scenarioLog": "latest 是浮动标签，服务器可能觉得本地已有同名镜像就不拉新，部署成功只是流程走完，不代表线上换了新制品。定位先查线上实际运行的镜像摘要和版本号，和流水线产出的制品对一对，对不上就改用唯一版本号标签重新部署。"
+     }
+    ],
+    "quiz": [
+     {
+      "q": "代码推上去后，流水线第一步通常先做什么？",
+      "options": [
+       "先把新版本直接发布到生产环境",
+       "先通知客户停机再手动替换文件",
+       "先拉代码装依赖再跑检查与测试"
+      ],
+      "answer": 2,
+      "explain": "流水线先在干净环境拉代码、按锁文件装依赖，再跑静态检查和测试，全部过关才构建和部署。跳过验证直接发生产等于把未验的货送上架；停机手动换文件是流水线要消灭的旧做法，既慢又容易漏步骤。"
+     },
+     {
+      "q": "测试全绿，但构建出的镜像没打唯一版本号，最大的风险是？",
+      "options": [
+       "镜像文件体积会因此自动变大很多",
+       "上线后出问题时说不清在跑哪一版",
+       "流水线运行速度会因此明显变慢些"
+      ],
+      "answer": 1,
+      "explain": "没有唯一版本号，上线后出问题就说不清线上跑的到底是哪一版，也没法准确切回上一版，回滚和定位全靠猜。镜像体积和流水线速度跟打不打版本号基本无关，那是依赖和缓存的问题，别把账算错地方。"
+     },
+     {
+      "q": "流水线里用到的密钥应该放在哪里？",
+      "options": [
+       "直接写进代码仓库跟源码一起提交",
+       "写进构建日志方便大家随时查看用",
+       "放进平台密钥库运行时再注入环境"
+      ],
+      "answer": 2,
+      "explain": "密钥要放平台密钥库，运行时注入成环境变量，日志里还要打码。写进仓库等于把钥匙挂在门外，进了 Git 历史删文件也没用、必须轮换；写进构建日志更糟，凡是能看流水线的人都能顺手抄走。"
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "本地能跑流水线挂",
+      "q": "本地测试全过，流水线却在装依赖时失败，先查什么？",
+      "options": [
+       "先把生产服务器重启一遍再看结果",
+       "先对比两边运行时与锁文件版本差",
+       "先把失败步骤删掉让流水线变绿灯"
+      ],
+      "answer": 1,
+      "explain": "本地过、流水线挂多半是环境不一致：Node 版本不同、锁文件没提交、本地有全局包而流水线没有。先看日志第一个报错，对比两边运行时与锁文件版本；重启生产和删步骤都是掩盖问题，绿灯假了更危险。"
+     }
+    ],
+    "prereq": [
+     {
+      "subject": "node",
+      "chapter": 3
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "title": "监控与告警：先于客户发现故障",
+    "goal": "给服务装上仪表盘和报警器：看得见健康、错误和耗时，告警只报真问题不刷屏",
+    "level": "进阶",
+    "minutes": 55,
+    "case": null,
+    "lesson": "<p>先说人话：监控是给服务装仪表盘，告警是给仪表盘装报警器。没有监控时，故障的发现顺序通常是客户先打电话、老板再催、你最后才知道；有了监控，错误率一抬头、耗时一变长，系统先喊你，你赶在客户大面积受影响之前就处理了。监控不是把图画得漂亮，而是回答三个问题：服务还活着吗、用户用得顺不顺、机器还撑得住吗。这三类分别对应探活指标、业务指标和资源指标，缺一类都会瞎一只眼。</p><h4>原理细讲：指标、阈值和告警怎么配合</h4><p>先分清四类常用指标。<b>探活</b>：健康检查接口定时被敲一下，返回正常只证明进程活着、能应答，不证明下单付款这些业务链路是通的，所以健康检查最好顺带验一下数据库连接这类关键依赖，但别验得太重把自己敲垮。<b>错误率</b>：一段时间窗口里失败请求占总请求的比例，比如五分钟内错误率超过百分之五就值得看；只看错误个数会误判，流量大时错十个很正常，流量小时错十个可能已经全崩了，所以要看占比还要看窗口。<b>耗时</b>：别只看平均值，平均会被大量快请求拉平，掩盖少数用户等到天荒地老；要看 p95、p99 这种分位值，p95 是百分之九十五的请求都在这个耗时以内，它抬头说明慢已经不是个例。<b>资源</b>：CPU、内存、磁盘、连接数，资源指标是预警用的，磁盘用到八成、内存持续爬坡，都是在故障发生前给你留处理时间。</p><p>告警的学问在<b>阈值和降噪</b>。阈值太松，真故障半天不喊；太紧，风吹草动就刷屏，值班的人很快学会无视告警群，真出事那条也淹没在噪音里。所以告警要三件套：<b>持续一段时间才报</b>，比如连续三分钟超阈值，抖一下不算；<b>同类合并去重</b>，同一服务同一指标一分钟报两百条只发一条并附带次数；<b>分级</b>，影响用户的错误率飙升半夜也要打电话，磁盘八成这种预警发消息白天处理就行。告警内容也要写清：哪个服务、什么指标、当前值多少、从什么时候开始、去哪看图，收到的人不用再猜。</p><h4>线上坑与定位</h4><p>坑一：<b>健康检查全绿，用户却下不了单</b>。探活只证进程活着，数据库连不上、支付接口挂了它都不知道。定位要看业务指标：下单成功率、接口错误率，再顺着日志查依赖。坑二：<b>告警风暴</b>，一个依赖挂了，几十个服务同时报错，群里一分钟两百条。先按服务和指标合并去重，找到最上游的根源，而不是挨个回复每条告警。坑三：<b>平均耗时看着正常，客户说卡</b>，多半是尾部慢请求被平均掩盖，看 p95 和 p99，再按接口拆开看是哪个接口慢。坑四：<b>监控本身挂了没人知道</b>，采集进程死了，图上是一条平线，还以为天下太平；要给监控加心跳，数据断了本身就要告警。坑五：<b>阈值抄别人的</b>，别人错误率百分之一告警，你的业务平时就百分之二，于是天天误报；阈值要按自己一周的正常基线来定，基线之上留合理余量。</p><h4>验收标准</h4><p>验收监控告警要真演练：一是手动让一个接口报错，错误率图能涨、告警能在约定时间内到达且内容写清服务和指标；二是模拟服务抖动几秒，告警不刷屏、恢复后有恢复通知；三是停掉监控采集，心跳告警能发现数据断了；四是看仪表盘能一分钟内回答活没活、错多少、慢不慢、资源还剩多少。四条都过，监控才算装好，只画了图没演练过的告警，半夜真响时大概率没人理。</p><h4>给客户怎么讲</h4><p>监控像给店铺装烟感加监控摄像头：烟感不是等店烧没了才响，而是刚冒烟就报警；摄像头让你不用站在店里也知道哪儿堵了。告警分级就像烟感响了要立刻处理，库存快没了发个消息白天补货就行。花小钱装报警，比事后赔客户、丢订单便宜得多。</p>",
+    "example": "正例：小店系统装了监控，某天下午支付接口错误率从百分之零点五涨到百分之八，告警三分钟内发到值班人手机，查图发现是支付渠道抖动，立刻切到备用渠道，用户几乎没感知，事后复盘还有完整曲线。反例：没监控也没告警，支付挂了两小时全靠客户打电话投诉才知道，期间订单全丢，客服被骂、老板追问到底几点开始坏的，谁也答不上来，只能凭感觉道歉赔偿。",
+    "cheat": [
+     "三类指标齐全：探活看活没活、业务看错与慢、资源看撑不撑得住",
+     "错误率看窗口内占比，耗时看 p95/p99，别只看平均值",
+     "告警三件套：持续超阈值才报、同类合并去重、按影响分级",
+     "告警内容写清服务、指标、当前值、开始时间和看图入口",
+     "监控本身要心跳，数据断了也要告警，别把平线当太平"
+    ],
+    "nodes": [
+     {
+      "id": "node-monitor-metrics",
+      "label": "指标与健康检查",
+      "coverage": "task",
+      "coverageNote": "有代码任务计算错误率与 p95 真跑验收"
+     },
+     {
+      "id": "node-monitor-alert",
+      "label": "告警阈值与降噪",
+      "coverage": "task",
+      "coverageNote": "有代码任务模拟连续超阈值只报一次真跑验收"
+     },
+     {
+      "id": "node-monitor-troubleshoot",
+      "label": "告警风暴定位",
+      "coverage": "task",
+      "coverageNote": "有情景判断任务验收降噪与找根源顺序"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "node-monitor-t1",
+      "label": "运行：算错误率与 p95 耗时",
+      "action": "code",
+      "node": "node-monitor-metrics",
+      "code": "const req=[{ms:60,ok:true},{ms:80,ok:true},{ms:90,ok:true},{ms:110,ok:true},{ms:130,ok:true},{ms:150,ok:true},{ms:180,ok:true},{ms:220,ok:true},{ms:300,ok:true},{ms:900,ok:false}];const err=req.filter(r=>!r.ok).length;const sorted=req.map(r=>r.ms).sort((a,b)=>a-b);const p95=sorted[Math.ceil(0.95*sorted.length)-1];console.log(\"total=\"+req.length+\" errorRate=\"+(err/req.length*100)+\"% p95=\"+p95+\"ms\");",
+      "expect": "errorRate=10%",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-monitor-t2",
+      "label": "运行：连续三次超阈值才告警且只报一次",
+      "action": "code",
+      "node": "node-monitor-alert",
+      "code": "const cpu=[70,86,88,91,72,95,96,97];let streak=0,fired=0,alerting=false;for(const v of cpu){streak=v>85?streak+1:0;if(streak>=3&&!alerting){fired++;alerting=true;console.log(\"alert: cpu-high at \"+v);}if(v<=85)alerting=false;}console.log(\"alert-fired=\"+fired);",
+      "expect": "alert-fired=2",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-monitor-scenario",
+      "label": "情景判断：凌晨告警刷屏先做什么",
+      "action": "scenario",
+      "node": "node-monitor-troubleshoot",
+      "tier": "排错",
+      "predict": {
+       "q": "凌晨告警群一分钟刷了两百条，服务其实只是抖了一下。先做什么？",
+       "options": [
+        "先按服务与指标合并去重再看根源",
+        "先把所有告警规则全部永久关闭掉",
+        "先挨个回复每条告警确认已经收到"
+       ],
+       "answer": 0,
+       "explain": "告警风暴先降噪：按服务和指标合并去重，看清到底几个服务、哪类指标在报，再找最上游的根源，而不是被两百条重复消息牵着走。永久关告警等于拆了烟感，挨个回复只会浪费处理真故障的时间。"
+      },
+      "answer": "先按服务与指标合并去重再看根源",
+      "explanation": "告警风暴先降噪：按服务和指标合并去重，看清到底几个服务、哪类指标在报，再找最上游的根源，而不是被两百条重复消息牵着走。永久关告警等于拆了烟感，挨个回复只会浪费处理真故障的时间。",
+      "scenarioLog": "告警风暴先降噪：按服务和指标合并去重，看清到底几个服务、哪类指标在报，再找最上游的根源，而不是被两百条重复消息牵着走。永久关告警等于拆了烟感，挨个回复只会浪费处理真故障的时间。"
+     }
+    ],
+    "quiz": [
+     {
+      "q": "健康检查接口返回正常，但用户下单一直失败，说明什么？",
+      "options": [
+       "只要健康检查是绿的业务就没问题",
+       "探活只证进程活着不证业务链路通",
+       "把健康检查关掉用户下单就能恢复"
+      ],
+      "answer": 1,
+      "explain": "探活只证明进程活着、能应答，数据库连不上、支付挂了它都不知道，所以下单照样失败。要看下单成功率和接口错误率这类业务指标，再顺日志查依赖；关掉健康检查只是把眼睛闭上，问题还在那儿。"
+     },
+     {
+      "q": "告警阈值设得太敏感，最直接的后果是？",
+      "options": [
+       "服务器性能会因为告警太多而下降",
+       "监控数据会因此变得更加准确可靠",
+       "告警刷屏后真故障会被大家忽略掉"
+      ],
+      "answer": 2,
+      "explain": "阈值太敏感会让告警天天刷屏，值班的人很快学会无视告警群，真故障那条也淹没在噪音里，这叫告警疲劳。服务器性能和数据准确度跟阈值松紧基本无关，降噪靠持续超阈值才报加同类合并去重。"
+     },
+     {
+      "q": "错误率告警应该看哪种口径更靠谱？",
+      "options": [
+       "看一段时间窗口内的错误占比走势",
+       "看某一个瞬间冒出来的单个报错数",
+       "看服务器机房当天的室外天气情况"
+      ],
+      "answer": 0,
+      "explain": "错误率要看一段时间窗口内的占比走势：流量大时错十个很正常，流量小时错十个可能已经全崩，只看个数会误判。单个瞬间的报错可能是抖动，窗口加占比才能分清是毛刺还是真故障，天气更是无关项。"
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "只盯 CPU 不盯业务",
+      "q": "CPU 和内存都正常，用户却说下单失败，监控还缺什么？",
+      "options": [
+       "再多加几块大屏轮流播放监控图",
+       "把告警声音调到最大提醒值班人",
+       "补接口错误率与业务成功率指标"
+      ],
+      "answer": 2,
+      "explain": "资源指标正常只说明机器撑得住，不说明业务通：依赖挂了、接口报错，CPU 反而更闲。要补接口错误率、下单成功率这类业务指标并配告警；加屏幕和调音量都解决不了看不见业务故障的问题。"
+     }
+    ],
+    "prereq": [
+     {
+      "subject": "node",
+      "chapter": 4
+     }
+    ]
+   },
+   {
+    "id": 6,
+    "title": "日志与链路追踪：出事能查清来龙去脉",
+    "goal": "把日志打成机器能查的格式，给每次请求带上编号，故障时能顺藤摸瓜找到卡点",
+    "level": "进阶",
+    "minutes": 60,
+    "case": null,
+    "lesson": "<p>先说人话：日志是服务的记事本，链路追踪是给每次请求发的快递单号。监控告诉你「出事了」，日志和追踪负责回答「到底哪一步出事、影响了谁、从什么时候开始」。没有日志的服务像没有监控录像的店铺，东西丢了只能猜；日志打得乱七八糟也一样，记事本写满了却查不到那一页。这一章就讲三件事：日志怎么打才查得到、级别怎么分才不吵、请求编号怎么串起整条链路。</p><h4>原理细讲：结构化日志、级别与 traceId</h4><p><b>结构化日志</b>是把每条日志打成字段固定的 JSON：一行里有时间、级别、服务名、请求编号、事件名、耗时、状态码。好处是机器能直接按字段筛选，比如查某个请求编号的全部日志、统计某个接口的错误数；自由文本一整句话写得再漂亮，查的时候只能靠关键词碰运气，格式一变就漏。事件名要稳定可数，比如 order_created、pay_failed，而不是把变量拼进句子里导致每条都不一样。<b>日志级别</b>分五档：debug 是开发调试细节，info 是正常关键节点，warn 是还能跑但不对劲，error 是这件事失败了，fatal 是服务要倒了。生产环境一般开 info，warn 和 error 要能单独筛出来看；全打 error 等于天天喊狼来了，真故障淹没在噪音里；全打 debug 又会把磁盘写满还拖慢服务。</p><p><b>链路追踪</b>解决跨服务查问题：用户一次下单要经过网关、订单、支付、数据库好几站，每站各打各的日志，没有共同编号就拼不起来。做法是请求一进来就生成唯一 traceId，往下游调用时带上它，每站日志都记这个编号，再给每站记一段 span 和耗时。查问题时按 traceId 一捞，整条链路按时间排好，哪站耗时最长、哪站先报错一目了然。还有两条纪律：<b>敏感信息不进日志</b>，密码、完整身份证号、银行卡号、令牌绝不能打，要打也只打脱敏后的尾号；<b>日志要轮转和保留期</b>，按天或按大小切分、旧的压缩归档或删除，磁盘被日志写满是经典自杀式故障，服务没被用户压垮先被自己的记事本压垮。</p><h4>线上坑与定位</h4><p>坑一：<b>用户反馈偶发失败，日志里查不到那一单</b>。多半是日志没带请求编号或订单号，或者只打了成功没打失败。定位先确认入口有没有生成 traceId 并贯穿下游，关键节点成功失败都要留痕。坑二：<b>日志量爆炸把磁盘写满</b>，常见于循环里打 debug、报错时把整个大对象打印出来。先看哪类日志占比最高，降级别、采样、加轮转，并给磁盘用量设告警。坑三：<b>时区和时间对不上</b>，各服务时间差几分钟，拼链路时顺序全乱；统一用带时区的时间并同步时钟。坑四：<b>只打一句话不打上下文</b>，日志写着「失败了」却没有订单号、错误码、耗时，查到也用不上；每条 error 至少带事件名、关键编号、错误原因。坑五：<b>把日志当监控用</b>，靠人盯日志发现故障太慢，日志是用来定位的，发现要靠上一章的指标和告警，两者配合：告警喊你起来，traceId 带你找到卡点。</p><h4>验收标准</h4><p>验收要现场演示：一是随便挑一笔刚发生的请求，能按 traceId 捞出它经过的每一站日志和耗时，并指出最慢一站；二是故意触发一次失败，error 日志里有事件名、编号和原因，且不含密码等敏感信息；三是能按级别筛出最近一小时的 warn 和 error；四是日志有轮转和保留期，磁盘用量有告警。四条都过，说明出事时真能查清来龙去脉，而不是对着满屏文字发呆。</p><h4>给客户怎么讲</h4><p>日志像店铺的流水账加监控录像，traceId 像每单的快递单号：客户说包裹有问题，你按单号一查，就知道它经过哪几个网点、卡在哪一站、谁经手的。没有单号时只能把全店翻一遍；账本格式统一、单号齐全，查一单只要几分钟，扯皮也少了。</p>",
+    "example": "正例：下单链路每站都带同一个 traceId 打结构化日志，某天用户反馈付款后没订单，值班人按订单号捞出整条链路，发现支付成功、订单服务写库超时，十分钟定位到数据库慢查询，修好后还能按 traceId 复查同类请求有没有受影响。反例：日志全是自由文本又不带编号，用户说偶发失败，团队只能在几十万行日志里搜关键词，搜到一堆无关报错，查了半天说不清哪一单、卡在哪站，最后只能重启碰运气，下次还会再犯。",
+    "cheat": [
+     "日志打成结构化 JSON：时间、级别、服务、traceId、事件、耗时",
+     "级别分清：debug 调试、info 节点、warn 不对劲、error 失败",
+     "每次请求生成 traceId 并带到下游，日志按编号串成链路",
+     "密码、身份证号、令牌绝不进日志，要打只打脱敏尾号",
+     "日志要轮转加保留期，磁盘用量设告警，别被日志写满盘"
+    ],
+    "nodes": [
+     {
+      "id": "node-log-structured",
+      "label": "结构化日志与级别",
+      "coverage": "task",
+      "coverageNote": "有代码任务输出 JSON 日志并按级别筛选真跑验收"
+     },
+     {
+      "id": "node-trace-id",
+      "label": "链路追踪与 traceId",
+      "coverage": "task",
+      "coverageNote": "有代码任务汇总各站耗时找最慢站真跑验收"
+     },
+     {
+      "id": "node-log-troubleshoot",
+      "label": "日志排错定位",
+      "coverage": "task",
+      "coverageNote": "有情景判断与 DNS 故障演练验收定位顺序"
+     }
+    ],
+    "tasks": [
+     {
+      "id": "node-log-t1",
+      "label": "运行：结构化日志输出并筛出 error",
+      "action": "code",
+      "node": "node-log-structured",
+      "code": "const logs=[{level:\"info\",traceId:\"t-1001\",event:\"order_created\",ms:42},{level:\"warn\",traceId:\"t-1001\",event:\"pay_slow\",ms:800},{level:\"error\",traceId:\"t-1001\",event:\"pay_failed\",ms:1200}];for(const l of logs)console.log(JSON.stringify(l));console.log(\"errors=\"+logs.filter(l=>l.level===\"error\").length);",
+      "expect": "errors=1",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-log-t2",
+      "label": "运行：按 traceId 汇总各站耗时找最慢站",
+      "action": "code",
+      "node": "node-trace-id",
+      "code": "const spans=[{name:\"gateway\",ms:12},{name:\"order\",ms:45},{name:\"pay\",ms:180},{name:\"db\",ms:30}];const total=spans.reduce((s,x)=>s+x.ms,0);const slow=[...spans].sort((a,b)=>b.ms-a.ms)[0];console.log(\"trace=t-1001 total=\"+total+\"ms slowest=\"+slow.name+\":\"+slow.ms+\"ms\");",
+      "expect": "slowest=pay",
+      "tier": "动手改"
+     },
+     {
+      "id": "node-log-scenario",
+      "label": "情景判断：偶发失败查不到那一单",
+      "action": "scenario",
+      "node": "node-log-troubleshoot",
+      "tier": "排错",
+      "predict": {
+       "q": "用户反馈偶发下单失败，日志很多但查不到那一单。先补什么？",
+       "options": [
+        "把日志字体调大方便值班人查看",
+        "给每请求带唯一编号并贯穿日志",
+        "把所有日志级别都改成最高级别"
+       ],
+       "answer": 1,
+       "explain": "查不到那一单，根源是日志没有共同编号把各站串起来。先给每次请求生成唯一 traceId，入口生成、下游透传、每站日志都带上，再按编号一捞就是完整链路。调字体和全改最高级别只会让噪音更大，查不到的问题一点没解决。"
+      },
+      "answer": "给每请求带唯一编号并贯穿日志",
+      "explanation": "查不到那一单，根源是日志没有共同编号把各站串起来。先给每次请求生成唯一 traceId，入口生成、下游透传、每站日志都带上，再按编号一捞就是完整链路。调字体和全改最高级别只会让噪音更大，查不到的问题一点没解决。",
+      "scenarioLog": "查不到那一单，根源是日志没有共同编号把各站串起来。先给每次请求生成唯一 traceId，入口生成、下游透传、每站日志都带上，再按编号一捞就是完整链路。调字体和全改最高级别只会让噪音更大，查不到的问题一点没解决。"
+     },
+     {
+      "id": "node-fault-server-dns",
+      "label": "故障演练：DNS 解析配错（A 记录指错 IP）",
+      "action": "fault",
+      "fault": "server-dns",
+      "node": "node-log-troubleshoot",
+      "tier": "排错",
+      "predict": {
+       "q": "域名解析到旧服务器 IP，网站打开是旧站。正确修复是？",
+       "options": [
+        "先换浏览器清缓存再打开网站确认结果",
+        "先改解析记录指向新机再等缓存过期后",
+        "先重启新服务器让它重新对外提供服务"
+       ],
+       "answer": 1,
+       "explain": "定位顺序：dig 查 A 记录发现指错旧 IP，改记录指向新机，再用 dig @8.8.8.8 验证并等 TTL 缓存过期。换浏览器清缓存改变不了全球解析结果，重启新服务器也改不了 DNS，流量根本没走到新机。"
+      },
+      "answer": "先改解析记录指向新机再等缓存过期后",
+      "explanation": "定位顺序：dig 查 A 记录发现指错旧 IP，改记录指向新机，再用 dig @8.8.8.8 验证并等 TTL 缓存过期。换浏览器清缓存改变不了全球解析结果，重启新服务器也改不了 DNS，流量根本没走到新机。"
+     }
+    ],
+    "quiz": [
+     {
+      "q": "结构化日志比一整句自由文本好在哪？",
+      "options": [
+       "写起来更随意想怎么写就怎么写",
+       "占的磁盘空间一定会比文本更少",
+       "字段固定机器能按条件直接筛选"
+      ],
+      "answer": 2,
+      "explain": "结构化日志字段固定，机器能直接按级别、traceId、事件名筛选统计，查问题不用靠关键词碰运气。它写起来反而要守格式，磁盘占用也不保证更少，价值在可查可统计，而不是随意和省空间。"
+     },
+     {
+      "q": "traceId 的主要作用是什么？",
+      "options": [
+       "把同一次请求的多段日志串起来",
+       "把用户登录密码加密后存进日志",
+       "让服务器运行速度因此明显变快"
+      ],
+      "answer": 0,
+      "explain": "traceId 是每次请求的唯一编号，入口生成、下游透传、各站日志都带上，查时按编号一捞就能把同一次请求的多段日志串成完整链路。密码绝不能进日志，加密了也不行；它也不提速，只是让排错有据可查。"
+     },
+     {
+      "q": "日志里最不应该出现的是什么？",
+      "options": [
+       "请求耗时与返回的状态码等信息",
+       "用户密码与完整身份证号等隐私",
+       "服务名称与当前环境名称等信息"
+      ],
+      "answer": 1,
+      "explain": "密码、完整身份证号、银行卡号、令牌这类敏感信息绝不能进日志，日志会被采集、存储、被多人查看，一旦泄露就是事故，要打也只打脱敏尾号。耗时、状态码、服务名和环境名正是日志该带的上下文。"
+     }
+    ],
+    "pitfalls": [
+     {
+      "title": "日志级别乱用",
+      "q": "把所有日志都打成 error 级别，会有什么问题？",
+      "options": [
+       "真故障淹没在噪音里没人分得清",
+       "磁盘会自动把旧日志全部清理掉",
+       "程序运行速度会因此变得更快些"
+      ],
+      "answer": 0,
+      "explain": "全打 error 等于天天喊狼来了，正常节点和真故障混在一起，值班人筛不出重点，真出事也淹没在噪音里。级别要按严重程度分：info 记节点、warn 记不对劲、error 只给真失败，磁盘清理靠轮转不靠级别。"
+     }
+    ],
+    "prereq": [
+     {
+      "subject": "node",
+      "chapter": 5
+     }
+    ]
+   }
+  ],
+  "troubleshooting": [
+   {
+    "cause": "目标端口已被另一个进程监听，常见于旧实例未退出、热重载残留或容器端口映射冲突；server.listen 失败会触发 error 事件。",
+    "commands": [
+     "ss -ltnp | grep ':3000'",
+     "lsof -i :3000",
+     "ps -fp <pid>"
+    ],
+    "fix": "先查占用进程并确认归属再停掉旧实例或改端口；代码里监听 server error 事件给出明确提示，不要无条件杀进程。",
+    "severity": "高",
+    "source": "Node.js 官方文档 Net 模块 server.listen 与 EADDRINUSE 说明",
+    "sourceUrl": "https://nodejs.org/docs/v13.0.1/api/net.html",
+    "symptom": "Node 启动报 EADDRINUSE: address already in use :::3000",
+    "verify": "重新启动后日志出现 listening，且 curl -i http://127.0.0.1:3000/ 能得到预期响应、ss 只剩一个监听进程。"
+   },
+   {
+    "cause": "Node ESM 加载器不自动补 .js 后缀也不做目录 index 解析，相对导入必须写完整文件名；TypeScript 也不会改写导入路径。",
+    "commands": [
+     "grep -R \"from './\" -n src",
+     "node --check dist/index.js",
+     "node dist/index.js"
+    ],
+    "fix": "把 import 改为 './utils.js'（指向编译产物），或改用打包器解析；TS 项目同步把 module/moduleResolution 设为 NodeNext。",
+    "severity": "高",
+    "source": "Node.js 官方文档 Errors 中 ERR_MODULE_NOT_FOUND 说明",
+    "sourceUrl": "https://nodejs.org/docs/v21.4.0/api/errors.html",
+    "symptom": "ESM 相对导入报 ERR_MODULE_NOT_FOUND: Cannot find module './utils'",
+    "verify": "构建后 node dist/index.js 不再报 ERR_MODULE_NOT_FOUND，入口模块能正常加载。"
+   },
+   {
+    "cause": "包未安装、只装在全局、误装为 devDependency 后用 --omit=dev 部署，或在错误目录启动导致 node_modules 查找链断裂。",
+    "commands": [
+     "npm ls express",
+     "npm ci",
+     "node -e \"console.log(require.resolve('express'))\""
+    ],
+    "fix": "在 package.json 所在目录执行 npm ci；运行时依赖放 dependencies；Docker/CI 不要只复制源码漏装依赖。",
+    "severity": "中",
+    "source": "Node.js 官方文档 Errors 中模块未找到错误码说明",
+    "sourceUrl": "https://nodejs.org/docs/v21.4.0/api/errors.html",
+    "symptom": "CommonJS require 报 MODULE_NOT_FOUND: Cannot find module 'express'",
+    "verify": "npm ls 不再显示 empty/invalid，require.resolve 能输出 node_modules 下的真实路径。"
+   },
+   {
+    "cause": "async 函数抛错或 Promise reject 后无人 catch，触发 unhandledRejection；新版 Node 默认以非零码退出。",
+    "commands": [
+     "grep -R \"unhandledRejection\" -n src",
+     "node --trace-uncaught dist/index.js"
+    ],
+    "fix": "在调用处 await 并 try/catch 或 .catch(next)；全局 unhandledRejection 只做日志与优雅退出兜底，不能吞掉后继续跑。",
+    "severity": "高",
+    "source": "Node.js 官方文档 process 事件 unhandledRejection 说明",
+    "sourceUrl": "https://nodejs.org/docs/v4.8.0/api/process.html",
+    "symptom": "未处理 Promise rejection 导致 Node 进程直接退出",
+    "verify": "构造一次失败请求后进程不退出（或按预期优雅重启），日志能看到带上下文的错误而非裸堆栈崩溃。"
+   },
+   {
+    "cause": "uncaughtException 后应用处于未定义状态，官方明确它只能做同步清理后退出，不能当 On Error Resume Next 恢复运行。",
+    "commands": [
+     "grep -R \"uncaughtException\" -n src",
+     "kill -TERM <pid>"
+    ],
+    "fix": "处理函数里只记录日志、关闭 server 与连接池后 process.exit(1)，交给进程管理器/容器重启拉起干净实例。",
+    "severity": "中",
+    "source": "Node.js 官方文档 process 事件 uncaughtException 警告",
+    "sourceUrl": "https://nodejs.org/docs/v4.8.0/api/process.html",
+    "symptom": "加了 uncaughtException 处理后服务状态错乱仍继续接流量",
+    "verify": "触发异常后旧进程退出、新进程被拉起，健康检查在重启后恢复 200。"
+   },
+   {
+    "cause": "无界缓存、事件监听器/定时器未释放、闭包持有大对象等导致可达对象只增不减，或堆上限与容器内存不匹配。",
+    "commands": [
+     "node --heapsnapshot-signal=SIGUSR2 dist/index.js",
+     "kill -USR2 <pid>",
+     "node --max-old-space-size=512 dist/index.js"
+    ],
+    "fix": "用两次 heap snapshot 对比定位增长构造器与 retainer 链，修泄漏点；临时可调 --max-old-space-size 并给缓存设上限/TTL。",
+    "severity": "高",
+    "source": "Node.js Learn 官方诊断文档 Using Heap Snapshot",
+    "sourceUrl": "https://nodejs.org/learn/diagnostics/memory/using-heap-snapshot",
+    "symptom": "Node 内存持续上涨最终 JavaScript heap out of memory",
+    "verify": "压测同等流量后 heapUsed 回落到基线附近，两次快照对比不再有同类对象持续净增长。"
+   },
+   {
+    "cause": "主线程被同步重计算、大 JSON 序列化或同步文件/加密操作阻塞，事件循环无法处理其他请求。",
+    "commands": [
+     "node --cpu-prof dist/index.js",
+     "top -H -p <pid>",
+     "curl -w '%{time_total}\\n' -o /dev/null -s http://127.0.0.1:3000/health"
+    ],
+    "fix": "把 CPU 密集任务移入 worker_threads 或队列异步化，大文件改流式处理；用性能剖析定位热点函数再优化算法。",
+    "severity": "中",
+    "source": "Node.js Learn 官方诊断文档（堆快照与主线程阻塞提示）",
+    "sourceUrl": "https://nodejs.org/learn/diagnostics/memory/using-heap-snapshot",
+    "symptom": "Node 接口偶发全站卡顿数秒、CPU 打满但数据库不忙",
+    "verify": "并发压测时健康检查延迟不再出现秒级尖峰，CPU 热点函数耗时明显下降。"
+   },
+   {
+    "cause": "Express 4 不自动把 rejected Promise 转给 next，async handler 的异常成为 unhandledRejection。",
+    "commands": [
+     "npm ls express",
+     "grep -R \"async (req\" -n src",
+     "curl -i http://127.0.0.1:3000/触发错误的路由"
+    ],
+    "fix": "用 try/catch 后 next(err)，或统一 asyncHandler 包装；升级 Express 5 后仍保留显式错误处理中间件。",
+    "severity": "高",
+    "source": "Express 官方文档 Error Handling（4.x 异步错误说明）",
+    "sourceUrl": "https://expressjs.com/4x/guide/error-handling/",
+    "symptom": "Express 4 async 路由抛错后请求挂起或进程崩溃而非返回 500",
+    "verify": "触发异常路由能稳定返回约定的 500 JSON，进程不退出且日志有完整堆栈。"
+   },
+   {
+    "cause": "错误处理中间件必须有四个参数 (err, req, res, next) 且注册在所有路由之后；少一个参数会被当普通中间件。",
+    "commands": [
+     "grep -R \"app.use((err\" -n src",
+     "curl -i http://127.0.0.1:3000/不存在或抛错的路由"
+    ],
+    "fix": "补齐四参签名并移到路由注册之后；即使不用 next 也要保留形参。",
+    "severity": "中",
+    "source": "Express 官方文档 Using middleware 中错误处理中间件说明",
+    "sourceUrl": "https://expressjs.com/4x/guide/using-middleware/",
+    "symptom": "Express 自定义错误处理中间件从不触发",
+    "verify": "抛错路由返回自定义错误格式而非 Express 默认 HTML 堆栈页。"
+   },
+   {
+    "cause": "响应头已发送后不能再改状态码/写 JSON，继续写会抛 ERR_HTTP_HEADERS_SENT 并掩盖原始错误。",
+    "commands": [
+     "grep -R \"headersSent\" -n src",
+     "curl -i http://127.0.0.1:3000/流式路由"
+    ],
+    "fix": "错误处理里先判断 res.headersSent，已发送则 next(err) 交默认处理关闭连接；未发送才写错误响应。",
+    "severity": "高",
+    "source": "Express 官方文档 Error Handling 中 headersSent 委托说明",
+    "sourceUrl": "https://expressjs.com/4x/guide/error-handling/",
+    "symptom": "Express 流式响应中途报错后又尝试 res.json 导致 headers already sent",
+    "verify": "中途失败时连接被干净关闭，日志保留原始错误且不再出现 ERR_HTTP_HEADERS_SENT。"
+   },
+   {
+    "cause": "404 不是错误，错误处理中间件不会捕获无路由匹配的情况，需要单独的兜底中间件。",
+    "commands": [
+     "curl -i http://127.0.0.1:3000/no-such-route"
+    ],
+    "fix": "在所有路由后、错误处理前加普通中间件返回 404 JSON，或构造 404 错误 next(err) 统一格式化。",
+    "severity": "低",
+    "source": "Express 官方 FAQ 中 404 处理说明",
+    "sourceUrl": "https://expressjs.com/4x/starter/faq/",
+    "symptom": "Express 未匹配路由返回默认 HTML 404 而非统一 JSON",
+    "verify": "未知路径返回约定的 404 JSON 与状态码，已有路由不受影响。"
+   },
+   {
+    "cause": "未注册 express.json() 解析中间件、注册顺序在路由之后，或客户端 Content-Type 不是 application/json。",
+    "commands": [
+     "grep -R \"express.json\" -n src",
+     "curl -i -H 'Content-Type: application/json' -d '{\"a\":1}' http://127.0.0.1:3000/api/echo"
+    ],
+    "fix": "在路由前 app.use(express.json())，表单场景加 express.urlencoded；客户端带正确 Content-Type 并校验 body 大小限制。",
+    "severity": "低",
+    "source": "Express 官方文档 Using middleware 中内置中间件说明",
+    "sourceUrl": "https://expressjs.com/4x/guide/using-middleware/",
+    "symptom": "Express POST 接口 req.body 为 undefined",
+    "verify": "接口能读到解析后的对象字段，错误 JSON 返回 400 而非 500。"
+   },
+   {
+    "cause": "module 与 moduleResolution 搭配与实际运行方式不一致，如 Node 直跑 ESM 却用 bundler 解析，编译期放行、运行时按 Node 规则失败。",
+    "commands": [
+     "npx tsc --showConfig",
+     "npx tsc --traceResolution --noEmit | head -n 100"
+    ],
+    "fix": "Node 直跑用 module/moduleResolution 同为 NodeNext 并写 .js 后缀；打包器项目用 Bundler；不要混搭。",
+    "severity": "高",
+    "source": "TypeScript 官方 TSConfig 参考 moduleResolution",
+    "sourceUrl": "https://www.typescriptlang.org/tsconfig/moduleResolution.html",
+    "symptom": "TypeScript 编译通过但运行时导入路径找不到（moduleResolution 配置不当）",
+    "verify": "tsc --noEmit 与 node dist/index.js 两步都通过，traceResolution 显示的解析结果与运行时一致。"
+   },
+   {
+    "cause": "库未自带类型且未安装 @types 包，noImplicitAny/strict 下隐式 any 被报错。",
+    "commands": [
+     "npm ls @types/<包名>",
+     "npm i -D @types/<包名>",
+     "npx tsc --noEmit"
+    ],
+    "fix": "优先 npm i -D @types/xxx；无类型包时在项目内写最小 .d.ts 声明，不要全局关 strict 或到处 any。",
+    "severity": "中",
+    "source": "TypeScript 官方 Handbook Type Declarations 与 DefinitelyTyped 说明",
+    "sourceUrl": "https://www.typescriptlang.org/docs/handbook/2/type-declarations.html",
+    "symptom": "TypeScript 报 Could not find a declaration file for module 'xxx' (TS7016)",
+    "verify": "tsc --noEmit 不再报 TS7016，编辑器里该模块有类型提示。"
+   },
+   {
+    "cause": "strictNullChecks 下 find、索引访问、环境变量等结果可能为 undefined，必须先做存在性收窄。",
+    "commands": [
+     "npx tsc --noEmit",
+     "grep -R \"strictNullChecks\" -n tsconfig*.json"
+    ],
+    "fix": "用 if 守卫、可选链加默认值或提前抛错收窄类型；慎用非空断言 !，只在已证明非空处使用。",
+    "severity": "中",
+    "source": "TypeScript 官方 TSConfig 参考 strict/strictNullChecks",
+    "sourceUrl": "https://www.typescriptlang.org/tsconfig/force.html",
+    "symptom": "开启 strict 后大量 Object is possibly 'undefined' 报错",
+    "verify": "tsc --noEmit 通过且运行时对缺失数据走明确的兜底/报错分支而非空指针崩溃。"
+   },
+   {
+    "cause": "tsconfig paths 只影响类型检查解析，不改写产物导入路径，Node 不认识 @ 别名。",
+    "commands": [
+     "grep -R '\"paths\"' -A 5 tsconfig*.json",
+     "grep -R \"@/\" -n dist | head"
+    ],
+    "fix": "改相对路径，或用打包器/tsc-alias/tsx 等运行时解析方案，并保证别名配置在构建与运行两处一致。",
+    "severity": "高",
+    "source": "TypeScript 官方 TSConfig 参考 paths 与 moduleResolution",
+    "sourceUrl": "https://www.typescriptlang.org/tsconfig/moduleResolution.html",
+    "symptom": "TypeScript paths 别名 @/utils 编译通过但 node 运行时找不到模块",
+    "verify": "dist 产物中不再残留未解析的 @/ 导入，node dist/index.js 可直接启动。"
+   },
+   {
+    "cause": "lib/target 配置低于代码使用的 ES 版本，类型声明库未包含对应 API，与 Node 实际支持无关。",
+    "commands": [
+     "npx tsc --showConfig | grep -A 8 '\"lib\"'",
+     "npm ls @types/node typescript"
+    ],
+    "fix": "把 target/lib 提升到与运行时匹配的 ES 版本（如 ES2022），Node 项目同时装 @types/node 并对齐版本。",
+    "severity": "低",
+    "source": "TypeScript 官方 Handbook 中 lib 声明文件说明",
+    "sourceUrl": "https://www.typescriptlang.org/docs/handbook/2/type-declarations.html",
+    "symptom": "TypeScript 报 Cannot find name 'Promise' 或某 ES 新 API 不存在",
+    "verify": "tsc --noEmit 不再报缺失名称，产物语法与目标 Node 版本兼容。"
+   },
+   {
+    "cause": "declaration 产物未重新构建、files/exports 的 types 字段指向旧路径，或发布包漏带新 d.ts。",
+    "commands": [
+     "rm -rf dist && npx tsc -p tsconfig.build.json",
+     "ls dist/*.d.ts",
+     "npm pack --dry-run"
+    ],
+    "fix": "构建时开启 declaration 并清理 dist 后重建，核对 package.json exports.types 与实际文件一致再发布。",
+    "severity": "低",
+    "source": "TypeScript 官方 Declaration Files 介绍",
+    "sourceUrl": "https://www.typescriptlang.org/docs/handbook/declaration-files/introduction.html",
+    "symptom": "改了源码但消费方拿到的 .d.ts 类型还是旧的",
+    "verify": "npm pack 清单包含最新 d.ts，消费方项目 tsc 能看到新类型签名。"
+   },
+   {
+    "cause": "两条分支改了同一文件的相同区域，Git 无法自动合并，把冲突标记写进工作区等待人工决策。",
+    "commands": [
+     "git status",
+     "git diff --name-only --diff-filter=U",
+     "git add <已解决文件> && git commit"
+    ],
+    "fix": "逐个编辑冲突文件保留正确内容并删标记，git add 后完成合并提交；想放弃则 git merge --abort 回到合并前。",
+    "severity": "高",
+    "source": "Git 官方文档 git-merge",
+    "sourceUrl": "https://git-scm.com/docs/git-merge/2.9.5.html",
+    "symptom": "git merge 出现 CONFLICT (content) 且文件里有 <<<<<<< 标记",
+    "verify": "git status 无 unmerged paths，项目构建/测试通过，冲突标记 grep 无残留。"
+   },
+   {
+    "cause": "HEAD 直接指向提交而非分支，在此提交的新提交没有分支引用，切走后可能被垃圾回收。",
+    "commands": [
+     "git status",
+     "git switch -c rescue-work",
+     "git reflog | head"
+    ],
+    "fix": "要保留工作就 git switch -c 新分支；只是查看则切回原分支；已切走可用 git reflog 找回提交再建分支。",
+    "severity": "低",
+    "source": "Git 官方文档 git-checkout 的 DETACHED HEAD 说明",
+    "sourceUrl": "https://git-scm.com/docs/git-checkout.html",
+    "symptom": "git checkout 某提交后进入 detached HEAD 状态不敢提交",
+    "verify": "git branch --show-current 显示分支名，提交出现在该分支 log 中。"
+   },
+   {
+    "cause": "远端分支已有本地没有的提交，本地历史不是远端的后代，直接推送会覆盖他人提交故被拒绝。",
+    "commands": [
+     "git fetch origin",
+     "git log --oneline HEAD..origin/main",
+     "git rebase origin/main && git push"
+    ],
+    "fix": "先 git fetch 并 rebase 或 merge 远端最新提交、解决冲突跑测试后再推；不要用 --force 覆盖共享分支。",
+    "severity": "高",
+    "source": "Git 官方文档 gitglossary 中 push 非快进失败说明",
+    "sourceUrl": "https://git-scm.com/docs/gitglossary.html",
+    "symptom": "git push 被拒 rejected: non-fast-forward",
+    "verify": "push 成功且远端 log 包含双方提交，本地与远端分支指向一致。"
+   },
+   {
+    "cause": "改写已共享历史会生成新提交哈希，他人本地仍基于旧历史，形成需要重复解决的分叉。",
+    "commands": [
+     "git log --oneline --graph --all -10",
+     "git revert <错误提交>"
+    ],
+    "fix": "已推送提交不要 amend/rebase；纠错用新提交或 git revert。确需改写须全员协调并用 --force-with-lease。",
+    "severity": "中",
+    "source": "Git 官方书 Rewriting History 章节",
+    "sourceUrl": "https://git-scm.com/book/en/v2/ch00/_rewriting_history.html",
+    "symptom": "已推送的提交被 amend/rebase 改写后同事拉取出现分叉历史",
+    "verify": "远端历史保持线性追加，同事正常 pull 不再出现重复提交与冲突。"
+   },
+   {
+    "cause": "本地与远端同分支各自前进，Git 不再默认猜测用 merge 还是 rebase，要求显式选择策略。",
+    "commands": [
+     "git pull --rebase",
+     "git config pull.rebase true"
+    ],
+    "fix": "按团队约定选 git pull --rebase（线性历史）或 --no-rebase（保留合并提交），也可配置 pull.rebase 固定策略。",
+    "severity": "低",
+    "source": "Git 官方文档 git-pull 的 --rebase 说明",
+    "sourceUrl": "http://git-scm.com/docs/git-pull/2.24.0.html",
+    "symptom": "git pull 提示 divergent branches 需要指定如何调和",
+    "verify": "pull 完成且 git status 显示与远端同步，后续 pull 不再询问策略。"
+   },
+   {
+    "cause": "文件此前已被纳入版本库，ignore 只对未追踪文件生效，已追踪文件仍会报告变更。",
+    "commands": [
+     "git check-ignore -v <文件>",
+     "git rm --cached <文件>",
+     "git status"
+    ],
+    "fix": "git rm --cached 取消追踪（保留本地文件）后提交，确认 ignore 规则匹配路径再推送。",
+    "severity": "低",
+    "source": "Git 官方文档 everyday 常用命令说明",
+    "sourceUrl": "https://git-scm.com/docs/everyday.html",
+    "symptom": ".gitignore 加了规则但文件仍被 git status 追踪显示修改",
+    "verify": "提交后修改该本地文件 git status 不再显示，仓库中该文件已被移除追踪。"
+   },
+   {
+    "cause": "cache key 未包含锁文件哈希、路径写错（如缓存 node_modules 而非包管理器缓存），或 restore-keys 前缀不匹配。",
+    "commands": [
+     "grep -R \"actions/cache\" -A 6 .github/workflows",
+     "grep -R \"hashFiles\" .github/workflows"
+    ],
+    "fix": "key 用 runner.os 加 hashFiles('**/package-lock.json')，路径对齐 setup-node cache 或 ~/.npm；锁文件变更应自然失效。",
+    "severity": "中",
+    "source": "GitHub 官方 actions/cache 仓库说明",
+    "sourceUrl": "https://github.com/actions/cache",
+    "symptom": "GitHub Actions 依赖缓存每次都 miss、CI 安装耗时长",
+    "verify": "第二次同锁文件运行日志显示 Cache restored from key，安装步骤耗时明显下降。"
+   },
+   {
+    "cause": "secret 定义在 environment 下但 job 未声明 environment，或保护规则（审批/分支限制）未通过前 secret 不可访问。",
+    "commands": [
+     "grep -R \"environment:\" -A 3 .github/workflows",
+     "grep -R \"secrets\\.\" .github/workflows"
+    ],
+    "fix": "job 中写 environment: production 并确认分支允许部署、审批已通过；仓库级 secret 与环境级不要混放。",
+    "severity": "高",
+    "source": "GitHub Docs 官方部署与 environment 保护规则说明",
+    "sourceUrl": "https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments",
+    "symptom": "GitHub Actions 部署 job 里 environment secret 为空",
+    "verify": "重新运行后部署步骤能读到 secret（日志只显示掩码 ***），且未授权分支仍被拦截。"
+   },
+   {
+    "cause": "environment 配置了 required reviewers 或 wait timer，job 须等审批/等待期结束才启动，这不是 runner 故障。",
+    "commands": [
+     "grep -R \"environment:\" -A 3 .github/workflows"
+    ],
+    "fix": "到 Actions 运行页查看等待原因，由审批人批准或调整保护规则；不要靠重跑绕过审批。",
+    "severity": "低",
+    "source": "GitHub Docs 官方 Using environments for deployment",
+    "sourceUrl": "https://docs.github.com/en/enterprise-server@3.8/actions/deployment/targeting-different-environments/using-environments-for-deployment",
+    "symptom": "GitHub Actions 部署 job 长时间 waiting 一直不执行",
+    "verify": "审批通过后 job 自动继续执行，运行页显示审批人与时间记录。"
+   },
+   {
+    "cause": "workflow 文件不在 .github/workflows、扩展名不对、on.branches/paths 过滤不匹配，或 YAML 语法错误导致无法解析。",
+    "commands": [
+     "ls .github/workflows",
+     "grep -R \"^on:\" -A 8 .github/workflows",
+     "python3 -c \"import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('.github/workflows/*.yml')]\""
+    ],
+    "fix": "核对文件位置与触发条件，本地用 actionlint/YAML 校验；临时加 workflow_dispatch 手动触发验证 job 本身。",
+    "severity": "中",
+    "source": "GitHub Docs 官方 Actions 迁移与 workflow 文件说明",
+    "sourceUrl": "https://docs.github.com/en/enterprise-server@3.10/actions/migrating-to-github-actions/manually-migrating-to-github-actions/migrating-from-circleci-to-github-actions",
+    "symptom": "推送代码后 GitHub Actions workflow 根本不触发",
+    "verify": "推送匹配分支后 Actions 页出现新运行，或手动 dispatch 能成功跑完。"
+   },
+   {
+    "cause": "未设置 concurrency 组，多次推送触发的部署同时执行，后完成者可能覆盖先完成的新版本。",
+    "commands": [
+     "grep -R \"concurrency\" -A 3 .github/workflows"
+    ],
+    "fix": "给部署 workflow/job 设置同一 concurrency group；生产部署通常 cancel-in-progress 设 false 排队而非取消。",
+    "severity": "中",
+    "source": "GitHub Docs 官方 Deploying with GitHub Actions 中 concurrency 说明",
+    "sourceUrl": "https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments",
+    "symptom": "两个部署 workflow 并发运行互相覆盖生产环境",
+    "verify": "连续两次触发时运行页显示一个 running、一个 pending，最终生产版本为最后一次提交。"
+   },
+   {
+    "cause": "scrape 地址/端口/路径错误、目标未暴露 /metrics、网络不通或抓取超时，Prometheus 无法拉取样本。",
+    "commands": [
+     "curl -s http://<target>:<port>/metrics | head",
+     "curl -s 'http://localhost:9090/api/v1/query?query=up'"
+    ],
+    "fix": "先从 Prometheus 所在网络 curl 目标 /metrics 验证，再核对 scrape_configs 的 job、targets、metrics_path 与超时设置。",
+    "severity": "高",
+    "source": "Prometheus 官方 Getting started 抓取配置说明",
+    "sourceUrl": "https://prometheus.io/docs/prometheus/2.55/getting_started/",
+    "symptom": "Prometheus 目标状态 DOWN、up 指标为 0",
+    "verify": "Prometheus Targets 页目标变 UP，up 查询返回 1 且能查到业务指标。"
+   },
+   {
+    "cause": "规则 for 持续时间未满足、rule_files 未加载、Alertmanager 未配置或告警被 silence/抑制，pending 不等于 firing。",
+    "commands": [
+     "promtool check rules <rules.yml>",
+     "curl -s http://localhost:9090/api/v1/alerts"
+    ],
+    "fix": "在 Prometheus Alerts 页看状态，promtool check rules 校验文件，确认 alerting 配置指向 Alertmanager 并查其 silence。",
+    "severity": "中",
+    "source": "Prometheus 官方 Alerting rules 说明",
+    "sourceUrl": "https://prometheus.io/docs/prometheus/1.8/configuration/alerting_rules/",
+    "symptom": "Prometheus 告警表达式成立却迟迟不触发通知",
+    "verify": "构造持续异常超过 for 时长后告警变 firing，Alertmanager 收到并发出通知。"
+   },
+   {
+    "cause": "relabel_configs 的 keep/drop 正则与 source_labels 拼接结果不匹配，或 target_label 写错覆盖了 __address__。",
+    "commands": [
+     "promtool check config prometheus.yml",
+     "curl -X POST http://localhost:9090/-/reload",
+     "curl -s 'http://localhost:9090/api/v1/targets' | head -c 2000"
+    ],
+    "fix": "用 Prometheus 服务发现页对比 relabel 前后标签，逐步放宽正则验证；改配置后 SIGHUP/POST /-/reload 重载。",
+    "severity": "中",
+    "source": "Prometheus 官方 Configuration 中 scrape 与 relabel 说明",
+    "sourceUrl": "https://prometheus.io/docs/prometheus/3.14/configuration/configuration/",
+    "symptom": "Prometheus 服务发现到的目标被 relabel 误过滤消失",
+    "verify": "目标重新出现在 Targets 页且标签符合预期，up 为 1。"
+   },
+   {
+    "cause": "面板选错 data source、时间范围不含数据、查询标签与变量取值不匹配，或 Grafana 服务器到 Prometheus 网络不通。",
+    "commands": [
+     "curl -s 'http://localhost:9090/api/v1/query?query=up'",
+     "curl -s http://localhost:3000/api/health"
+    ],
+    "fix": "在 Explore 用同一数据源与 PromQL 复现，核对变量当前值与时间范围；到 Connections 里 Test data source。",
+    "severity": "低",
+    "source": "Grafana 官方文档 Data sources",
+    "sourceUrl": "https://grafana.com:443/docs/grafana/next/datasources/",
+    "symptom": "Grafana 面板报 No data 但 Prometheus 里能查到指标",
+    "verify": "Explore 与面板在相同时间范围都能返回曲线，数据源测试显示成功。"
+   },
+   {
+    "cause": "变量查询返回的值与指标标签不一致（如多了空格/大小写），或面板查询硬编码了旧标签而非引用变量。",
+    "commands": [
+     "curl -s 'http://localhost:9090/api/v1/label/job/values'"
+    ],
+    "fix": "检查变量预览值与实际标签，面板 PromQL 统一用 label=\"$variable\" 或 =~ 匹配多选值，并保存为仪表盘默认值。",
+    "severity": "低",
+    "source": "Grafana 官方文档 Dashboards overview",
+    "sourceUrl": "https://grafana.com:443/docs/grafana/next/fundamentals/dashboards-overview/",
+    "symptom": "Grafana 仪表盘变量切换后所有面板变空",
+    "verify": "切换每个变量选项面板都有数据，刷新页面后默认变量仍能出图。"
+   },
+   {
+    "cause": "instrumentation 初始化晚于应用代码加载、exporter endpoint 配置错误，或 SDK 未 start；自动埋点必须在业务模块前注册。",
+    "commands": [
+     "OTEL_LOG_LEVEL=debug node --import ./instrumentation.js dist/index.js",
+     "env | grep OTEL"
+    ],
+    "fix": "用 node --import ./instrumentation.js 在应用前加载 SDK，核对 OTEL_EXPORTER_OTLP_ENDPOINT，先用 ConsoleSpanExporter 本地验证。",
+    "severity": "高",
+    "source": "OpenTelemetry 官方 Node.js 入门文档",
+    "sourceUrl": "https://opentelemetry.io/ro/docs/languages/js/getting-started/nodejs/",
+    "symptom": "OpenTelemetry 接入后后端收不到任何 Node span",
+    "verify": "发一次请求后控制台/后端能看到 HTTP 与 Express span，trace 树完整。"
+   },
+   {
+    "cause": "ESM 使用不同模块加载器，CommonJS 的 require 补丁方式无法拦截 import，需要 loader hook 配合。",
+    "commands": [
+     "grep -R '\"type\"' package.json",
+     "node --import ./instrumentation.mjs dist/index.js"
+    ],
+    "fix": "按 ESM 支持方式加 --experimental-loader 或官方推荐的 import 注册方式，并确认 instrumentation 在入口最先执行。",
+    "severity": "中",
+    "source": "OpenTelemetry JS 官方 instrumentation 文档中 ESM 说明",
+    "sourceUrl": "https://open-telemetry.github.io/opentelemetry-js/modules/_opentelemetry_instrumentation.html",
+    "symptom": "ESM 项目 OpenTelemetry 自动埋点对 Express 不生效",
+    "verify": "ESM 启动后请求产生 Express/HTTP span，不再只有手动 span。"
+   },
+   {
+    "cause": "日志未注入 trace_id/span_id，或日志库与 OTEL context 未打通，只能靠时间猜测关联。",
+    "commands": [
+     "grep -R \"trace_id\" -n src | head",
+     "tail -n 20 app.log"
+    ],
+    "fix": "结构化 JSON 日志中从当前 span context 写入 trace_id，并统一服务名/环境字段；敏感字段先脱敏再落盘。",
+    "severity": "低",
+    "source": "OpenTelemetry 官方 Using instrumentation libraries 说明",
+    "sourceUrl": "https://opentelemetry.io/ro/docs/languages/js/libraries/",
+    "symptom": "应用日志与链路追踪对不上、查不到同一请求的完整日志",
+    "verify": "任选一条请求日志，用其 trace_id 能在追踪后端查到对应 trace 且时间一致。"
+   },
+   {
+    "cause": "OTEL_LOG_LEVEL 或应用日志级别在生产误设 debug/verbose，且未做字段脱敏与轮转，日志量与泄露风险同时放大。",
+    "commands": [
+     "env | grep -i \"LOG_LEVEL\"",
+     "du -sh *.log",
+     "grep -i \"authorization\" app.log | head"
+    ],
+    "fix": "生产设 info 级别，debug 只临时开启并限时；接入 logrotate/采集端限流，token、密码、身份证等字段禁止入日志。",
+    "severity": "低",
+    "source": "OpenTelemetry 官方 JavaScript zero-code instrumentation 故障排查中日志级别说明",
+    "sourceUrl": "https://opentelemetry.io/ko/docs/zero-code/js/",
+    "symptom": "生产日志被 debug 级别刷爆磁盘且含敏感信息",
+    "verify": "调整后日志增速恢复正常，抽查日志无明文凭证，磁盘告警解除。"
    }
   ]
  }
