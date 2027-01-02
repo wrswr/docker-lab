@@ -36,6 +36,7 @@ label.opt{display:block;margin:2px 0;cursor:pointer;padding:9px 8px;min-height:4
 label.opt:hover{background:var(--example-bg)}
 label.fld{display:block;font-size:13px;color:var(--muted);margin:8px 0 2px}
 a{color:var(--link)}
+.term{border-bottom:1px dotted var(--link);cursor:help}
 .bar{height:12px;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;background:var(--link);transition:width .4s;min-width:0}
 .task{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap}
@@ -272,7 +273,7 @@ function render(){
  <div class="card"><h2>本章学完了？</h2>${prevNextHtml()}
  <p>${(DATA.state.skipped||{})[SUB+'-'+c.id]?`<button class="ghost" onclick="unskipChapter(this)">取消跳过标记</button>`:`<button class="ghost" onclick="skipChapter(this)">⏭ 跳过本章，学下一章</button>`}
  <button class="ghost" onclick="go('#/')">← 返回科目首页</button></p></div>`;
- restoreForm(snap);filterTS();
+ restoreForm(snap);filterTS();markTerms();
  if(DOCKER_OK===false)document.querySelectorAll('[data-needs-docker]').forEach(b=>{b.disabled=true;b.title='Docker 未连通，先启动 Docker Desktop 再点重新检测';});
  if(_scrollTopNext){scrollTopNow();_scrollTopNext=false;}
  else if(keepScroll&&snap.scroll)window.scrollTo(0,snap.scroll);
@@ -502,6 +503,39 @@ async function reviewAns(node,i,btn){const el=document.querySelector(`input[name
  if($('rv-out-'+i))$('rv-out-'+i).innerHTML=out;announce(out);toast(out);
  setTimeout(async()=>{_scrollTopNext=false;await refresh();},1500);});}
 let GLOSSARY=null;
+// 讲解内术语就地解释：首次出现的术语加虚线，点/悬停看通俗解释，不用跳去术语表查
+async function markTerms(){
+ const root=$('sec-lesson');if(!root)return;
+ if(!GLOSSARY){try{GLOSSARY=await api('/api/glossary','GET',null,15000);}catch{return;}}
+ if(!GLOSSARY||!GLOSSARY.terms||!document.contains(root))return;
+ const skip=new Set(['AI','Go','key','name','list','error','system','build','api','db','id','set','int','all','get','run','exec','pull','free','swap']);
+ const terms=[];
+ for(const t of GLOSSARY.terms){
+   if(t.zh&&t.zh.length>=2)terms.push({w:t.zh,zh:t.zh,desc:t.desc});
+   const en=(t.en||'').split(/[\s(/]/)[0];
+   if(en.length>=3&&!skip.has(en.toLowerCase())&&en.toLowerCase()!==String(t.zh).toLowerCase())terms.push({w:en,zh:t.zh,desc:t.desc});
+ }
+ terms.sort((a,b)=>b.w.length-a.w.length);
+ const done=new Set();
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(n){
+   const p=n.parentElement;if(!p||p.closest('code,pre,a,button,h2,h3,h4,.term'))return NodeFilter.FILTER_REJECT;
+   return n.nodeValue.trim()?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;}});
+ const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+ for(const node of nodes){
+   let text=node.nodeValue,hit=null,idx=-1;
+   for(const t of terms){if(done.has(t.zh))continue;const i=text.indexOf(t.w);if(i>=0&&(idx<0||i<idx)){hit=t;idx=i;if(i===0)break;}}
+   if(!hit)continue;
+   done.add(hit.zh);
+   const span=document.createElement('span');span.className='term';span.textContent=hit.w;
+   span.title=hit.zh+'：'+hit.desc;span.setAttribute('role','button');span.tabIndex=0;
+   const show=()=>toast(hit.zh+'：'+hit.desc);
+   span.onclick=show;span.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show();}};
+   const after=document.createTextNode(text.slice(idx+hit.w.length));
+   node.nodeValue=text.slice(0,idx);
+   node.parentNode.insertBefore(span,node.nextSibling);
+   node.parentNode.insertBefore(after,span.nextSibling);
+ }
+}
 async function renderGlossary(){if(location.hash!=='#/glossary'&&!_applyingRoute){go('#/glossary');return;}const snap=captureForm();$('home').style.display='block';$('main').style.display='none';
  $('home').innerHTML='<div class="card skel"><h2>正在加载术语表…</h2></div>';if(!GLOSSARY)GLOSSARY=await api('/api/glossary','GET',null,15000);if(!GLOSSARY||!GLOSSARY.terms){$('home').innerHTML='<div class="card"><h2>术语表加载失败</h2><p><button onclick="GLOSSARY=null;applyRoute(true)">重试</button></p></div>';return;}
  $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button></p><h2 style="font-size:22px">📖 术语表（中英对照）</h2>

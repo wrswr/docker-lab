@@ -92,6 +92,13 @@ for s in subs:
             if "给客户怎么讲" not in c["lesson"]:
                 errors.append(f"{where}: 缺「给客户怎么讲」段")
 
+glossary = json.load(open("app-lab/glossary.json", encoding="utf-8"))["terms"]
+if len(glossary) < 200:
+    errors.append(f"术语表 {len(glossary)} 条 < 下限 200")
+for t in glossary:
+    if not t.get("zh") or not t.get("desc") or len(t["desc"]) < 8:
+        errors.append(f"术语缺通俗解释: {t.get('zh')}")
+
 total_nodes = len(node_ids)
 covered = len(node_ids & task_nodes)
 print(f"科目 {len(subs)} 章节 {sum(len(s['chapters']) for s in subs)} "
