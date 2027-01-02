@@ -320,10 +320,16 @@ function renderHome(){
  const pathOrder=['docker','shell','server','nginx','mysql','redis','python','php','go','ai'];
  const path=pathOrder.filter(id=>validSubject(id));
  const totalMin=s=>s.chapters.reduce((a,c)=>a+(c.minutes||0),0);
- $('home').innerHTML='<h2 style="font-size:22px">今天学什么？</h2><p class="muted">每个科目按大章节推进，任务都在 Docker 容器里真跑、程序自动验收；“知识账本”就是你所有知识点的掌握记录，统一记、不清零。</p>'
+ $('home').innerHTML='<h2 style="font-size:22px">今天学什么？</h2><p class="muted">这套实验室为<b>有一定基础、但知识面窄的程序员</b>设计：不教打字和变量是什么，专补你没接触过的那几块——部署、网络、数据库、缓存、排错、AI 落地。讲解通俗易懂、术语点开就解释，任务在 Docker 容器里真跑、程序自动验收，学完能独立把项目部署上线并排故障。</p>'
   +(lastSub?`<div class="card" style="border-left:4px solid var(--link)"><h2>▶ 继续上次学习</h2><p>${esc0(lastSub.icon)} ${esc0(lastSub.title)}${lastCh?' · '+chLabel(lastCh)+' '+esc0(lastCh.title):''}</p><p><button onclick="enter('${lastSub.id}',${last.chapter})">继续这一章 →</button></p></div>`:'')
   +(due.length?`<div class="card"><h2>🔁 复测到期（${due.length} 项，点任意一项直达章节）</h2>${due.slice(0,12).map(d=>{const ds=DATA.subjects.find(x=>x.id===d.subject);const dc=ds?ds.chapters.find(c=>c.id===d.chapter):null;return ds&&dc?`<p><button class="ghost" onclick="enter('${ds.id}',${dc.id})">${esc0(ds.title)} · ${chLabel(dc)} ${esc0(dc.title)} — ${esc0(d.label||'复测')} →</button></p>`:''}).join('')}${due.length>12?`<p class="muted">还有 ${due.length-12} 项，进对应章节完成。</p>`:''}</div>`:'')
-  +`<div class="card"><h2>推荐学习路径（新手按这个顺序）</h2><p class="muted">先 Docker 打地基，再 Shell 与服务器，然后 Nginx / 数据库，最后选一门语言，AI 应用放最后。已经会的可跳过。</p><div class="pathstrip" role="navigation" aria-label="推荐学习路径">${path.map((id,i)=>{const sObj=DATA.subjects.find(x=>x.id===id);return (i?'<span aria-hidden="true">→</span>':'')+`<button class="ghost" onclick="enter('${id}')">${i+1}. ${esc0(sObj.title)}</button>`}).join('')}</div></div>`
+  +`<div class="card"><h2>系统学习路线（四阶段，补齐知识面）</h2>
+  <p><b>阶段一 · 地基</b>（会部署）：Docker → Shell → 服务器。学完能把任何项目装进容器、编排多服务、部署到服务器。里程碑案例：FastAPI 全栈。</p>
+  <p><b>阶段二 · 入口与数据</b>（会接客存数据）：Nginx → MySQL → Redis。学完能配反向代理与 HTTPS、设计表与索引、用缓存抗流量。里程碑案例：Express API+nginx、静态站+HTTPS。</p>
+  <p><b>阶段三 · 语言补盲</b>（看懂别人的项目）：Python / PHP / Go 选主攻一门、其余扫读。学完能接手陌生语言项目、定位报错。里程碑案例：Laravel、ThinkPHP、WordPress。</p>
+  <p><b>阶段四 · AI 落地</b>（会把 AI 做成产品）：AI 应用。学完能做带出处、有限流、有评测的 AI 客服并算清成本。</p>
+  <p class="muted">已经会的科目可跳章，但排错库（348 条真实问题）、故障演练（30 个）和小测建议全过一遍——知识面窄往往窄在没踩过的坑上。</p>
+  <div class="pathstrip" role="navigation" aria-label="推荐学习路径">${path.map((id,i)=>{const sObj=DATA.subjects.find(x=>x.id===id);return (i?'<span aria-hidden="true">→</span>':'')+`<button class="ghost" onclick="enter('${id}')">${i+1}. ${esc0(sObj.title)}</button>`}).join('')}</div></div>`
   + DATA.subjects.map(sObj=>{
     const nodes=sObj.chapters.flatMap(c=>c.nodes);
     const mastered=nodes.filter(n=>DATA.state.ledger[n.id]==='mastered').length;

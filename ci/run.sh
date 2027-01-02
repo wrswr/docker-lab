@@ -292,7 +292,7 @@ PYEOF2
         grep -q "$kw" "$f" || fail "content2-doc-$f-$kw"
       done
     done
-    for kw in '十科' '68 章' '183' '条排错案例' 'PowerShell' '${PWD}' '%cd%' 'down -v' '先停' 'docker volume ls' 'docker system df' '未配置' '每百万 token' '导出进度' '停止案例'; do
+    for kw in '十科' '68 章' '219' '条排错案例' 'PowerShell' '${PWD}' '%cd%' 'down -v' '先停' 'docker volume ls' 'docker system df' '未配置' '每百万 token' '导出进度' '停止案例'; do
       grep -qF "$kw" docs/启动与使用.md || fail "content2-doc-start-$kw"
       grep -qF "$kw" app-lab/docs/启动与使用.md || fail "content2-doc-app-start-$kw"
     done
@@ -343,6 +343,13 @@ PYEOF2
     code=$(curl -s -H 'Accept: application/json' -o /tmp/resp.txt -w '%{http_code}' http://localhost:8000/api/me)
     echo "::notice title=laravel-assert::GET /api/me -> $code $(head -c 300 /tmp/resp.txt)"
     [ "$code" = "401" ] || fail "assert-me-$code"
+    (cd app && docker compose down -v) || true
+    rm -rf app && cp -r cases/wordpress app
+    export DB_PASSWORD=ci-wp-123 DB_ROOT_PASSWORD=ci-root-123
+    (cd app && docker compose up -d) || fail wordpress-up
+    code=000; for i in $(seq 1 40); do code=$(curl -s -o /tmp/resp.txt -w '%{http_code}' http://localhost:8081/); code=${code:-000}; { [ "$code" = "200" ] || [ "$code" = "302" ]; } && break; sleep 3; done
+    echo "::notice title=wordpress-assert::GET / -> $code"
+    { [ "$code" = "200" ] || [ "$code" = "302" ]; } || fail "assert-wordpress-$code"
     ;;
   thinkphp)
     git clone -q https://github.com/fastadminnet/fastadmin.git app && git -C app checkout -q 58f1e1e || fail clone
@@ -352,6 +359,19 @@ PYEOF2
     code=000; for i in $(seq 1 30); do code=$(curl -s -o /tmp/resp.txt -w '%{http_code}' http://localhost:8001/); code=${code:-000}; { [ "$code" = "200" ] || [ "$code" = "302" ]; } && break; sleep 2; done
     echo "::notice title=thinkphp-assert::GET / -> $code $(head -c 300 /tmp/resp.txt)"
     { [ "$code" = "200" ] || [ "$code" = "302" ]; } || fail "assert-home-$code"
+    (cd app && docker compose down -v) || true
+    rm -rf app && cp -r cases/express app
+    (cd app && docker compose up -d --build) || fail express-up
+    ok=0; for i in $(seq 1 30); do curl -fs http://localhost:8082/health >/dev/null && { ok=1; break; }; sleep 2; done
+    [ "$ok" = 1 ] || fail express-health
+    curl -fs http://localhost:8082/api/orders | grep -q orders || fail express-orders
+    (cd app && docker compose down -v) || true
+    rm -rf app && cp -r cases/static app
+    (cd app && docker compose up -d --build) || fail static-up
+    ok=0; for i in $(seq 1 30); do curl -fks https://localhost:8443/ | grep -q HTTPS && { ok=1; break; }; sleep 2; done
+    [ "$ok" = 1 ] || fail static-https
+    code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8083/)
+    [ "$code" = "301" ] || fail "static-redirect-$code"
     ;;
   wordpress)
     cp -r cases/wordpress app

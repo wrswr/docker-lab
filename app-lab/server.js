@@ -973,6 +973,7 @@ const ACTIONS = {
   'p2': async (ch, task) => P2_ACTIONS[task.p2] ? P2_ACTIONS[task.p2](ch, task) : { ok: false, log: '未知P2任务 '+task.p2 },
   'ai-real': async (ch, task) => aiReal(task.kind),
   'fault': async (ch, task) => faultAction(task, task._choice),
+  'scenario': async (ch, task) => ({ ok: true, log: '✅ 情景判断正确。' + (task.scenarioLog || task.explanation || '') }),
   'start-mysql': async () => ensureLabDb('mysql'),
   'start-redis': async () => ensureLabDb('redis'),
   'deploy-tag': async () => {
