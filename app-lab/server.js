@@ -1113,26 +1113,28 @@ const ACTIONS = {
 
   'code': async (ch, task) => {
     const lang = task._subject;
+    const code = task._userCode != null ? task._userCode : task.code; // 学员可改预置代码，改错输出达不到 expect 就跑不过
     const cmds = {
-      python: ['run', '--rm', 'python:3.11-slim', 'python', '-c', task.code],
-      php: ['run', '--rm', 'php:8.2-cli', 'php', '-r', task.code],
-      go: ['run', '--rm', 'golang:1.22-alpine', 'sh', '-c', 'mkdir -p /tmp/g && cat > /tmp/g/main.go <<\'EOF\'\n' + task.code + '\nEOF\ncd /tmp/g && go mod init lab >/dev/null 2>&1; go run main.go'],
-      nginx: ['run', '--rm', 'nginx:alpine', 'sh', '-c', task.code],
-      shell: ['run', '--rm', 'alpine:3.20', 'sh', '-c', task.code],
-      server: ['run', '--rm', 'alpine:3.20', 'sh', '-c', task.code],
-      ai: ['run', '--rm', 'python:3.11-slim', 'python', '-c', task.code],
+      python: ['run', '--rm', 'python:3.11-slim', 'python', '-c', code],
+      php: ['run', '--rm', 'php:8.2-cli', 'php', '-r', code],
+      go: ['run', '--rm', 'golang:1.22-alpine', 'sh', '-c', 'mkdir -p /tmp/g && cat > /tmp/g/main.go <<\'EOF\'\n' + code + '\nEOF\ncd /tmp/g && go mod init lab >/dev/null 2>&1; go run main.go'],
+      nginx: ['run', '--rm', 'nginx:alpine', 'sh', '-c', code],
+      shell: ['run', '--rm', 'alpine:3.20', 'sh', '-c', code],
+      server: ['run', '--rm', 'alpine:3.20', 'sh', '-c', code],
+      ai: ['run', '--rm', 'python:3.11-slim', 'python', '-c', code],
     };
     if (lang === 'mysql' || lang === 'redis') { // P0-1：先确保练习库就绪，密码后端注入
       const e = await ensureLabDb(lang);
       if (!e.ok) return { ok: false, log: e.log };
-      const r = await run('sh', ['-c', task.code],
+      const r = await run('sh', ['-c', code],
         { timeout: 300000, env: { LAB_MYSQL_PASSWORD, LAB_APP_PASSWORD } });
       const ok = r.ok && r.out.includes(task.expect);
       return { ok, log: e.log + '\n' + (ok ? r.out.slice(-1200)
         : `学习命令执行未达预期（库已就绪，这是命令/数据问题，不是起库问题）:\n${r.out.slice(-1200)}`) };
     }
     const r = await run('docker', cmds[lang], { timeout: 300000 });
-    return { ok: r.ok && r.out.includes(task.expect), log: r.out.slice(-1500) };
+    const ok = r.ok && r.out.includes(task.expect);
+    return { ok, log: (ok || task._userCode == null ? '' : '你改过的代码没跑出预期输出（改错就跑不过，对照讲解/参考实现检查）：\n') + r.out.slice(-1500) };
   },
 };
 
@@ -1591,7 +1593,8 @@ const api = {
       pitfalls: (c.pitfalls || []).map(p => ({ title: p.title, q: p.q, options: p.options })),
       exercises: (c.exercises || []).map(e => ({ id: e.id, level: e.level, title: e.title, scenario: e.scenario, starter: e.starter })),
       tasks: c.tasks.map(t => { const { answer, explanation, code, expect, ...rest } = t;
-        return { ...rest, hasAnswer: !!answer, predict: t.predict ? { q: t.predict.q, options: t.predict.options } : undefined }; }) })) })),
+        return { ...rest, hasAnswer: !!answer, starterCode: t.action === 'code' ? code : undefined,
+          predict: t.predict ? { q: t.predict.q, options: t.predict.options } : undefined }; }) })) })),
     state: loadState(), nodeCoverage: nodeCoverage(), stateWarning: STATE_WARNING || (SECRETS.legacy ? '检测到旧版安装沿用已知弱口令（兼容旧数据库卷）。建议侧栏点「重置练习库/案例库（轮换密钥）」换随机密钥（练习/案例数据清空，学习进度保留）' : null), reviewDue: dueReviews(), mistakesSummary: mistakesSummary() }),
   'GET /api/diff': async (body, query) => { const name = query?.get('case') || 'fastapi';
     if (!['fastapi', 'laravel', 'thinkphp', 'wordpress', 'express', 'static'].includes(name)) return { ok: false, error: '未知案例（只允许六个教学案例）' };
@@ -1612,10 +1615,11 @@ const api = {
     if (!meta.admitted && !body.command) return { ok: false, log: '拒绝执行：项目未通过 RESTful 准入。确认是 API 项目请填启动命令+端口重新扫描生成。' };
     if (meta.needsConfirm) return { ok: false, log: '拒绝执行：启动方式未确认。' + (meta.confirmReason || '请填启动命令和端口重新扫描。') };
     if (!fs.existsSync(path.join(labDir, 'docker-compose.yml'))) return { ok: false, log: '草案不存在，先扫描项目' };
+    const purgeNote = purgeCaseOverrides(labDir); // 导入侧同案例侧：.lab 里预置 override/.env 会被 compose 自动合并挂宿主目录，先删
     const proj = 'lab-import-' + name.toLowerCase();
-    const r = await run('docker', ['compose', '-p', proj, 'up', '-d', '--build'], { cwd: labDir, timeout: 600000 });
+    const r = await run('docker', ['compose', '-p', proj, '-f', 'docker-compose.yml', 'up', '-d', '--build'], { cwd: labDir, timeout: 600000 });
     if (!r.ok) return { ok: false, log: '真跑验证失败【构建/启动环节】（生成编排需按日志修，这正是学习环节）:\n' + r.out.slice(-2500) };
-    const ps = await run('docker', ['compose', '-p', proj, 'ps', '-q', 'app'], { cwd: labDir, timeout: 60000 });
+    const ps = await run('docker', ['compose', '-p', proj, '-f', 'docker-compose.yml', 'ps', '-q', 'app'], { cwd: labDir, timeout: 60000 });
     const cid = ps.out.trim().split('\n')[0];
     if (!cid) return { ok: false, log: '真跑验证失败【容器环节】：app 容器不存在。\n' + ps.out.slice(-1000) };
     let probe = { status: 0, body: '' }, running = false;
@@ -1635,7 +1639,7 @@ const api = {
       const lg = await run('docker', ['logs', '--tail=60', cid], { timeout: 30000 });
       return { ok: false, log: `真跑验证失败【探活环节】：HTTP :${meta.port}${meta.probePath || '/'} -> ${probe.status || '无响应'}（容器活着但应用没就绪/端口不对）。日志:\n` + lg.out.slice(-2000) };
     }
-    return { ok: true, log: `真跑验证通过：构建✅ 容器存活✅ HTTP探活 :${meta.port}${meta.probePath || '/'} -> ${probe.status}（404/4xx 不算通过，探活路径不对先改 meta.probePath）\n响应片段: ${(probe.body || '').slice(0, 300)}` };
+    return { ok: true, log: purgeNote + `真跑验证通过：构建✅ 容器存活✅ HTTP探活 :${meta.port}${meta.probePath || '/'} -> ${probe.status}（404/4xx 不算通过，探活路径不对先改 meta.probePath）\n响应片段: ${(probe.body || '').slice(0, 300)}` };
   }),
   'GET /api/glossary': async () => GLOSSARY,
   'GET /api/mistakes': async () => mistakesSummary(),
@@ -1867,6 +1871,14 @@ const api = {
       if (!predict.ok) recordMistake(body.subject, body.chapter, 'predict', task.id, '任务预测错: ' + task.label);
     }
     task._choice = body.predictAnswer;
+    task._userCode = null;
+    if (task.action === 'code' && body.userCode != null) {
+      if (typeof body.userCode !== 'string' || !body.userCode.trim())
+        return { ok: false, log: '代码不能为空：保留预置代码或写你自己的实现再执行。' };
+      if (body.userCode.length > 8000)
+        return { ok: false, log: '代码太长（上限 8000 字），精简后再执行。' };
+      task._userCode = body.userCode;
+    }
     const r = await ACTIONS[task.action](ch, task);
     const seenTask = (loadState().taskSeen || {})[task.id];
     const seenGate = !!(seenTask && seenTask.retryAt > Date.now() && !(loadState().tasks || {})[task.id]);
@@ -1959,6 +1971,22 @@ const api = {
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+// 来源 IP 校验（Host 头可伪造，不能只认 Host）：
+// - 本机直跑 node：只认回环 127.0.0.0/8、::1，局域网/本机其他网段一律拒绝发令牌与调 API。
+// - 容器内运行：宿主机浏览器经端口发布进来，源 IP 是 Docker 网桥网关（通常私网 .1）；
+//   导入/案例容器直连时源 IP 是容器自身私网地址（非 .1），拒绝——防不可信容器伪造 Host 拿令牌控宿主机 Docker。
+// 局限：自定义网络网关不是 .1、或 Docker Desktop 转发形态不同时可能误拒/误放；
+// 可用 LAB_ALLOW_IPS=ip1,ip2 显式放行确切来源。令牌仍是最后一道，页面不要对外暴露。
+const IN_CONTAINER = fs.existsSync('/.dockerenv');
+const ALLOW_IPS = new Set(String(process.env.LAB_ALLOW_IPS || '').split(',').map(x => x.trim()).filter(Boolean));
+function sourceIpOk(req) {
+  const ip = String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+  if (!ip) return false;
+  if (ALLOW_IPS.has(ip)) return true;
+  if (ip === '::1' || /^127\./.test(ip)) return true;
+  if (!IN_CONTAINER) return false;
+  return /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\.(\d+)\.(\d+)\.1$/.test(ip); // Docker 网桥网关形态
+}
 function isLoopbackUrl(u) { try { const x = new URL(u); return LOOPBACK_HOSTS.has(x.hostname) || x.hostname === '::1'; } catch { return false; } }
 const BIND_HOST = process.env.LAB_BIND_HOST || (fs.existsSync('/.dockerenv') ? '0.0.0.0' : '127.0.0.1');
 http.createServer(async (req, res) => {
@@ -1977,6 +2005,7 @@ http.createServer(async (req, res) => {
   try {
     const hostName = String(req.headers.host || '').replace(/:\d+$/, '');
     if (!LOOPBACK_HOSTS.has(hostName)) return deny(403, '只允许通过 localhost 访问实验室');
+    if (!sourceIpOk(req)) return deny(403, '来源地址不被信任（只允许本机浏览器访问；容器/局域网直连不发令牌）');
     for (const h of ['origin', 'referer']) if (req.headers[h] && !isLoopbackUrl(req.headers[h])) return deny(403, '跨站请求已拒绝');
     if (url.pathname === '/healthz') return sendJson(200, { ok: true, uptimeSec: Math.round(process.uptime()) }); // 105: 容器健康检查（仅回环 Host）
     if (url.pathname.startsWith('/api/')) {

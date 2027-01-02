@@ -8,8 +8,11 @@
 另有排查教练、故障注入演练、术语表、模型介绍大全、双模式「扔项目学」与原版/教学版 diff。
 
 ## 快速开始
-宿主机只需 Docker + 浏览器。进入 `app-lab/` 双击 `start.bat`，
-或 `docker compose up -d --build` 后打开 http://127.0.0.1:7071 选科开学。
+1. 装 Docker Desktop（Windows/macOS，https://www.docker.com/products/docker-desktop/，
+   Windows 勾选 WSL 2，登录可跳过；Linux 装 Docker Engine + Compose 插件），启动等鲸鱼图标稳定。
+2. 拿代码：GitHub 仓库页 Code → Download ZIP 解压，或 `git clone https://github.com/wrswr/docker-lab.git`。
+3. 进入解压/克隆出的 `app-lab/` 双击 `start.bat`（macOS/Linux 在 app-lab 目录
+   `docker compose up -d --build`），打开 http://127.0.0.1:7071 选科开学。
 学习顺序：先学讲解→再做任务→小测→最后故障演练/排错，没学会上来就排错肯定懵。
 首次使用流程、端口表（7071/8000/8001/8081/8082/8083/8443/8080/5000/18080/18081/18082 全绑回环）、
 进度存数据卷 `docker-lab-data`（`down -v` 会清掉，先导出备份）；备份/恢复、旧卷迁移与残留资源清理见 [启动与使用](docs/启动与使用.md)。
@@ -19,6 +22,7 @@
 - [开发方案](docs/开发方案.md)：（历史方案，含已否决的 Java/SQLite 等旧选型，勿按它操作）总结性开发方案
 - [技术方案](docs/技术方案.md)：架构、当前实现（十科现状）、案例准入与教学版标准化、验证体系
 - [启动与使用](docs/启动与使用.md)：前置条件、拿代码、首次使用、端口表、数据备份/恢复、清理、常见问题
+- [本地真跑验收](docs/本地真跑验收.md)：六案例一键验收脚本（仓库根 `verify-cases.ps1`）与预期结果
 
 ## 目录
 - `app-lab/`：实验室 App（使用者实际运行的）。`subjects.json` 为十科章节/任务/排错数据，

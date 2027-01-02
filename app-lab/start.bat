@@ -15,6 +15,13 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+docker compose version >nul 2>nul
+if errorlevel 1 (
+  echo [失败] 缺少 Compose 插件（docker compose 命令不可用）。
+  echo 请更新 Docker Desktop 到最新版（自带 Compose v2），或按官方文档安装 Compose 插件后重试。
+  pause
+  exit /b 1
+)
 echo 正在构建并启动实验室（首次拉镜像可能几分钟）...
 docker compose up -d --build
 if errorlevel 1 (
@@ -25,9 +32,18 @@ if errorlevel 1 (
   exit /b 1
 )
 echo 等待实验室就绪 http://127.0.0.1:%LAB_PORT% ...
-for /l %%i in (1,1,60) do (
-  curl -fs -o nul http://127.0.0.1:%LAB_PORT%/ && goto ready
-  timeout /t 2 >nul
+where curl >nul 2>nul
+if errorlevel 1 (
+  rem 旧版 Windows 无 curl.exe：用 PowerShell 探活，避免实验室起来了还误报失败
+  for /l %%i in (1,1,60) do (
+    powershell -NoProfile -Command "try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 http://127.0.0.1:%LAB_PORT%/ | Out-Null; exit 0 } catch { exit 1 }" && goto ready
+    timeout /t 2 >nul
+  )
+) else (
+  for /l %%i in (1,1,60) do (
+    curl -fs -o nul http://127.0.0.1:%LAB_PORT%/ && goto ready
+    timeout /t 2 >nul
+  )
 )
 echo [失败] 120 秒内实验室没响应。请运行 docker compose logs 看报错后重试。
 pause
@@ -35,5 +51,5 @@ exit /b 1
 :ready
 echo 实验室已启动: http://127.0.0.1:%LAB_PORT%
 echo 本窗口停住是正常的，看完按任意键关闭，关闭不影响已启动的实验室。
-start http://127.0.0.1:%LAB_PORT%
+start "" "http://127.0.0.1:%LAB_PORT%"
 pause

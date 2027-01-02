@@ -119,7 +119,8 @@ details{margin:8px 0}summary{cursor:pointer;padding:10px 4px;min-height:44px}
 const $=id=>document.getElementById(id);
 let DATA=null, CUR=0, SUB='docker';
 let BUSY=false, DOCKER_OK=null, _routeKey='', _domRouteKey='', _scrollTopNext=true, _applyingRoute=false;
-const esc0=t=>String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const esc0=t=>String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const safeUrl=u=>/^https?:\/\//i.test(String(u||''))?esc0(u):'#';
 function announce(msg){const e=$('live');if(e)e.textContent=msg;}
 let _toastTimer=null;
 function toast(msg){const e=$('toast');if(!e)return;e.textContent=msg;e.style.display='block';announce(msg);clearTimeout(_toastTimer);_toastTimer=setTimeout(()=>e.style.display='none',4200);}
@@ -144,7 +145,7 @@ function restoreForm(snap){if(!snap)return;
  // 刷新后从 sessionStorage 恢复草稿（只填空/默认的文本域与搜索框）
  document.querySelectorAll('#content textarea[id],#content input[id],#home textarea[id],#home input[id]').forEach(el=>{
   if(el.type==='password'||el.type==='file'||el.type==='radio')return;
-  try{const d=sessionStorage.getItem(draftKey(el.id));if(d!=null&&d!==''&&(!snap.vals[el.id]||snap.vals[el.id].v===''))el.value=d;}catch{}});
+  try{const d=sessionStorage.getItem(draftKey(el.id));if(d!=null&&d!==''&&(el.id.startsWith('code-')||!snap.vals[el.id]||snap.vals[el.id].v===''))el.value=d;}catch{}});
  document.querySelectorAll('#content input[type=radio]:checked').forEach(()=>{});
  try{const r=JSON.parse(sessionStorage.getItem(draftKey('__radios'))||'{}');Object.entries(r).forEach(([name,v])=>{if(!document.querySelector(`input[name="${CSS.escape(name)}"]:checked`)){const el=document.querySelector(`input[name="${CSS.escape(name)}"][value="${CSS.escape(v)}"]`);if(el)el.checked=true;}});}catch{}}
 document.addEventListener('input',e=>{const el=e.target;if(el.id&&(el.tagName==='TEXTAREA'||el.tagName==='INPUT')&&el.type!=='password'&&el.type!=='file'){try{sessionStorage.setItem(draftKey(el.id),el.value)}catch{}}});
@@ -238,21 +239,24 @@ function render(){
  api('/api/position','POST',{subject:SUB,chapter:c.id});
  try{localStorage.setItem('lab-last-'+SUB,String(c.id))}catch{}
  const tsCount=(subj().troubleshooting||[]).length;
+ const _qa=DATA.state.quizAttempts?.[SUB+'-'+c.id];
+ const quizHalf=!!(_qa&&_qa.correct*2>c.quiz.length); // 小测答对过半才算学会，乱答一次不撤提示
  $('content').innerHTML=`
  <div class="toolbar" role="navigation" aria-label="章节导航">
   <button class="ghost" onclick="go('#/')">← 返回科目</button>
   <button class="ghost" id="dir-toggle" aria-expanded="false" onclick="toggleDir(this)">☰ 目录</button>
   <b>${esc0(subj().title)} · ${chLabel(c)}</b>
-  <nav aria-label="本章页内导航"><button type="button" class="ghost" onclick="jumpTo('sec-lesson')">讲解</button>${(c.pitfalls||[]).length?`<button type="button" class="ghost" onclick="jumpTo('sec-pitfall')">误区</button>`:''}<button type="button" class="ghost" onclick="jumpTo('sec-tasks')">任务</button><button type="button" class="ghost" onclick="jumpTo('sec-ts')">排错</button><button type="button" class="ghost" onclick="jumpTo('sec-quiz')">小测</button></nav>
+  <nav aria-label="本章页内导航"><button type="button" class="ghost" onclick="jumpTo('sec-lesson')">讲解</button>${(c.pitfalls||[]).length?`<button type="button" class="ghost" onclick="jumpTo('sec-pitfall')">误区</button>`:''}<button type="button" class="ghost" onclick="jumpTo('sec-tasks')">任务</button><button type="button" class="ghost" onclick="jumpTo('sec-quiz')">小测</button><button type="button" class="ghost" onclick="jumpTo('sec-ts')">排错</button></nav>
   ${CUR>0?`<button class="ghost" onclick="openCh(${chapters()[CUR-1].id})">← 上一章</button>`:''}
   ${CUR<chapters().length-1?`<button class="ghost" onclick="openCh(${chapters()[CUR+1].id})">下一章 →</button>`:''}
  </div>
  <div class="card" style="border-left:4px solid var(--warn)"><b>本章顺序：先学会，再排错。</b> ① 先学讲解 → ② 再做任务 → ③ 小测 → ④ 最后故障演练/排错。上来就排错肯定懵：没学过原理，报错长什么样、该查哪都不知道。排错库和故障演练是学完后的练兵场，不是起点。</div>
- <div class="card" id="sec-lesson"><h2>${chLabel(c)} · ${esc0(c.title)}</h2><p><b>学完能做什么：</b>${c.goal} <span class="badge">${c.level}</span> <span class="badge">约${c.minutes}分钟</span></p>${c.lesson}${c.example?`<div style="background:var(--example-bg);border-left:4px solid var(--warn);border-radius:8px;padding:12px 14px;margin:14px 0"><b>💡 举个例子</b><br>${c.example}</div>`:''}<h3>本章速查</h3><ul>${c.cheat.map(x=>`<li>${x}</li>`).join('')}</ul></div>
- ${(c.pitfalls||[]).length?`<div class="card" id="sec-pitfall"><h2>⚠️ 新手误区（先预测，再看纠正）</h2>${c.pitfalls.map((p,i)=>`<fieldset style="border:1px solid var(--line);border-radius:10px;margin:10px 0"><legend><b>${p.title}</b>：${p.q}</legend>`+p.options.map((o,j)=>`<label class="opt"><input type="radio" name="pf${i}" value="${j}"> ${o}</label>`).join('')+`<button class="ghost" onclick="pitfall(${i},this)">提交预测</button> <span id="pf-out-${i}" class="muted" aria-live="polite"></span></fieldset>`).join('')}</div>`:''}
+ <div class="card" id="sec-lesson"><h2>${chLabel(c)} · ${esc0(c.title)}</h2><p><b>学完能做什么：</b>${esc0(c.goal)} <span class="badge">${esc0(c.level)}</span> <span class="badge">约${c.minutes}分钟</span></p>${c.lesson}${c.example?`<div style="background:var(--example-bg);border-left:4px solid var(--warn);border-radius:8px;padding:12px 14px;margin:14px 0"><b>💡 举个例子</b><br>${esc0(c.example)}</div>`:''}<h3>本章速查</h3><ul>${c.cheat.map(x=>`<li>${esc0(x)}</li>`).join('')}</ul></div>
+ ${(c.pitfalls||[]).length?`<div class="card" id="sec-pitfall"><h2>⚠️ 新手误区（先预测，再看纠正）</h2>${c.pitfalls.map((p,i)=>`<fieldset style="border:1px solid var(--line);border-radius:10px;margin:10px 0"><legend><b>${esc0(p.title)}</b>：${esc0(p.q)}</legend>`+p.options.map((o,j)=>`<label class="opt"><input type="radio" name="pf${i}" value="${j}"> ${esc0(o)}</label>`).join('')+`<button class="ghost" onclick="pitfall(${i},this)">提交预测</button> <span id="pf-out-${i}" class="muted" aria-live="polite"></span></fieldset>`).join('')}</div>`:''}
  ${reviewCard(c)}
  ${c.case?`<div class="card"><h2>案例控制（${esc0(c.case)}）</h2>
- <p>案例地址：<a href="${CASE_URL[c.case]||'#'}" target="_blank" rel="noopener noreferrer">${CASE_URL[c.case]||''}</a>（先点「拉取并运行案例」，等状态探活通过再打开；static 是自签名证书，浏览器警告点继续）</p>
+ <p>运行状态：<b id="case-status">⚪ 未知（点「刷新状态」查看）</b></p>
+ <p>案例地址：<a href="${CASE_URL[c.case]||'#'}" target="_blank" rel="noopener noreferrer">${CASE_URL[c.case]||''}</a>（先点「拉取并运行案例」，状态变运行中再打开；static 是自签名证书，浏览器警告点继续；laravel 打开是 401 JSON、fastapi 是 health JSON，都属正常）</p>
  <button data-job data-needs-docker onclick="caseAct('start',this)">▶ 拉取并运行案例</button>
  <button class="ghost" data-job data-needs-docker onclick="caseAct('status',this)">刷新状态</button>
  <button class="ghost" data-job data-needs-docker onclick="caseAct('logs',this)">看日志</button>
@@ -260,19 +264,19 @@ function render(){
  <pre id="log" style="display:none" aria-live="polite"></pre></div>`:''}
  <div class="card"><h2>本章知识点（节点）入口</h2><p class="muted">每个知识点要么做下方任务练，要么读完讲解点「阅读确认」记为见过；小测全对会升级。已确认的不会再让你重复点。</p>${c.nodes.map(n=>{const hasTask=c.tasks.some(t=>t.node===n.id);const lv=DATA.state.ledger[n.id];return `<p>${esc0(n.label)} <span class="badge ${lv||''}">${{seen:'见过',practiced:'练过',mastered:'掌握'}[lv]||'未接触'}</span> <span class="muted">${hasTask?'任务入口（下方任务）':(lv?'已阅读确认':'阅读入口：读完本章讲解点确认')}</span>${hasTask||lv?'':` <button class="ghost" onclick="nodeRead('${n.id}',this)">阅读确认</button>`} <span id="nr-${n.id}" class="muted" aria-live="polite"></span></p>`}).join('')}</div>
  <div class="card" id="sec-tasks"><h2>改动任务（程序自动验收）</h2>
- ${c.tasks.map(t=>{const done=!!DATA.state.tasks[t.id];const at=taskDoneAt(t.id);return `<div class="task"><span>${done?'✅ 已完成':'⬜ 未完成'} <span class="badge">${t.tier||'动手改'}</span> ${esc0(t.label)}${t.action==='fault'&&!DATA.state.quizAttempts?.[SUB+'-'+c.id]?'<br><span class="warn">⚠️ 故障演练排在最后：建议先学完本章讲解、做完任务和小测再来排错，不然报错看不懂（不硬锁，你确认学过可直接做）。</span>':''}${t.action==='scenario'?'<br><span class="muted">情景判断：不用 Docker，选对预测即记练过。</span>':''}${done&&at?` <span class="muted">（${esc0(at)} 在本机完成）</span>`:''}${t.predict?`<br><span class="warn">先预测：${t.predict.q}</span>`+t.predict.options.map((o,j)=>`<label class="opt" style="display:inline-block;margin-right:8px"><input type="radio" name="pred-${t.id}" value="${j}"> ${o}</label>`).join(''):''}</span><button class="ghost" data-job ${t.action==='scenario'?'':'data-needs-docker'} onclick="runTask('${t.id}',this)">${done?'已完成 · 再执行一次':'执行并验收'}</button></div>`}).join('')}
+ ${c.tasks.map(t=>{const done=!!DATA.state.tasks[t.id];const at=taskDoneAt(t.id);return `<div class="task"><span>${done?'✅ 已完成':'⬜ 未完成'} <span class="badge">${t.tier||'动手改'}</span> ${esc0(t.label)}${t.action==='fault'&&!quizHalf?'<br><span class="warn">⚠️ 故障演练排在最后：本章小测还没答对过半，建议先学完讲解、任务和小测再来排错，不然报错看不懂（不硬锁，你确认学过可直接做）。</span>':''}${t.action==='scenario'?'<br><span class="muted">情景判断：不用 Docker，选对预测即记练过。</span>':''}${done&&at?` <span class="muted">（${esc0(at)} 在本机完成）</span>`:''}${t.predict?`<br><span class="warn">先预测：${esc0(t.predict.q)}</span>`+t.predict.options.map((o,j)=>`<label class="opt" style="display:inline-block;margin-right:8px"><input type="radio" name="pred-${t.id}" value="${j}"> ${esc0(o)}</label>`).join(''):''}${t.action==='code'?`<br><label class="fld" for="code-${t.id}">代码（预置实现，可改：改错跑不过，改对才验收）</label><textarea id="code-${t.id}" rows="${Math.min(16,Math.max(4,(t.starterCode||'').split('\n').length))}" spellcheck="false" style="width:100%;font-family:monospace">${esc0(t.starterCode||'')}</textarea>`:''}</span><button class="ghost" data-job ${t.action==='scenario'?'':'data-needs-docker'} onclick="runTask('${t.id}',this)">${done?'已完成 · 再执行一次':'执行并验收'}</button></div>`}).join('')}
  <pre id="task-log" style="display:none" aria-live="polite"></pre>
  ${c.tasks.map(t=>t.hasAnswer?`<details style="margin:6px 0"><summary onclick="loadTaskAns('${t.id}',this)">看参考实现与讲解（${esc0(t.label)}）</summary><div class="task-ans muted">展开后加载…</div></details>`:'').join('')}</div>
  ${SUB==='ai'?aiCards(c):''}
+ <div class="card" id="sec-quiz"><h2>小测试（预测题）</h2>
+ ${c.quiz.map((q,i)=>`<fieldset style="border:1px solid var(--line);border-radius:10px;margin:10px 0"><legend><b>${i+1}.</b> ${esc0(q.q)}</legend>`+q.options.map((o,j)=>`<label class="opt"><input type="radio" name="q${i}" value="${j}"> ${esc0(o)}</label>`).join('')+'</fieldset>').join('')}
+ <button onclick="quiz(this)">提交答案</button><p id="quiz-out" class="muted" aria-live="polite"></p></div>
  <div class="card" id="sec-ts"><details id="ts-details"><summary><b>🔧 ${esc0(subj().title)} 排错案例库（${tsCount} 条，点开看）</b></summary>
  <p class="muted">真人踩过的坑。默认折叠，不挡讲解；遇到报错时展开按症状搜。全科版在首页「排错案例库」。</p>
- ${DATA.state.quizAttempts?.[SUB+'-'+c.id]?'':'<p class="warn">⚠️ 先学后排错：本章小测还没做，建议先学完讲解、任务和小测再来查排错——没学过原理直接排错容易懵（不硬锁，急查可直接展开）。</p>'}
+ ${quizHalf?'':'<p class="warn">⚠️ 先学后排错：本章小测还没答对过半，建议先学完讲解、任务和小测再来查排错——没学过原理直接排错容易懵（不硬锁，急查可直接展开）。</p>'}
  <div class="searchrow"><div class="grow"><label class="fld" for="tsq">搜症状</label><input id="tsq" type="search" placeholder="如 502 / 权限 / 乱码…" oninput="filterTS()"></div>
  <div><label class="fld" for="tssev">严重度</label><select id="tssev" onchange="filterTS()"><option value="">全部严重度</option><option>高</option><option>中</option><option>低</option></select></div></div>
  <p id="ts-count" class="muted" aria-live="polite"></p><div id="ts-list"></div></details></div>
- <div class="card" id="sec-quiz"><h2>小测试（预测题）</h2>
- ${c.quiz.map((q,i)=>`<fieldset style="border:1px solid var(--line);border-radius:10px;margin:10px 0"><legend><b>${i+1}.</b> ${q.q}</legend>`+q.options.map((o,j)=>`<label class="opt"><input type="radio" name="q${i}" value="${j}"> ${o}</label>`).join('')+'</fieldset>').join('')}
- <button onclick="quiz(this)">提交答案</button><p id="quiz-out" class="muted" aria-live="polite"></p></div>
  <div class="card"><h2>本章学完了？</h2>${prevNextHtml()}
  <p>${(DATA.state.skipped||{})[SUB+'-'+c.id]?`<button class="ghost" onclick="unskipChapter(this)">取消跳过标记</button>`:`<button class="ghost" onclick="skipChapter(this)">⏭ 跳过本章，学下一章</button>`}
  <button class="ghost" onclick="go('#/')">← 返回科目首页</button></p></div>`;
@@ -288,14 +292,15 @@ async function caseAct(action,btn){if(BUSY){toast('已有任务在执行，等�
  setJobBusy(true);const old=btn?btn.textContent:'';if(btn)btn.textContent='执行中…';
  const stop=busyTimer('log','案例执行中');
  try{const r=await api('/api/case','POST',{subject:SUB,chapter:chapters()[CUR].id,action});stop();
- show('log',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));announce(r.ok?'案例执行完成':'案例执行失败，看日志');}
+ show('log',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));announce(r.ok?'案例执行完成':'案例执行失败，看日志');
+ const cs=$('case-status');if(cs)cs.textContent=action==='stop'?(r.ok?'⚫ 已停止':'🔴 停止失败，看日志'):action==='logs'?(r.ok?'🟢 运行中（有日志）':'⚪ 未运行或无日志'):r.ok?'🟢 运行中（探活通过）':'🔴 未运行/探活未通，看日志';}
  finally{stop();setJobBusy(false);if(btn&&document.contains(btn))btn.textContent=old;}
  await refresh(true);if(DOCKER_OK===false)updateDoctor();}
 async function runTask(task,btn){if(BUSY){toast('已有任务在执行，等它完成再点，避免日志互相覆盖。');return;}
  setJobBusy(true);const old=btn?btn.textContent:'';if(btn)btn.textContent='执行中…';
  const stop=busyTimer('task-log','执行并验收中');
  const pe=document.querySelector(`input[name=pred-${task}]:checked`);let r;
- try{r=await api('/api/task','POST',{subject:SUB,chapter:chapters()[CUR].id,task,predictAnswer:pe?+pe.value:null});}
+ const ce=$('code-'+task);try{r=await api('/api/task','POST',{subject:SUB,chapter:chapters()[CUR].id,task,predictAnswer:pe?+pe.value:null,userCode:ce?ce.value:null});}
  finally{stop();}
  const pl=r.predict?`预测${r.predict.ok?'✅对了':'❌错了'}：${r.predict.explain}\n`:'';
  const out=pl+(r.ok?'✅ 验收通过\n':'❌ 未通过\n')+(r.log||r.error||'');
@@ -363,7 +368,7 @@ async function boot(){const slow=setTimeout(()=>{const e=$('boot-skel');if(e)e.i
  try{await refresh(true);clearTimeout(slow);if(DATA){_routeKey='';await applyRoute(true);}}catch(e){clearTimeout(slow);$('home').innerHTML='<div class="card"><h2>加载失败</h2><p>'+esc(e.message||e)+'</p><p><button onclick="location.reload()">刷新重试</button></p></div>';}}
 async function skipChapter(btn){if(!await confirmDlg('跳过本章？只标记跳过、不记掌握，之后可在目录里点回来取消跳过。','跳过本章'))return;await withLoading(btn,'处理中…',async()=>{await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id});toast('已标记跳过本章。');if(CUR<chapters().length-1)openCh(chapters()[CUR+1].id);else await refresh();});}
 async function unskipChapter(btn){await withLoading(btn,'处理中…',async()=>{await api('/api/skip','POST',{subject:SUB,chapter:chapters()[CUR].id,undo:true});toast('已取消跳过标记。');await refresh();});}
-function tsItem(t,sub){return `<div style="border-bottom:1px dashed var(--line);padding:10px 0"><b>❌ ${t.symptom}</b> ${sub?`<span class="badge">${sub}</span>`:''} <span class="badge ${t.severity==='高'?'seen':''}">严重度 ${t.severity||'中'}</span> <span class="badge">${t.source}</span>${t.sourceUrl?` <a href="${esc0(t.sourceUrl)}" target="_blank" rel="noopener noreferrer">出处↗</a>`:''}<br><span class="muted">原因：</span>${t.cause}<br><span class="ok">解法：</span>${t.fix}<br><span class="muted">定位命令：</span><code>${esc(t.commands||'')}</code> <button class="ghost" style="padding:8px 14px" onclick="copyCmd(this)" aria-label="复制定位命令">复制命令</button><br><span class="muted">验证：</span>${t.verify||''}</div>`}
+function tsItem(t,sub){return `<div style="border-bottom:1px dashed var(--line);padding:10px 0"><b>❌ ${esc0(t.symptom)}</b> ${sub?`<span class="badge">${esc0(sub)}</span>`:''} <span class="badge ${t.severity==='高'?'seen':''}">严重度 ${esc0(t.severity||'中')}</span> <span class="badge">${esc0(t.source)}</span>${t.sourceUrl?` <a href="${safeUrl(t.sourceUrl)}" target="_blank" rel="noopener noreferrer">出处↗</a>`:''}<br><span class="muted">原因：</span>${esc0(t.cause)}<br><span class="ok">解法：</span>${esc0(t.fix)}<br><span class="muted">定位命令：</span><code>${esc(t.commands||'')}</code> <button class="ghost" style="padding:8px 14px" onclick="copyCmd(this)" aria-label="复制定位命令">复制命令</button><br><span class="muted">验证：</span>${esc0(t.verify||'')}</div>`}
 function filterTS(){const kw=($('tsq')?.value||'').trim();const sev=$('tssev')?.value||'';
  const list=(subj().troubleshooting||[]).filter(t=>(!sev||t.severity===sev)&&(!kw||(t.symptom+t.cause+t.fix+(t.commands||'')).includes(kw)));
  if($('ts-count'))$('ts-count').textContent='命中 '+list.length+' 条';
@@ -385,7 +390,7 @@ async function renderCoach(){if(location.hash!=='#/coach'&&!_applyingRoute){go('
  COACH_ORDER={};
  $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button></p><h2 style="font-size:22px">🧭 排查教练（${COACH.length} 个场景）</h2>
  <p class="muted">给症状，按你认为的排查顺序依次点步骤，提交后程序按顺序正确性评分并讲解为什么这个顺序。口诀：状态→日志→端口→配置→网络→依赖，由近到远、先证死活。</p>`+
- COACH.map(c=>`<div class="card"><h3 style="font-size:17px">❌ ${c.symptom}</h3><div id="coach-steps-${c.id}">${c.steps.map((t,i)=>`<button class="ghost" aria-pressed="false" data-step="${i}" onclick="coachPick('${c.id}',${i},this)">${t}</button>`).join('')}</div>
+ COACH.map(c=>`<div class="card"><h3 style="font-size:17px">❌ ${esc0(c.symptom)}</h3><div id="coach-steps-${c.id}">${c.steps.map((t,i)=>`<button class="ghost" aria-pressed="false" data-step="${i}" onclick="coachPick('${c.id}',${i},this)">${esc0(t)}</button>`).join('')}</div>
  <p>你的顺序：<span id="coach-order-${c.id}" class="muted" aria-live="polite">（依次点击上方步骤，选错可撤销一步）</span></p>
  <p><button onclick="coachSubmit('${c.id}',this)">提交评分</button><button class="ghost" onclick="coachUndo('${c.id}')">↩ 撤销一步</button><button class="ghost" onclick="coachReset('${c.id}')">全部重排</button></p>
  <pre id="coach-out-${c.id}" style="display:none" aria-live="polite"></pre></div>`).join('');
@@ -487,7 +492,7 @@ function filterModels(){const kw=($('mq')?.value||'').trim().toLowerCase();const
  const byCat={};list.forEach(m=>{(byCat[m.category]=byCat[m.category]||[]).push(m);});
  $('mlist').innerHTML=list.length?Object.entries(byCat).map(([cat,items],ci)=>`<details ${kw||cat===cat&&ci===0?'open':''}><summary><b>${esc0(cat)}（${items.length} 条）</b></summary>`+items.map(m=>`<div class="card" style="border-left:4px solid #a371f7">
  <h3>${esc0(m.model)} <span class="badge">${esc0(m.category)}</span> <span class="badge">${esc0(m.vendor)}</span></h3>
- <p>${esc0(m.strength)}</p><p class="muted">上下文：${esc0(m.context||'待核实')} · 价格：${esc0(m.price||'待核实')} · <a href="${esc0(m.url)}" target="_blank" rel="noopener">官网</a></p></div>`).join('')+'</details>').join('')
+ <p>${esc0(m.strength)}</p><p class="muted">上下文：${esc0(m.context||'待核实')} · 价格：${esc0(m.price||'待核实')} · <a href="${safeUrl(m.url)}" target="_blank" rel="noopener">官网</a></p></div>`).join('')+'</details>').join('')
  :'<p class="muted">没搜到，换个关键词。</p>';}
 
 async function pitfall(i,btn){const el=document.querySelector(`input[name=pf${i}]:checked`);if(!el){$('pf-out-'+i).textContent='先选一个预测';return}
@@ -497,13 +502,13 @@ async function pitfall(i,btn){const el=document.querySelector(`input[name=pf${i}
 function reviewCard(c){const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id);
  if(!due.length)return '';
  return `<div class="card"><h2>🔁 复测到期（${due.length} 项）</h2>`+due.map((d,i)=>d.type==='ai-seen'?
-  `<p><b>${d.label}</b>（看过答案重做，≥80 分过）</p><p>${esc(d.q||'')}</p><label class="fld" for="rv-ai-${i}">复测答案（草稿自动保存）</label><textarea id="rv-ai-${i}" rows="6">${esc(d.starter||'')}</textarea><button class="ghost" onclick="reviewAiAns('${d.exercise}',${i},this)">提交复测评分</button> <span id="rv-out-${i}" class="muted" aria-live="polite"></span>`:
-  `<fieldset style="border:1px solid var(--line);border-radius:10px;margin:10px 0"><legend><b>${d.label}</b>（第 ${d.stage+1} 轮）：${d.q}</legend>`+d.options.map((o,j)=>`<label class="opt"><input type="radio" name="rv${i}" value="${j}"> ${o}</label>`).join('')+
+  `<p><b>${esc0(d.label)}</b>（看过答案重做，≥80 分过）</p><p>${esc(d.q||'')}</p><label class="fld" for="rv-ai-${i}">复测答案（草稿自动保存）</label><textarea id="rv-ai-${i}" rows="6">${esc(d.starter||'')}</textarea><button class="ghost" onclick="reviewAiAns('${d.exercise}',${i},this)">提交复测评分</button> <span id="rv-out-${i}" class="muted" aria-live="polite"></span>`:
+  `<fieldset style="border:1px solid var(--line);border-radius:10px;margin:10px 0"><legend><b>${esc0(d.label)}</b>（第 ${d.stage+1} 轮）：${esc0(d.q)}</legend>`+d.options.map((o,j)=>`<label class="opt"><input type="radio" name="rv${i}" value="${j}"> ${esc0(o)}</label>`).join('')+
   `<button class="ghost" onclick="reviewAns('${d.node}',${i},this)">提交复测</button> <span id="rv-out-${i}" class="muted" aria-live="polite"></span></fieldset>`).join('')+'</div>';}
 async function reviewAiAns(ex,i,btn){await withLoading(btn,'评分中…',async()=>{const r=await api('/api/review','POST',{type:'ai-seen',exercise:ex,text:$('rv-ai-'+i).value});
- const out=r.notDue?('⏳ '+r.error):((r.ok?'✅ ':'❌ ')+'得分 '+r.score+'/'+r.total+'。'+r.explain);
+ const out=r.notDue?('⏳ '+esc0(r.error||'')):(r.score==null?('❌ 提交失败：'+esc0(r.error||'服务端无响应')+'，没记分，稍后重试。'):((r.ok?'✅ ':'❌ ')+'得分 '+r.score+'/'+r.total+'。'+esc0(r.explain||'')));
  if($('rv-out-'+i))$('rv-out-'+i).innerHTML=out;announce(out);toast(out);
- setTimeout(async()=>{_scrollTopNext=false;await refresh();},1800);});}
+ if(r.score!=null)setTimeout(async()=>{_scrollTopNext=false;await refresh();},1800);});}
 async function nodeRead(node,btn){if(btn&&btn.disabled)return;if(btn){btn.disabled=true;btn.textContent='确认中…';}
  const r=await api('/api/node/read','POST',{node});
  if(r.ok){if(btn){btn.textContent='✅ 已阅读确认';btn.disabled=true;}if($('nr-'+node))$('nr-'+node).textContent=r.log||'已记为见过';announce('已阅读确认，记为见过');}
@@ -511,7 +516,7 @@ async function nodeRead(node,btn){if(btn&&btn.disabled)return;if(btn){btn.disabl
  setTimeout(async()=>{await refresh(true);_scrollTopNext=false;render();},600);}
 async function reviewAns(node,i,btn){const el=document.querySelector(`input[name=rv${i}]:checked`);if(!el){$('rv-out-'+i).textContent='先选答案';return}
  await withLoading(btn,'提交中…',async()=>{const r=await api('/api/review','POST',{node,answer:+el.value});
- const out=r.notDue?('⏳ '+r.error):((r.ok?'✅ 对了。':'❌ 错了，已记错因本，1天后重出。')+(r.explain||'')+(r.done?' 三轮复测完成，记掌握。':''));
+ const out=r.notDue?('⏳ '+esc0(r.error||'')):((r.ok?'✅ 对了。':'❌ 错了，已记错因本，1天后重出。')+esc0(r.explain||'')+(r.done?' 三轮复测完成，记掌握。':''));
  if($('rv-out-'+i))$('rv-out-'+i).innerHTML=out;announce(out);toast(out);
  setTimeout(async()=>{_scrollTopNext=false;await refresh();},1500);});}
 let GLOSSARY=null;
@@ -577,7 +582,7 @@ async function renderDiff(caseName){const want='#/diff'+(caseName?'/'+caseName:'
  $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button>
  ${['fastapi','laravel','thinkphp','wordpress','express','static'].map(c=>`<button class="ghost" ${d.case===c?'aria-current="page"':''} onclick="go('#/diff/${c}')">${c}</button>`).join('')}</p>
  <h2 style="font-size:22px">🔀 原版 / 教学版 diff（${d.case}）</h2>
- <div class="card"><h2>改动点与原因（锚定官方文档）</h2><ul>${d.notes.map(n=>`<li>${esc0(n.point)} <a href="${esc0(n.doc)}" target="_blank" rel="noopener">官方文档</a></li>`).join('')}</ul></div>
+ <div class="card"><h2>改动点与原因（锚定官方文档）</h2><ul>${d.notes.map(n=>`<li>${esc0(n.point)} <a href="${safeUrl(n.doc)}" target="_blank" rel="noopener">官方文档</a></li>`).join('')}</ul></div>
  ${files.map((f,fi)=>`<div class="card"><details ${fi===0?'open':''}><summary><b>${esc0(f)}</b>（点开/折叠对照）</summary><div class="diff-grid">
  <div><b>原版</b><pre>${esc(d.original[f]||'（原版无此文件）')}</pre></div>
  <div><b>教学版</b><pre>${esc(d.teaching[f]||'（教学版无此文件）')}</pre></div></div></details></div>`).join('')}`;
