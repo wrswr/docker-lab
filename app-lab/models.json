@@ -257,51 +257,6 @@
    "compareNote": "价格为输入/输出每百万 token（图片/视频/语音为各自计价单位，见 price 原文）；币种不同不可直接比，needsVerify=true 的不要用于选型决策。"
   },
   {
-   "category": "编程",
-   "vendor": "Anthropic",
-   "model": "Claude Opus 5.6",
-   "strength": "长时Agent编码官方推荐默认档（同一模型跨分类收录，亦见「文本/通用」）",
-   "context": "1M",
-   "price": "输入 $4 / 输出 $20（每百万 token）",
-   "url": "https://platform.claude.com/docs/en/models/overview",
-   "needsVerify": false,
-   "priceCurrency": "USD",
-   "alsoIn": [
-    "文本/通用"
-   ],
-   "compareNote": "价格为输入/输出每百万 token（图片/视频/语音为各自计价单位，见 price 原文）；币种不同不可直接比，needsVerify=true 的不要用于选型决策。"
-  },
-  {
-   "category": "编程",
-   "vendor": "OpenAI",
-   "model": "GPT-6.2 Sol",
-   "strength": "编码到规模化Agent主力（同一模型跨分类收录，亦见「文本/通用」）",
-   "context": "1.05M",
-   "price": "输入 $2 / 输出 $10（每百万 token）",
-   "url": "https://developers.openai.com/api/docs/models/compare",
-   "needsVerify": false,
-   "priceCurrency": "USD",
-   "alsoIn": [
-    "文本/通用"
-   ],
-   "compareNote": "价格为输入/输出每百万 token（图片/视频/语音为各自计价单位，见 price 原文）；币种不同不可直接比，needsVerify=true 的不要用于选型决策。"
-  },
-  {
-   "category": "推理",
-   "vendor": "Google",
-   "model": "Gemini 4 Carbon",
-   "strength": "最强推理、科学/安全推理（同一模型跨分类收录，亦见「文本/通用」）",
-   "context": "1M",
-   "price": "输入 $4 / 输出 $20（每百万 token）",
-   "url": "https://aistudio.google.com/docs/latest-model",
-   "needsVerify": false,
-   "priceCurrency": "USD",
-   "alsoIn": [
-    "文本/通用"
-   ],
-   "compareNote": "价格为输入/输出每百万 token（图片/视频/语音为各自计价单位，见 price 原文）；币种不同不可直接比，needsVerify=true 的不要用于选型决策。"
-  },
-  {
    "category": "推理",
    "vendor": "DeepSeek",
    "model": "DeepSeek-V4.1-Flash 思考模式",
@@ -463,26 +418,11 @@
    "model": "Gemini 4 系列",
    "strength": "文本/图片/音频/视频/PDF统一输入",
    "context": "1M",
-   "price": "见文本/通用分类同模型（输入/输出每百万 token）",
+   "price": "见文本/通用分类各型号（系列汇总条目，无单一价格，待逐型号核实）",
    "url": "https://aistudio.google.com/docs/latest-model",
-   "needsVerify": false,
+   "needsVerify": true,
    "priceCurrency": "待核实",
    "alsoIn": [],
-   "compareNote": "价格为输入/输出每百万 token（图片/视频/语音为各自计价单位，见 price 原文）；币种不同不可直接比，needsVerify=true 的不要用于选型决策。"
-  },
-  {
-   "category": "多模态",
-   "vendor": "阿里通义",
-   "model": "Qwen4-Max",
-   "strength": "原生视觉多模态（同一模型跨分类收录，亦见「国产主力」）",
-   "context": "1M",
-   "price": "输入 ¥10 / 输出 ¥30（每百万 token）",
-   "url": "https://tongyi.aliyun.com",
-   "needsVerify": false,
-   "priceCurrency": "CNY",
-   "alsoIn": [
-    "国产主力"
-   ],
    "compareNote": "价格为输入/输出每百万 token（图片/视频/语音为各自计价单位，见 price 原文）；币种不同不可直接比，needsVerify=true 的不要用于选型决策。"
   },
   {
@@ -642,5 +582,5 @@
    "compareNote": "价格为输入/输出每百万 token（图片/视频/语音为各自计价单位，见 price 原文）；币种不同不可直接比，needsVerify=true 的不要用于选型决策。"
   }
  ],
- "note": "needsVerify/priceCurrency/alsoIn 为结构化标注（2027-01-01 由现有 price/context 文本派生，未重新核查官网价）；updated 仍为上次官网核查日期。跨分类重复收录见 alsoIn，不计独立模型数。"
+ "note": "去重说明（2027-01-02 整理，未重新核查官网价）：原 48 条中 4 个模型跨分类重复收录（GPT-6.2 Sol、Claude Opus 5.6 亦属「编程」，Gemini 4 Carbon 亦属「推理」，Qwen4-Max 亦属「多模态」），现每模型只保留一条、共 44 个独立模型；category 保留字符串主分类、跨分类归属写入 alsoIn 数组，不改成 category 数组——前端 index.html 按 m.category 字符串分组/筛选（Set 去重、=== 比较、byCat 分组），后端 server.js sanitizeModels 也只白名单清洗字符串字段，category 改数组会被 String() 压成逗号串且前端分组失效。注意：当前前端与后端均未使用 alsoIn（后端清洗还会丢弃 alsoIn/needsVerify/priceCurrency/compareNote），故去重后「编程」分类在页面上消失、跨分类模型只出现在主分类下（strength 文案仍注明亦见哪类、搜索可命中），要恢复跨分类展示需前端按 [category,...alsoIn] 展开分组且后端白名单放行 alsoIn。价格核查日期仍为 updated=2026-12-30（上次官网核查日，本次仅去重与标注整理）；needsVerify=true 共 13 条（原 12 条，另 Gemini 4 系列为系列汇总条目、无单一价格，原 priceCurrency=待核实却标 needsVerify=false，现已诚实改标 true），这些条目价格/上下文未核实、不要用于选型决策；其余价格为输入/输出每百万 token（图片/视频/语音/订阅为各自计价单位，见 price 原文），币种不同不可直接比。"
 }

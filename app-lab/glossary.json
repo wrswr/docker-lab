@@ -6,462 +6,462 @@
    "en": "Image",
    "desc": "只读模板，打包了程序与环境，容器由它启动。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "容器",
    "en": "Container",
-   "desc": "镜像跑起来的隔离进程实例。",
+   "desc": "像把程序连同运行环境装进独立小房间，互不干扰，搬到哪台机器都能同样跑。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "数据卷",
    "en": "Volume",
    "desc": "独立于容器生命周期的数据存储，删容器不丢。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "端口映射",
    "en": "Port Mapping",
    "desc": "把容器端口暴露到宿主机，如 8000:8000。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "编排",
    "en": "Orchestration（Compose 是其单机实现之一）",
    "desc": "协调多容器/多服务的启动、网络、扩缩与恢复；Docker Compose 是单机编排工具，Kubernetes 是集群编排，两者不是编排的同义词。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "健康检查",
    "en": "Healthcheck",
-   "desc": "定期探活判断服务是否真能接客。",
+   "desc": "像定时敲门问服务还活着没、能不能接客，答不上来就别再往它那儿派活。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "镜像仓库",
    "en": "Registry",
    "desc": "存放与分发镜像的仓库，如 Docker Hub/私有仓库。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "标签",
    "en": "Tag",
    "desc": "镜像版本名，如 lab-v1，回滚靠它；标签可被覆盖，锁确切内容用 digest（@sha256:…）。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "反向代理",
    "en": "Reverse Proxy",
-   "desc": "网关替客户端转发请求到后端。",
+   "desc": "像大楼前台，访客只找前台，前台再把请求转给后面真正的办公室（后端）。",
    "subject": "nginx",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "负载均衡",
    "en": "Load Balancing",
-   "desc": "请求分发到多个后端分摊压力。",
+   "desc": "像超市多开几个收银台，把请求分流到多个后端，别让一台机器累死。",
    "subject": "nginx",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "限流",
    "en": "Rate Limiting",
-   "desc": "限制单位时间请求数，防刷防打崩。",
+   "desc": "像景区限流放行，单位时间只放这么多请求进来，防刷也防把服务打崩。",
    "subject": "nginx",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "状态码 502",
    "en": "Bad Gateway",
-   "desc": "网关后面的服务没正常回应。",
+   "desc": "像前台开门了但后厨没上班：网关收到请求，后面的服务却没正常回应。",
    "subject": "nginx",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "索引",
    "en": "Index",
-   "desc": "加速查询的数据结构，代价是写入变慢。",
+   "desc": "像书的目录，按关键词直接翻到那页不用逐页找；代价是写数据时也要更新目录。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "事务",
    "en": "Transaction",
-   "desc": "一组操作要么全成要么全撤销。",
+   "desc": "像银行转账，扣钱和到账要么一起成功、要么一起撤销，不能只成一半。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "预处理",
    "en": "Prepared Statement",
-   "desc": "SQL 与参数分离，防注入。",
+   "desc": "先把 SQL 模板和参数分开发，参数只当数据不当命令，从源头防 SQL 注入。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "备份恢复",
    "en": "Backup / Restore",
-   "desc": "导出数据并能还原，备份必须验证可恢复。",
+   "desc": "把数据导出存好、坏了能还原回来；没真恢复过一次的备份等于没有备份。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "缓存",
    "en": "Cache",
-   "desc": "把热数据放快存储加速读取，可过期。",
+   "desc": "像把常用东西放手边抽屉，先查抽屉再跑仓库（数据库），快但可能过期。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "缓存雪崩",
    "en": "Cache Avalanche",
-   "desc": "大量缓存同时过期，请求砸向数据库。",
+   "desc": "大量缓存同一时刻过期，像大坝决口，请求一窝蜂全砸向数据库。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "分布式锁",
    "en": "Distributed Lock",
    "desc": "多进程/多机互斥执行的锁；Redis 实现要用随机 token+Lua 校验释放、长任务续期，主从异步复制下锁可能丢失，强一致靠数据库兜底。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "持久化",
    "en": "Persistence",
-   "desc": "内存数据落盘，重启不丢。",
+   "desc": "把内存里的数据写到硬盘上落盘，像把脑子里记的写进笔记本，重启不丢。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "管道",
    "en": "Pipe",
-   "desc": "把前命令输出喂给后命令。",
+   "desc": "像流水线传送带，前一个命令的输出直接变成后一个命令的输入，如 ls | grep。",
    "subject": "shell",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "退出码",
    "en": "Exit Code",
-   "desc": "命令成败数字，0 为成功。",
+   "desc": "命令跑完留下的成绩单数字，0 是成功、非 0 是失败，脚本靠它判断要不要继续。",
    "subject": "shell",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "环境变量",
    "en": "Environment Variable",
-   "desc": "注入配置的方式，密钥走它不进代码。",
+   "desc": "从外面注入的配置，如把数据库密码放环境里而不是代码里，换机器不用改代码。",
    "subject": "shell",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "幂等",
    "en": "Idempotent",
-   "desc": "重复执行结果不变，重试才安全。",
+   "desc": "同一件事做一次和做十次结果一样，像按电梯按钮多按几下也只来一趟，重试才安全。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "路由",
    "en": "Route",
-   "desc": "URL 路径到处理函数的映射。",
+   "desc": "像快递分拣表，URL 路径对应哪个处理函数，如 /users 交给查用户列表的函数。",
    "subject": "php",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "中间件",
    "en": "Middleware",
-   "desc": "请求进业务前后的统一处理层。",
+   "desc": "像进门安检加出门盖章，请求进业务前、响应出去后统一过一层，如查登录态。",
    "subject": "php",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "协程",
    "en": "Goroutine",
-   "desc": "Go 的轻量并发单元。",
+   "desc": "Go 里超轻量的并发小工，一个线程能养几万个，靠通道互相传话协作。",
    "subject": "go",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "通道",
    "en": "Channel",
-   "desc": "goroutine 间传数据的管道。",
+   "desc": "goroutine 之间传数据的传送带，一个往里放、一个从里取，还能顺便同步节奏。",
    "subject": "go",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "异常",
    "en": "Exception",
-   "desc": "可捕获的错误信号，别裸吞。",
+   "desc": "程序出错时抛出的信号，用 try 接住处理；别裸吞，否则 bug 会悄悄埋雷。",
    "subject": "python",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "虚拟环境",
    "en": "Virtualenv",
-   "desc": "隔离 Python 依赖的目录。",
+   "desc": "给每个 Python 项目单独配的工具箱，依赖互不打架，删掉重建也不伤系统。",
    "subject": "python",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "Token",
    "en": "Token",
    "desc": "模型处理文本的最小计费/上下文单位，由分词器切分；输入 token（你发的）与输出 token（模型回的）分开计价，中文约 1 个汉字≈0.5~1.5 token 视模型而定，不能简单换算字数。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "上下文窗口",
    "en": "Context Window",
-   "desc": "模型一次能看的文本上限。",
+   "desc": "模型一次能看的文本上限，像桌面大小，材料堆超过桌面就看不见、会忘事。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "温度",
    "en": "Temperature",
-   "desc": "控制输出随机性，低稳高散。",
+   "desc": "控制模型回答的随机程度，低了稳重保守、高了发散有创意，查事实宜低。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "幻觉",
    "en": "Hallucination",
-   "desc": "模型编造看似合理的不实内容。",
+   "desc": "模型一本正经编造不存在的内容，像不懂装懂，关键事实必须另行核对出处。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "提示词",
    "en": "Prompt",
-   "desc": "给模型的任务说明书，要写全计划。",
+   "desc": "给模型的任务说明书，目标、步骤、格式、验收写得越全，输出越靠谱。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "函数调用",
    "en": "Function Calling（Tool Use 的一种）",
    "desc": "模型按结构化格式提出调用某个函数的参数、由你的代码执行再回喂结果；Tool Use 范围更广（含搜索、代码执行等工具），函数调用是其中最常见的一种，不完全等同。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "技能",
    "en": "Skill",
    "desc": "把做事方法写成说明书让 AI 按规矩干活。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "MCP",
    "en": "Model Context Protocol",
-   "desc": "AI 工具的标准化接口协议。",
+   "desc": "AI 接工具的统一插座标准，工具按规矩暴露接口，模型不用为每个工具学新接法。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "RAG",
    "en": "Retrieval-Augmented Generation",
    "desc": "先检索资料、再把片段塞进提示词让模型带出处回答；出处来自应用层检索约束与引用要求，不是模型天生会标注——没检索到就应说不知道。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 7
   },
   {
    "zh": "向量",
    "en": "Vector（Embedding 的产物）",
    "desc": "一串数字坐标；Embedding 是把文本映射成向量的模型/过程，向量是它的输出。相似检索比的是向量距离。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 7
   },
   {
    "zh": "智能体",
    "en": "Agent",
-   "desc": "规划→调工具→观察→再规划的循环体。",
+   "desc": "能自己规划、调工具、看结果再调整的 AI，像会自己跑腿办事的助理。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "提示注入",
    "en": "Prompt Injection",
    "desc": "把恶意指令混进 AI 读取的内容：直接注入是用户自己在对话里下指令套话，间接注入是藏在网页/邮件/文档等外部内容里被 AI 读到时触发，后者更危险。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 9
   },
   {
    "zh": "微调",
    "en": "Fine-tuning",
-   "desc": "用数据再训练模型改行为，贵且慢。",
+   "desc": "拿自有数据再训练模型改它的行为，像岗前特训，效果好但贵、慢、要备数据。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 11
   },
   {
    "zh": "量化",
    "en": "Quantization",
-   "desc": "压缩模型精度换体积与速度。",
+   "desc": "把模型数字精度压低换体积和速度，像照片压缩，本地小内存也能跑，略损质量。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 11
   },
   {
    "zh": "回滚",
    "en": "Rollback",
-   "desc": "新版出问题切回旧标签恢复服务。",
+   "desc": "新版上线出问题时切回旧标签恢复服务，像新菜翻车立刻换回老菜单。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 12
   },
   {
    "zh": "熔断",
    "en": "Circuit Breaker",
-   "desc": "后端持续失败时快速失败防拖垮。",
+   "desc": "后端一直失败就先快速拒绝请求，像保险丝跳闸，防故障拖垮整条链路。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "服务发现",
    "en": "Service Discovery",
-   "desc": "按服务名找到后端地址。",
+   "desc": "按服务名就能找到后端地址，不用写死 IP，像通讯录按名字查号码。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 7
   },
   {
    "zh": "最小权限",
    "en": "Least Privilege",
-   "desc": "只给完成任务必需的权限。",
+   "desc": "只给完成任务必需的权限，像保洁只给大厅钥匙不给保险柜钥匙，防误伤防盗。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 9
   },
   {
    "zh": "域名",
    "en": "Domain",
    "desc": "网站的名字，如example.com，靠DNS翻译成IP",
    "subject": "server",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "DNS解析",
    "en": "DNS Resolution",
-   "desc": "把域名翻译成IP的电话簿系统",
+   "desc": "把域名翻译成 IP 的电话簿系统，浏览器先查它才知道网站服务器在哪。",
    "subject": "server",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "A记录",
    "en": "A Record",
-   "desc": "域名指向IPv4地址的记录",
+   "desc": "DNS 里把域名直接指向一个 IPv4 地址的记录，如 example.com 指向 1.2.3.4。",
    "subject": "server",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "CNAME记录",
    "en": "CNAME Record",
    "desc": "域名别名指向另一个域名；主域名（apex/@）不能配 CNAME，用 A 或 ALIAS。",
    "subject": "server",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "MX记录",
    "en": "MX Record",
-   "desc": "指定收邮件的服务器",
+   "desc": "DNS 里指定由哪台服务器收这个域名邮件的记录，配错了邮件就收不到。",
    "subject": "server",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "TXT记录",
    "en": "TXT Record",
-   "desc": "文本记录，用于域名验证与SPF",
+   "desc": "DNS 里的文本备注栏，常用于域名归属验证和 SPF 防伪造发件人。",
    "subject": "server",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "TTL",
    "en": "Time To Live",
-   "desc": "DNS缓存时间秒数，越小生效越快",
+   "desc": "DNS 答案能缓存多少秒，像通知的有效期，越小改解析生效越快、查询也越多。",
    "subject": "server",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "公网IP",
    "en": "Public IP",
-   "desc": "全球唯一、别人能访问的地址",
+   "desc": "全球唯一、能被互联网直接找到的地址，像能收快递的正式门牌号。",
    "subject": "server",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "内网IP",
    "en": "Private IP",
    "desc": "只在局域网内用的地址如192.168.x.x",
    "subject": "server",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "NAT",
    "en": "Network Address Translation",
-   "desc": "多设备共用一个公网IP的转换",
+   "desc": "多台设备共用一个公网 IP 上网的转换，像全楼共用一个对外总机号码。",
    "subject": "server",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "端口",
    "en": "Port",
-   "desc": "IP后的房间号，区分不同服务",
+   "desc": "IP 后面的房间号，区分同一台机器上的不同服务，如 80 是网站、22 是 SSH。",
    "subject": "server",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "安全组",
    "en": "Security Group",
-   "desc": "云厂商机房门口的防火墙",
+   "desc": "云厂商在服务器门口设的防火墙规则，决定哪些端口能被外面访问。",
    "subject": "server",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "带宽",
    "en": "Bandwidth",
    "desc": "水管粗细 Mbps，下载速度除以 8：5Mbps≈0.625MB/s≈625kB/s。",
    "subject": "server",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "备案",
    "en": "ICP Filing",
-   "desc": "国内服务器开网站的域名登记",
+   "desc": "用国内服务器开网站前给域名做的登记，没备案域名会被拦截打不开。",
    "subject": "server",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "HTTPS证书",
    "en": "TLS Certificate",
-   "desc": "证明域名归属并加密传输",
+   "desc": "证明域名归属并加密传输的证件，浏览器小锁头就是它，过期网站会报警。",
    "subject": "server",
-   "chapter": null
+   "chapter": 7
   },
   {
    "zh": "子网掩码",
    "en": "Subnet Mask",
-   "desc": "划分网段范围，/24是256个地址",
+   "desc": "划定网段范围的尺子，如 /24 表示这个网段有 256 个地址。",
    "subject": "server",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "网关",
    "en": "Gateway",
-   "desc": "出局域网的门，通常是.1",
+   "desc": "出局域网的大门，通常是 .1 地址，去外网的流量都先经它转发。",
    "subject": "server",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "快照",
    "en": "Snapshot",
-   "desc": "服务器磁盘某一时刻的备份镜像",
+   "desc": "给服务器磁盘在某一时刻拍的照片，搞坏了能一键回到拍照那一刻。",
    "subject": "server",
-   "chapter": null
+   "chapter": 9
   },
   {
    "zh": "装饰器",
@@ -487,7 +487,7 @@
   {
    "zh": "虚拟环境 venv",
    "en": "venv",
-   "desc": "每项目隔离依赖的 Python 环境。",
+   "desc": "Python 自带的虚拟环境工具，给每个项目隔离依赖，如 .venv 目录就是它。",
    "subject": "python",
    "chapter": 5
   },
@@ -557,7 +557,7 @@
   {
    "zh": "消息队列",
    "en": "Message Queue",
-   "desc": "慢活异步消费，任务要可重试且幂等。",
+   "desc": "慢活先排队、后台慢慢消费的队伍，如发邮件进队列，任务要能重试且幂等。",
    "subject": "php",
    "chapter": 5
   },
@@ -571,7 +571,7 @@
   {
    "zh": "接口 interface",
    "en": "Interface",
-   "desc": "一组方法签名，实现方法即自动满足。",
+   "desc": "Go 里一组方法签名的约定，谁实现了这些方法就自动算满足，不用显式声明。",
    "subject": "go",
    "chapter": 2
   },
@@ -585,7 +585,7 @@
   {
    "zh": "Context",
    "en": "context.Context",
-   "desc": "传取消信号与超时，请求取消下游要停。",
+   "desc": "Go 里传递取消信号和超时的接力棒，请求取消了下游就该停手别白干。",
    "subject": "go",
    "chapter": 3
   },
@@ -599,7 +599,7 @@
   {
    "zh": "WaitGroup",
    "en": "sync.WaitGroup",
-   "desc": "等一组 goroutine 全部干完。",
+   "desc": "Go 里的计数器，等一组 goroutine 全部干完再往下走，像点名等全员到齐。",
    "subject": "go",
    "chapter": 3
   },
@@ -613,7 +613,7 @@
   {
    "zh": "try_files",
    "en": "try_files",
-   "desc": "按序找文件找不到回退，单页应用常用。",
+   "desc": "nginx 按顺序找文件、找不到就回退的规则，单页应用刷新不 404 靠它。",
    "subject": "nginx",
    "chapter": 1
   },
@@ -627,14 +627,14 @@
   {
    "zh": "WebSocket",
    "en": "WebSocket",
-   "desc": "长连接双向通信，代理要显式升级头。",
+   "desc": "浏览器和服务器之间的长连接双向通道，聊天、实时推送靠它，代理要显式升级。",
    "subject": "nginx",
    "chapter": 2
   },
   {
    "zh": "gzip 压缩",
    "en": "gzip",
-   "desc": "压缩文本响应省带宽，图片视频别再压。",
+   "desc": "把文本响应压小再传输省带宽，像真空压缩行李，图片视频已压缩别再压。",
    "subject": "nginx",
    "chapter": 3
   },
@@ -648,7 +648,7 @@
   {
    "zh": "联合索引",
    "en": "Composite Index",
-   "desc": "多列索引按最左前缀生效。",
+   "desc": "多列组成的索引，按最左前缀生效，如 (a,b) 能查 a、查 a+b，单查 b 不行。",
    "subject": "mysql",
    "chapter": 2
   },
@@ -662,7 +662,7 @@
   {
    "zh": "MVCC",
    "en": "MVCC",
-   "desc": "多版本并发控制，快照读不阻塞写。",
+   "desc": "多版本并发控制，读的人看快照旧版、写的人改新版，互不阻塞。",
    "subject": "mysql",
    "chapter": 3
   },
@@ -690,14 +690,14 @@
   {
    "zh": "SCAN",
    "en": "SCAN",
-   "desc": "游标分批遍历键，生产替代 KEYS。",
+   "desc": "Redis 游标分批遍历键的安全做法，生产环境替代一次扫全库的 KEYS。",
    "subject": "redis",
    "chapter": 1
   },
   {
    "zh": "Pipeline",
    "en": "Pipeline",
-   "desc": "多命令打包一次往返，省延迟但非事务。",
+   "desc": "把多条 Redis 命令打包一次往返发完，省网络延迟，但不是事务、不保证原子。",
    "subject": "redis",
    "chapter": 3
   },
@@ -725,7 +725,7 @@
   {
    "zh": "cron",
    "en": "cron",
-   "desc": "定时任务，环境极简要写绝对路径。",
+   "desc": "Linux 定时任务表，如每天凌晨跑备份；环境极简，命令要写绝对路径。",
    "subject": "shell",
    "chapter": 4
   },
@@ -746,7 +746,7 @@
   {
    "zh": "ENTRYPOINT",
    "en": "ENTRYPOINT",
-   "desc": "容器必跑程序，CMD 是其默认参数。",
+   "desc": "容器启动必跑的程序，CMD 是给它的默认参数，像开机自启的主程序。",
    "subject": "docker",
    "chapter": 1
   },
@@ -788,7 +788,7 @@
   {
    "zh": "RAG 评测",
    "en": "RAG Evaluation",
-   "desc": "量检索命中率、忠实度、拒答正确率。",
+   "desc": "给知识库问答打分：检索命中率、回答忠实度、该拒答时有没有乱编。",
    "subject": "ai",
    "chapter": 7
   },
@@ -797,665 +797,665 @@
    "en": "API",
    "desc": "程序之间打交道的接口：你按约定发请求，它按约定回数据，像餐厅点菜窗口。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "JSON",
    "en": "JSON",
    "desc": "一种写数据的文本格式，长得像 {\"名字\":\"小明\"}，程序之间传数据最常用。",
    "subject": "python",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "SQL",
    "en": "SQL",
    "desc": "跟数据库说话的语言，用来查、加、改、删数据，如 SELECT 查数据。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "CPU",
    "en": "CPU",
    "desc": "电脑的大脑，负责计算；几核就是几个脑子同时干活。",
    "subject": "server",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "SSL",
    "en": "SSL",
    "desc": "HTTPS 加密的老名字，现在实际用的是它的升级版 TLS，口头常混着叫。",
    "subject": "server",
-   "chapter": null
+   "chapter": 7
   },
   {
    "zh": "SNI",
    "en": "SNI",
    "desc": "一台服务器放多个网站时，浏览器先报域名，服务器才知道该出示哪张证书。",
    "subject": "server",
-   "chapter": null
+   "chapter": 7
   },
   {
    "zh": "HSTS",
    "en": "HSTS",
    "desc": "告诉浏览器以后只准用 HTTPS 访问本站的规矩，开错了很难撤回，要慎开。",
    "subject": "server",
-   "chapter": null
+   "chapter": 7
   },
   {
    "zh": "inode",
    "en": "inode",
    "desc": "文件在磁盘上的身份证号；inode 用完时磁盘没满也建不了新文件。",
    "subject": "server",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "swap",
    "en": "Swap",
    "desc": "内存不够时拿硬盘当临时内存，慢很多，频繁用会卡死。",
    "subject": "server",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "fork",
    "en": "fork",
    "desc": "进程复制出一个子进程的动作，Redis 落盘、Shell 执行命令都靠它。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "upstream",
    "en": "upstream",
    "desc": "nginx 配置里写的后端地址组，请求转发给谁就看它。",
    "subject": "nginx",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "SSH",
    "en": "SSH",
    "desc": "远程登录服务器的安全通道，像给服务器打加密电话下命令。",
    "subject": "server",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "systemd",
    "en": "systemd",
    "desc": "Linux 的服务管家，负责开机启动、守护和重启服务。",
    "subject": "server",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "MTU",
    "en": "MTU",
    "desc": "网络一包最多能装多少字节，设错会出现小请求通、大请求卡的怪事。",
    "subject": "server",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "binlog",
    "en": "binlog",
    "desc": "MySQL 的流水账本，记下每次数据变更，主从复制和恢复都靠它。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "GTID",
    "en": "GTID",
    "desc": "给每笔数据库事务发的全球唯一编号，主从对账靠它。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "AOF",
    "en": "AOF",
    "desc": "Redis 把每次写操作记成流水账落盘，重启时重放恢复，丢数据少。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "RDB",
    "en": "RDB",
    "desc": "Redis 定时给内存拍快照存成文件，恢复快但可能丢最近几分钟。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "CDN",
    "en": "CDN",
    "desc": "把网站图片文件复制到各地机房，用户就近下载，又快又省源站带宽。",
    "subject": "server",
-   "chapter": null
+   "chapter": 9
   },
   {
    "zh": "OOM",
    "en": "OOM",
    "desc": "内存用光了，系统会杀掉进程保命，容器 exit 137 多半是它。",
    "subject": "server",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "死锁",
    "en": "Deadlock",
    "desc": "两个事务互相等对方先放锁，谁也动不了，只能杀一个解开。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "互斥锁",
    "en": "Mutex",
    "desc": "同一时间只许一个线程进的门锁，防数据被同时改乱。",
    "subject": "go",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "连接池",
    "en": "Connection Pool",
    "desc": "预先开好一批数据库连接反复用，省得每次重新握手。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "线程池",
    "en": "Thread Pool",
    "desc": "预先养一批干活线程排队接任务，防任务太多把机器压垮。",
    "subject": "go",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "慢查询",
    "en": "Slow Query",
    "desc": "执行特别慢的 SQL，是接口卡顿最常见的原因之一。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "全表扫描",
    "en": "Full Table Scan",
    "desc": "查数据时把整张表逐行翻一遍，没索引时就这样，表大就慢。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "回表",
    "en": "Table Lookup",
    "desc": "先在索引里找到主键，再回原表取其它列，多跑一趟。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "覆盖索引",
    "en": "Covering Index",
    "desc": "要查的列索引里全有，不用回表，查询最快。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "缓存穿透",
    "en": "Cache Penetration",
    "desc": "查一个根本不存在的数据，缓存挡不住，每次都砸到数据库。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "缓存击穿",
    "en": "Cache Breakdown",
    "desc": "一个热点数据缓存刚过期，大量请求同时涌向数据库。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "布隆过滤器",
    "en": "Bloom Filter",
    "desc": "用很少内存判断东西肯定不存在的筛子，挡缓存穿透用。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "降级",
    "en": "Degradation",
    "desc": "系统扛不住时主动关掉非核心功能，先保主流程活着。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "重试",
    "en": "Retry",
    "desc": "失败后再试几次，要配退避间隔和次数上限，防把对方打死。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "超时",
    "en": "Timeout",
    "desc": "等太久就放弃的时限，不设超时一个慢请求能拖死一串。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "灰度发布",
    "en": "Canary Release",
    "desc": "新版先给一小部分用户用，没问题再全量，像新菜先试吃。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 12
   },
   {
    "zh": "蓝绿部署",
    "en": "Blue-Green Deployment",
    "desc": "新旧两套环境并存，切换流量完成上线，出问题切回旧的。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 12
   },
   {
    "zh": "滚动更新",
    "en": "Rolling Update",
-   "desc": "逐个替换旧版本实例，更新过程服务不断。",
+   "desc": "逐个把旧版本实例换成新版，像轮流换轮胎，更新全程服务不断线。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 11
   },
   {
    "zh": "探活",
    "en": "Health Probe",
-   "desc": "定期敲门问服务还活着没、能不能接客。",
+   "desc": "定期敲门问服务还活着没、能不能接客，答不上就摘流量或重启它。",
    "subject": "docker",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "沙箱",
    "en": "Sandbox",
    "desc": "把程序关在隔离小房间里跑，闯祸也出不去。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 9
   },
   {
    "zh": "软链接",
    "en": "Symlink",
    "desc": "指向另一个文件位置的快捷方式，原文件删了它就失效。",
    "subject": "shell",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "文件描述符",
    "en": "File Descriptor",
    "desc": "进程打开文件/连接的编号，用完会报 too many open files。",
    "subject": "server",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "进程",
    "en": "Process",
-   "desc": "正在运行的程序实例，有自己的内存空间。",
+   "desc": "正在运行的程序实例，有自己的内存空间，像一家独立开张的店。",
    "subject": "server",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "线程",
    "en": "Thread",
    "desc": "进程里的一条执行线，多条线程共享进程内存。",
    "subject": "go",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "阻塞",
    "en": "Blocking",
    "desc": "等结果时啥也不干、干等着，像排队等叫号。",
    "subject": "python",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "事件循环",
    "en": "Event Loop",
    "desc": "单线程轮流处理事件的调度员，异步编程的核心。",
    "subject": "python",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "序列化",
    "en": "Serialization",
    "desc": "把内存里的数据结构变成可传输/可存盘的文本或字节。",
    "subject": "python",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "字符集",
    "en": "Charset",
    "desc": "文字和数字编码的对照表，如 utf8mb4，选错就乱码。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "日志轮转",
    "en": "Log Rotation",
    "desc": "日志按天或大小切分、压缩、删旧，防日志把磁盘撑爆。",
    "subject": "server",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "主从复制",
    "en": "Replication",
    "desc": "主库写、从库跟着抄一份，主库挂了从库能顶上。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "读写分离",
    "en": "Read-Write Splitting",
-   "desc": "写走主库、读走从库，分摊查询压力。",
+   "desc": "写数据走主库、读数据走从库，像总店记账、分店接待查询，分摊压力。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "分库分表",
    "en": "Sharding",
    "desc": "数据太多时拆到多个库多张表，像仓库分仓存放。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "消费者组",
    "en": "Consumer Group",
    "desc": "一组消费者分工消费队列消息，每条只被组内一个处理。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "ACK",
    "en": "ACK",
    "desc": "消费者回一句我处理完了，队列才敢把消息删掉。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "分词",
    "en": "Tokenization",
    "desc": "把文本切成模型能处理的小块 token 的过程。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "推理",
    "en": "Inference",
    "desc": "模型训练完后真正干活答题的过程，按次花钱。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 11
   },
   {
    "zh": "训练",
    "en": "Training",
    "desc": "拿大量数据教模型学本事的过程，又贵又慢。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 11
   },
   {
    "zh": "参数",
    "en": "Parameters",
    "desc": "模型脑子里学到的数字，7B 就是 70 亿个参数。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "工具调用",
    "en": "Tool Calling",
    "desc": "模型提出要调用哪个工具、传什么参数，你的代码真执行。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "结构化输出",
    "en": "Structured Output",
    "desc": "让模型按固定字段格式回答，程序能直接解析校验。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "少样本",
    "en": "Few-Shot",
-   "desc": "在提示词里给一两个例子让模型照着模仿。",
+   "desc": "在提示词里先给一两个例子让模型照着模仿，像先示范一道题再让它做。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "评测集",
    "en": "Eval Set",
    "desc": "一组标准问题加标准答案，改提示词换模型都拿它打分。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "上下文污染",
    "en": "Context Pollution",
-   "desc": "无关或恶意内容混进上下文，把模型带偏。",
+   "desc": "无关或恶意内容混进上下文把模型带偏，像会议里混进假文件误导决策。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 9
   },
   {
    "zh": "限速",
    "en": "Rate Limit",
-   "desc": "限制单位时间调用次数，防刷防费用暴涨。",
+   "desc": "限制单位时间调用次数，像水龙头限流，防刷也防 API 费用暴涨。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "退避",
    "en": "Backoff",
-   "desc": "重试间隔一次比一次长，给对方喘息时间。",
+   "desc": "重试间隔一次比一次长，如等 1 秒、2 秒、4 秒，给对方喘息恢复的时间。",
    "subject": "ai",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "白名单",
    "en": "Allowlist",
    "desc": "只放行名单内的，其余全拒，比黑名单安全。",
    "subject": "server",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "黑名单",
    "en": "Blocklist",
-   "desc": "名单内的拒绝，其余放行，漏网风险更高。",
+   "desc": "名单内的拒绝、其余放行，像通缉名单，漏记一个就放进来，风险比白名单高。",
    "subject": "server",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "防火墙",
    "en": "Firewall",
    "desc": "决定哪些网络流量能进出的门卫，安全组是云上的它。",
    "subject": "server",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "负载",
    "en": "Load Average",
-   "desc": "系统忙不忙的指标，超过核数说明在排队。",
+   "desc": "系统忙不忙的指标，负载超过 CPU 核数说明任务在排队等着干活。",
    "subject": "server",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "带宽跑满",
    "en": "Bandwidth Saturation",
    "desc": "水管被占满，新请求挤不进去，表现为整体变慢。",
    "subject": "server",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "备案拦截",
    "en": "ICP Blocking",
    "desc": "域名没备案就用国内服务器开网站会被拦下。",
    "subject": "server",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "证书链",
    "en": "Certificate Chain",
    "desc": "从站点证书到根证书的一串信任证明，缺一环浏览器就报警。",
    "subject": "server",
-   "chapter": null
+   "chapter": 7
   },
   {
    "zh": "混合内容",
    "en": "Mixed Content",
    "desc": "HTTPS 页面里加载 HTTP 资源，浏览器会拦或警告。",
    "subject": "server",
-   "chapter": null
+   "chapter": 7
   },
   {
    "zh": "时钟偏差",
    "en": "Clock Skew",
    "desc": "机器时间不准，会让证书、令牌看起来过期或未生效。",
    "subject": "server",
-   "chapter": null
+   "chapter": 8
   },
   {
    "zh": "空值缓存",
    "en": "Null Caching",
    "desc": "把查不到也缓存一小会儿，挡重复查不存在的数据。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "热点数据",
    "en": "Hot Data",
    "desc": "被频繁访问的那一小部分数据，缓存主要伺候它。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "淘汰",
    "en": "Eviction",
    "desc": "内存满时按策略踢掉旧数据给新数据腾地方。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "大key",
    "en": "Big Key",
    "desc": "单个键存了超大值，读写删除都容易卡住 Redis。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "热key",
    "en": "Hot Key",
-   "desc": "单个键被疯狂访问，单机扛不住会成瓶颈。",
+   "desc": "单个键被疯狂访问，如秒杀商品库存键，单机扛不住会成瓶颈。",
    "subject": "redis",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "连接泄漏",
    "en": "Connection Leak",
    "desc": "连接用完不归还，池子被掏空后新请求全等死。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "内存泄漏",
    "en": "Memory Leak",
    "desc": "内存只借不还越占越多，最后 OOM 被杀。",
    "subject": "server",
-   "chapter": null
+   "chapter": 10
   },
   {
    "zh": "竞态条件",
    "en": "Race Condition",
    "desc": "结果取决于谁先跑完，多线程改同一数据时最常见。",
    "subject": "go",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "切片",
    "en": "Slice",
    "desc": "Go 里可变长的列表，底层共享数组，扩容会换新数组。",
    "subject": "go",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "映射",
    "en": "Map",
    "desc": "键值对字典，按键查值很快，未初始化写入会 panic。",
    "subject": "go",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "指针接收者",
    "en": "Pointer Receiver",
    "desc": "方法挂在指针上，能改原对象；值接收者改的是副本。",
    "subject": "go",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "预处理语句",
    "en": "Prepared Statement",
    "desc": "SQL 模板和参数分开发，防 SQL 注入。",
    "subject": "php",
-   "chapter": null
+   "chapter": 4
   },
   {
    "zh": "SQL注入",
    "en": "SQL Injection",
    "desc": "把恶意 SQL 拼进查询里偷数据，参数化查询能防。",
    "subject": "mysql",
-   "chapter": null
+   "chapter": 5
   },
   {
    "zh": "跨域",
    "en": "CORS",
    "desc": "浏览器不许网页随便调别家接口，后端要明确放行。",
    "subject": "php",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "同源策略",
    "en": "Same-Origin Policy",
    "desc": "浏览器默认只许网页调自己域名的接口，防偷数据。",
    "subject": "php",
-   "chapter": null
+   "chapter": 3
   },
   {
    "zh": "正向代理",
    "en": "Forward Proxy",
-   "desc": "替客户端出门访问外网，如翻墙工具那类。",
+   "desc": "替客户端出门访问外网的代理，服务器看到的是代理的地址，如公司上网网关。",
    "subject": "nginx",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "静态文件",
    "en": "Static Files",
    "desc": "图片 CSS JS 这类不变的文件，nginx 直接发最快。",
    "subject": "nginx",
-   "chapter": null
+   "chapter": 1
   },
   {
    "zh": "动态请求",
    "en": "Dynamic Request",
    "desc": "要跑代码算结果的请求，转给后端程序处理。",
    "subject": "nginx",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "长连接",
    "en": "Keep-Alive",
-   "desc": "一条连接反复用多次请求，省反复握手。",
+   "desc": "一条连接反复发多次请求不用反复握手，像电话不挂断连续说话，省时间。",
    "subject": "nginx",
-   "chapter": null
+   "chapter": 2
   },
   {
    "zh": "握手",
    "en": "Handshake",
    "desc": "连接建立前双方对暗号确认身份和参数的过程。",
    "subject": "server",
-   "chapter": null
+   "chapter": 7
   },
   {
    "zh": "解析",
    "en": "DNS Lookup",
-   "desc": "把域名翻译成 IP 地址的过程。",
+   "desc": "把域名翻译成 IP 地址的过程，如把 example.com 查成 93.184.216.34。",
    "subject": "server",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "生效时间",
    "en": "Propagation",
    "desc": "DNS 改完后各地缓存陆续更新，要等 TTL 过期。",
    "subject": "server",
-   "chapter": null
+   "chapter": 6
   },
   {
    "zh": "回源",
@@ -1666,6 +1666,132 @@
    "desc": "持续集成：代码一提交就自动跑构建和测试，红了立刻知道；本项目的 GitHub Actions 校验就是 CI。",
    "subject": "docker",
    "chapter": 12
+  },
+  {
+   "zh": "GIL",
+   "en": "Global Interpreter Lock",
+   "desc": "Python同一时刻只让一个线程跑字节码的锁，像单车道收费站，CPU密集多线程提速有限。",
+   "subject": "python",
+   "chapter": 6
+  },
+  {
+   "zh": "asyncio",
+   "en": "asyncio",
+   "desc": "Python异步框架，一个线程轮流等IO，像服务员同时照看多桌不傻等上菜。",
+   "subject": "python",
+   "chapter": 6
+  },
+  {
+   "zh": "opcache",
+   "en": "OPcache",
+   "desc": "把PHP编译结果缓存内存免得每次重编，像把菜谱背下来不用每次翻书。",
+   "subject": "php",
+   "chapter": 5
+  },
+  {
+   "zh": "innodb_buffer_pool",
+   "en": "InnoDB Buffer Pool",
+   "desc": "MySQL缓存数据页的内存池，像把常用账本摊在桌上不用每次跑仓库。",
+   "subject": "mysql",
+   "chapter": 2
+  },
+  {
+   "zh": "max_connections",
+   "en": "max_connections",
+   "desc": "MySQL允许的最大连接数，像大厅座位数，满了新客人只能排队或被拒。",
+   "subject": "mysql",
+   "chapter": 2
+  },
+  {
+   "zh": "slowlog",
+   "en": "Slow Query Log",
+   "desc": "记录执行太慢SQL的日志，像行车记录仪专拍堵车路段方便定位。",
+   "subject": "mysql",
+   "chapter": 2
+  },
+  {
+   "zh": "Redlock",
+   "en": "Redlock",
+   "desc": "用多个Redis节点抢同一把锁的算法，像多把钥匙过半才算开门成功。",
+   "subject": "redis",
+   "chapter": 3
+  },
+  {
+   "zh": "看门狗续期",
+   "en": "Watchdog Renewal",
+   "desc": "持锁期间自动给锁续命的机制，像闹钟没响前不断延后防止锁提前过期。",
+   "subject": "redis",
+   "chapter": 3
+  },
+  {
+   "zh": "cgroup",
+   "en": "cgroup",
+   "desc": "Linux限制进程CPU内存配额的机制，像给每桌定量供应防止一桌吃光后厨。",
+   "subject": "docker",
+   "chapter": 9
+  },
+  {
+   "zh": "seccomp",
+   "en": "seccomp",
+   "desc": "限制容器能调用哪些系统调用的过滤器，像只允许员工走指定几扇门。",
+   "subject": "docker",
+   "chapter": 9
+  },
+  {
+   "zh": "capabilities",
+   "en": "Linux Capabilities",
+   "desc": "把root大权拆成小权限分别授予，像只给开灯权不给保险柜钥匙。",
+   "subject": "docker",
+   "chapter": 9
+  },
+  {
+   "zh": "HTTP/3",
+   "en": "HTTP/3",
+   "desc": "基于QUIC的新版HTTP协议，连接更快抗丢包，像换了更宽更稳的高速公路。",
+   "subject": "nginx",
+   "chapter": 3
+  },
+  {
+   "zh": "QUIC",
+   "en": "QUIC",
+   "desc": "跑在UDP上的传输协议，多路复用不互相堵，像多条独立车道一条堵不影响其他。",
+   "subject": "nginx",
+   "chapter": 3
+  },
+  {
+   "zh": "DKIM",
+   "en": "DKIM",
+   "desc": "邮件域名签名验证，像信封上的防伪印章证明真的是你域名发的。",
+   "subject": "server",
+   "chapter": 6
+  },
+  {
+   "zh": "DMARC",
+   "en": "DMARC",
+   "desc": "告诉收件方冒名邮件怎么处理的策略，像门卫名单规定假冒者直接拦下。",
+   "subject": "server",
+   "chapter": 6
+  },
+  {
+   "zh": "chunk",
+   "en": "Chunk",
+   "desc": "把长文档切成的小片段，像把整本书拆成卡片方便检索引用。",
+   "subject": "ai",
+   "chapter": 7
+  },
+  {
+   "zh": "召回",
+   "en": "Recall",
+   "desc": "先从知识库捞出一批可能相关的片段，像海选先圈候选人名单。",
+   "subject": "ai",
+   "chapter": 7
+  },
+  {
+   "zh": "重排",
+   "en": "Rerank",
+   "desc": "把召回片段按相关度重新排序，像决赛评委把候选人再精排一次。",
+   "subject": "ai",
+   "chapter": 7
   }
  ],
  "note": "chapter 字段指向对应科目章节（旧术语未逐条标注为 null）；新补术语带章节。"

@@ -151,8 +151,8 @@ for s in subs:
         for k in ("lesson", "example", "cheat", "nodes", "tasks", "quiz"):
             if not c.get(k):
                 errors.append(f"{where}: 缺 {k}")
-        if plain_len(c.get("lesson", "")) < 750:
-            errors.append(f"{where}: lesson 正文 {plain_len(c['lesson'])} 字 < 750 深度下限(去标签计)")
+        if plain_len(c.get("lesson", "")) < 1250:
+            errors.append(f"{where}: lesson 正文 {plain_len(c['lesson'])} 字 < 1250 深度下限(去标签计)")
         for t in c["tasks"]:
             if t["node"] not in node_ids:
                 errors.append(f"{where}: 任务 {t['id']} 挂了不存在的节点 {t['node']}")
