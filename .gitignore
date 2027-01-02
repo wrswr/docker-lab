@@ -1,0 +1,8 @@
+# 本地运行数据与密钥不进仓库（项目丢过一次，更不能把 key 提交上去）
+app-lab/data/
+**/data/secrets.json
+**/data/ai-config.json
+.env
+**/.env
+node_modules/
+*.log

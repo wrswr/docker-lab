@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -u
+set -o pipefail
 case_name="$1"
 fail() {
   echo "::error title=case-$case_name::$1"
@@ -347,9 +348,9 @@ PYEOF2
     rm -rf app && cp -r cases/wordpress app
     export DB_PASSWORD=ci-wp-123 DB_ROOT_PASSWORD=ci-root-123
     (cd app && docker compose up -d) || fail wordpress-up
-    code=000; for i in $(seq 1 40); do code=$(curl -s -o /tmp/resp.txt -w '%{http_code}' http://localhost:8081/); code=${code:-000}; { [ "$code" = "200" ] || [ "$code" = "302" ]; } && break; sleep 3; done
+    code=000; for i in $(seq 1 40); do code=$(curl -sL -o /tmp/resp.txt -w '%{http_code}' http://localhost:8081/); code=${code:-000}; { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt; } && break; sleep 3; done
     echo "::notice title=wordpress-assert::GET / -> $code"
-    { [ "$code" = "200" ] || [ "$code" = "302" ]; } || fail "assert-wordpress-$code"
+    { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt; } || fail "assert-wordpress-$code"
     ;;
   thinkphp)
     git clone -q https://github.com/fastadminnet/fastadmin.git app && git -C app checkout -q 58f1e1e || fail clone
@@ -364,37 +365,37 @@ PYEOF2
     (cd app && docker compose up -d --build) || fail express-up
     ok=0; for i in $(seq 1 30); do curl -fs http://localhost:8082/health >/dev/null && { ok=1; break; }; sleep 2; done
     [ "$ok" = 1 ] || fail express-health
-    curl -fs http://localhost:8082/api/orders | grep -q orders || fail express-orders
+    curl -fs http://localhost:8082/api/orders | grep -q '"orders"' || fail express-orders
     (cd app && docker compose down -v) || true
     rm -rf app && cp -r cases/static app
     (cd app && docker compose up -d --build) || fail static-up
     ok=0; for i in $(seq 1 30); do curl -fks https://localhost:8443/ | grep -q HTTPS && { ok=1; break; }; sleep 2; done
     [ "$ok" = 1 ] || fail static-https
-    code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8083/)
-    [ "$code" = "301" ] || fail "static-redirect-$code"
+    loc=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost:8083/)
+    [ "$loc" = "301 https://localhost:8443/" ] || fail "static-redirect-$loc"
     ;;
   wordpress)
     cp -r cases/wordpress app
     export DB_PASSWORD=ci-wp-123 DB_ROOT_PASSWORD=ci-root-123
     (cd app && docker compose up -d) || fail build-up
-    code=000; for i in $(seq 1 40); do code=$(curl -s -o /tmp/resp.txt -w '%{http_code}' http://localhost:8081/); code=${code:-000}; { [ "$code" = "200" ] || [ "$code" = "302" ]; } && break; sleep 3; done
+    code=000; for i in $(seq 1 40); do code=$(curl -sL -o /tmp/resp.txt -w '%{http_code}' http://localhost:8081/); code=${code:-000}; { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt; } && break; sleep 3; done
     echo "::notice title=wordpress-assert::GET / -> $code"
-    { [ "$code" = "200" ] || [ "$code" = "302" ]; } || fail "assert-wordpress-$code"
+    { [ "$code" = "200" ] && grep -qi wordpress /tmp/resp.txt; } || fail "assert-wordpress-$code"
     ;;
   express)
     cp -r cases/express app
     (cd app && docker compose up -d --build) || fail build-up
     ok=0; for i in $(seq 1 30); do curl -fs http://localhost:8082/health >/dev/null && { ok=1; break; }; sleep 2; done
     [ "$ok" = 1 ] || fail express-health
-    curl -fs http://localhost:8082/api/orders | grep -q orders || fail express-orders
+    curl -fs http://localhost:8082/api/orders | grep -q '"orders"' || fail express-orders
     ;;
   static)
     cp -r cases/static app
     (cd app && docker compose up -d --build) || fail build-up
     ok=0; for i in $(seq 1 30); do curl -fks https://localhost:8443/ | grep -q HTTPS && { ok=1; break; }; sleep 2; done
     [ "$ok" = 1 ] || fail static-https
-    code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8083/)
-    [ "$code" = "301" ] || fail "static-redirect-$code"
+    loc=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost:8083/)
+    [ "$loc" = "301 https://localhost:8443/" ] || fail "static-redirect-$loc"
     ;;
 esac
 (cd app && docker compose down -v) || true

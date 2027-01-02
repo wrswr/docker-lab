@@ -1,0 +1,4 @@
+# 配置与脚本强制 LF：Windows 检出 CRLF 会让容器内脚本/nginx 配置出怪问题
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf

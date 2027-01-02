@@ -1,0 +1,6 @@
+# 构建上下文排除：本地数据（含 secrets.json / AI key）与版本库绝不进镜像构建
+.git
+**/data
+app-lab/data
+**/node_modules
+*.log

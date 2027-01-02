@@ -25,7 +25,8 @@ services:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
       interval: 5s
       timeout: 3s
-      retries: 12
+      retries: 20
+      start_period: 40s
     restart: unless-stopped
 volumes:
   wp-content:
