@@ -1,0 +1,9 @@
+{
+  "name": "lab-express-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "教学案例：Express 订单 API（健康检查+增删查+错误处理）",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^4.19.2" }
+}

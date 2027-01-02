@@ -1,0 +1,7 @@
+# 案例：纯静态站 + HTTPS（官网/落地页最常见组合）
+# 学什么：nginx 发静态文件、80 跳 443、自签名证书练手、缓存头
+services:
+  nginx:
+    build: .
+    ports: ["127.0.0.1:8083:80", "127.0.0.1:8443:443"]
+    restart: unless-stopped

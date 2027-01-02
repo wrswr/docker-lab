@@ -250,7 +250,7 @@ function render(){
  <div class="card" id="sec-lesson"><h2>${chLabel(c)} · ${esc0(c.title)}</h2><p><b>学完能做什么：</b>${c.goal} <span class="badge">${c.level}</span> <span class="badge">约${c.minutes}分钟</span></p>${c.lesson}${c.example?`<div style="background:var(--example-bg);border-left:4px solid var(--warn);border-radius:8px;padding:12px 14px;margin:14px 0"><b>💡 举个例子</b><br>${c.example}</div>`:''}<h3>本章速查</h3><ul>${c.cheat.map(x=>`<li>${x}</li>`).join('')}</ul></div>
  ${(c.pitfalls||[]).length?`<div class="card" id="sec-pitfall"><h2>⚠️ 新手误区（先预测，再看纠正）</h2>${c.pitfalls.map((p,i)=>`<fieldset style="border:1px solid var(--line);border-radius:10px;margin:10px 0"><legend><b>${p.title}</b>：${p.q}</legend>`+p.options.map((o,j)=>`<label class="opt"><input type="radio" name="pf${i}" value="${j}"> ${o}</label>`).join('')+`<button class="ghost" onclick="pitfall(${i},this)">提交预测</button> <span id="pf-out-${i}" class="muted" aria-live="polite"></span></fieldset>`).join('')}</div>`:''}
  ${reviewCard(c)}
- ${SUB==='docker'?`<div class="card"><h2>案例控制（${esc0(c.case)}）</h2>
+ ${c.case?`<div class="card"><h2>案例控制（${esc0(c.case)}）</h2>
  <button data-job data-needs-docker onclick="caseAct('start',this)">▶ 拉取并运行案例</button>
  <button class="ghost" data-job data-needs-docker onclick="caseAct('status',this)">刷新状态</button>
  <button class="ghost" data-job data-needs-docker onclick="caseAct('logs',this)">看日志</button>
@@ -559,7 +559,7 @@ async function renderDiff(caseName){const want='#/diff'+(caseName?'/'+caseName:'
  $('home').innerHTML='<div class="card skel"><h2>正在加载 diff…</h2></div>';const d=await api('/api/diff?case='+(caseName||'fastapi'),'GET',null,15000);if(!d||!d.original){$('home').innerHTML='<div class="card"><h2>diff 加载失败</h2><p>'+esc0((d&&d.error)||'')+'</p><p><button onclick="applyRoute(true)">重试</button></p></div>';return;}
  const files=[...new Set([...Object.keys(d.original),...Object.keys(d.teaching)])];
  $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button>
- ${['fastapi','laravel','thinkphp'].map(c=>`<button class="ghost" ${d.case===c?'aria-current="page"':''} onclick="go('#/diff/${c}')">${c}</button>`).join('')}</p>
+ ${['fastapi','laravel','thinkphp','wordpress','express','static'].map(c=>`<button class="ghost" ${d.case===c?'aria-current="page"':''} onclick="go('#/diff/${c}')">${c}</button>`).join('')}</p>
  <h2 style="font-size:22px">🔀 原版 / 教学版 diff（${d.case}）</h2>
  <div class="card"><h2>改动点与原因（锚定官方文档）</h2><ul>${d.notes.map(n=>`<li>${esc0(n.point)} <a href="${esc0(n.doc)}" target="_blank" rel="noopener">官方文档</a></li>`).join('')}</ul></div>
  ${files.map((f,fi)=>`<div class="card"><details ${fi===0?'open':''}><summary><b>${esc0(f)}</b>（点开/折叠对照）</summary><div class="diff-grid">

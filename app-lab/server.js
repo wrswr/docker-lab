@@ -160,6 +160,10 @@ const CASES = {
     env: { APP_KEY: SECRETS.appKey, DB_PASSWORD: SECRETS.db, DB_ROOT_PASSWORD: SECRETS.dbRoot } },
   thinkphp: { repo: 'https://github.com/fastadminnet/fastadmin.git', commit: '58f1e1e', port: 8001, probe: '/', okStatus: [200, 302],
     env: { DB_PASSWORD: SECRETS.db, DB_ROOT_PASSWORD: SECRETS.dbRoot } },
+  wordpress: { local: true, port: 8081, probe: '/', okStatus: [200, 302],
+    env: { DB_PASSWORD: SECRETS.db, DB_ROOT_PASSWORD: SECRETS.dbRoot } },
+  express: { local: true, port: 8082, probe: '/health', okStatus: [200], env: {} },
+  static: { local: true, port: 8443, probe: '/', okStatus: [200], scheme: 'https', env: {} },
 };
 const caseDir = (name) => path.join(DATA, 'case-' + name);
 
@@ -254,6 +258,11 @@ const compose = (name, args, timeout) => run('docker', ['compose', ...args], { c
 
 async function ensureCase(name) {
   const dir = caseDir(name);
+  if (CASES[name].local) { // 本地案例：编排随实验室交付，不克隆外部仓库
+    fs.mkdirSync(dir, { recursive: true });
+    fs.cpSync(path.join(__dirname, 'cases', name), dir, { recursive: true });
+    return { ok: true, out: `案例 ${name} 就绪（本地教学编排）` };
+  }
   if (!fs.existsSync(path.join(dir, '.git'))) {
     fs.rmSync(dir, { recursive: true, force: true });
     let r = await run('git', ['clone', '-q', CASES[name].repo, dir]);
@@ -285,27 +294,29 @@ async function ensureProbeImage() { if (PROBE_IMAGE_READY) return;
   const insp = await run('docker', ['image', 'inspect', 'python:3.11-slim'], { timeout: 30000 });
   if (!insp.ok) await run('docker', ['pull', 'python:3.11-slim'], { timeout: 300000 }); // 只在缺镜像时慢拉一次，之后探活 30s 上限
   PROBE_IMAGE_READY = true; }
-async function probeViaContainer(container, port, pathname) {
-  const script = "import urllib.request,urllib.error,sys\n"
+async function probeViaContainer(container, port, pathname, scheme = 'http') {
+  const script = "import urllib.request,urllib.error,sys,ssl\n"
+    + "ctx=ssl._create_unverified_context()\n"
     + "req=urllib.request.Request(sys.argv[1],headers={'Accept':'application/json'})\n"
     + "class NoRedir(urllib.request.HTTPRedirectHandler):\n"
     + " def redirect_request(self,*a,**k): return None\n"
-    + "op=urllib.request.build_opener(NoRedir)\n"
+    + "op=urllib.request.build_opener(NoRedir,urllib.request.HTTPSHandler(context=ctx))\n"
     + "try:\n r=op.open(req,timeout=4); print(r.status); print(r.read().decode('utf-8','replace')[:400])\n"
     + "except urllib.error.HTTPError as e:\n print(e.code); print(e.read().decode('utf-8','replace')[:400])\n"
     + "except Exception as e:\n print(0); print(e)\n";
   await ensureProbeImage();
   const r = await run('docker', ['run', '--rm', '--network', 'container:' + container, 'python:3.11-slim',
-    'python', '-c', script, `http://127.0.0.1:${port}${pathname}`], { timeout: 30000 });
+    'python', '-c', script, `${scheme}://127.0.0.1:${port}${pathname}`], { timeout: 30000 });
   const lines = r.out.split('\n'); const status = parseInt(lines[0], 10) || 0;
   return { ok: status >= 200 && status < 400, status, body: lines.slice(1).join('\n').slice(0, 400) }; // 87: 404/4xx 不算探活通过
 }
-const CASE_SVC = { fastapi: ['api', 8000], laravel: ['nginx', 80], thinkphp: ['nginx', 80] };
+const CASE_SVC = { fastapi: ['api', 8000], laravel: ['nginx', 80], thinkphp: ['nginx', 80],
+  wordpress: ['wordpress', 80], express: ['nginx', 80], static: ['nginx', 443] };
 async function probeCase(name, pathname) {
   const c = CASES[name]; const [svc, port] = CASE_SVC[name];
   const id = (await compose(name, ['ps', '-q', svc], 30000)).out.trim().split('\n')[0];
   if (!id) return { ok: false, status: 0, body: '案例容器未运行' };
-  const p = await probeViaContainer(id, port, pathname || c.probe);
+  const p = await probeViaContainer(id, port, pathname || c.probe, c.scheme || 'http');
   return { ...p, ok: c.okStatus.includes(p.status) };
 }
 async function probeUrl(url) { // 仅用于外部/通用 URL；本机容器探活用 probeViaContainer
@@ -1331,6 +1342,18 @@ const DIFF_NOTES = {
     { point: '原版无 Docker 文件，教学版从零生成 php-fpm+nginx+MySQL', doc: 'https://www.thinkphp.cn/doc' },
     { point: '数据库配置走环境变量，不写死 127.0.0.1', doc: 'https://docs.docker.com/compose/how-tos/environment-variables/' },
   ],
+  wordpress: [
+    { point: '官方镜像+MySQL，教学版改回环绑定、密码环境变量注入', doc: 'https://hub.docker.com/_/wordpress' },
+    { point: 'wp-content 与数据库各挂命名卷，删容器不丢文章与上传', doc: 'https://docs.docker.com/engine/storage/volumes/' },
+  ],
+  express: [
+    { point: 'Express API 只在编排网络内，外面只露 nginx 反向代理', doc: 'https://nginx.org/en/docs/http/ngx_http_proxy_module.html' },
+    { point: '补参数校验、统一错误处理、健康检查与非 root 运行', doc: 'https://expressjs.com/en/advanced/best-practice-performance.html' },
+  ],
+  static: [
+    { point: '静态站+HTTPS：80 跳 443，教学用自签名证书免域名练手', doc: 'https://nginx.org/en/docs/http/configuring_https_servers.html' },
+    { point: '真上线换 Let\'s Encrypt 免费证书并设自动续期，配置形状不变', doc: 'https://letsencrypt.org/getting-started/' },
+  ],
 };
 function readCaseFiles(root) {
   const out = {};
@@ -1546,7 +1569,7 @@ const api = {
         return { ...rest, hasAnswer: !!answer, predict: t.predict ? { q: t.predict.q, options: t.predict.options } : undefined }; }) })) })),
     state: loadState(), nodeCoverage: nodeCoverage(), stateWarning: STATE_WARNING || (SECRETS.legacy ? '检测到旧版安装沿用已知弱口令（兼容旧数据库卷）。建议侧栏点「重置练习库/案例库（轮换密钥）」换随机密钥（练习/案例数据清空，学习进度保留）' : null), reviewDue: dueReviews(), mistakesSummary: mistakesSummary() }),
   'GET /api/diff': async (body, query) => { const name = query?.get('case') || 'fastapi';
-    if (!['fastapi', 'laravel', 'thinkphp'].includes(name)) return { ok: false, error: '未知案例（只允许 fastapi/laravel/thinkphp）' };
+    if (!['fastapi', 'laravel', 'thinkphp', 'wordpress', 'express', 'static'].includes(name)) return { ok: false, error: '未知案例（只允许六个教学案例）' };
     return { case: name, notes: DIFF_NOTES[name] || [],
       original: readCaseFiles(path.join(__dirname, 'cases', 'original', name)),
       teaching: readCaseFiles(path.join(__dirname, 'cases', name)) }; },

@@ -101,6 +101,16 @@ for s in subs:
         if f"kind === '{t.get('fault')}'" not in server_js:
             errors.append(f"{s['id']}: 故障 {t['id']} 的 kind={t.get('fault')} 后端未实现")
 
+import os
+for case in ("fastapi", "laravel", "thinkphp", "wordpress", "express", "static"):
+    for base in ("app-lab/cases", "cases"):
+        if not os.path.exists(f"{base}/{case}/docker-compose.yml"):
+            errors.append(f"案例 {case} 缺 {base}/{case}/docker-compose.yml")
+case_chapters = {(s["id"], c["id"]): c.get("case") for s in subs for c in s["chapters"] if c.get("case")}
+for want in ("wordpress", "express", "static"):
+    if want not in case_chapters.values():
+        errors.append(f"案例 {want} 未挂到任何章节")
+
 glossary = json.load(open("app-lab/glossary.json", encoding="utf-8"))["terms"]
 if len(glossary) < 200:
     errors.append(f"术语表 {len(glossary)} 条 < 下限 200")

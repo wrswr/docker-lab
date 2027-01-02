@@ -1,0 +1,32 @@
+# 案例：WordPress 博客（官方镜像 + MySQL，真实建站最常见组合）
+# 学什么：官方镜像直接用、数据卷保文章与上传、数据库端口不外露、密码走环境变量
+services:
+  wordpress:
+    image: wordpress:6-php8.2-apache
+    ports: ["127.0.0.1:8081:80"]
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: ${DB_PASSWORD:?请设置 DB_PASSWORD}
+      WORDPRESS_DB_NAME: wordpress
+    volumes: [wp-content:/var/www/html/wp-content]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: ${DB_PASSWORD:?请设置 DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?请设置 DB_ROOT_PASSWORD}
+    volumes: [wp-db:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+volumes:
+  wp-content:
+  wp-db:

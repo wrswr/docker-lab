@@ -3650,7 +3650,7 @@
     "id": 5,
     "title": "Laravel / ThinkPHP 入门",
     "goal": "看懂接单项目结构",
-    "case": null,
+    "case": "wordpress",
     "status": "active",
     "lesson": "<p>两大框架同构：路由 routes → 控制器 Controller → 模型 Model → 数据库。Laravel 用 artisan 命令行，ThinkPHP 约定式路由（控制器目录+方法名）。本实验室 Docker 案例里两个都有，学完能对照看。</p><h4>补节：队列与框架章诚实说明</h4><p>慢活（发邮件、生成报表、调第三方）别堵在请求里：丢进队列（Redis/数据库驱动）由 worker 异步消费，任务要可重试且幂等（重复执行不重复扣款），失败进死信/失败表人工看。诚实说明：本章任务是模拟路由分发练概念，不是真跑 Laravel/ThinkPHP 框架；真框架在 Docker 科案例里（Laravel 四容器、ThinkPHP 案例），学完本章去那边对照真实目录结构。失败模式：队列 worker 没起，任务堆积但页面毫无报错——监控队列长度是上线必备。</p>",
     "nodes": [
@@ -3665,8 +3665,8 @@
       "id": "php-artisan",
       "label": "命令行工具",
       "chapter": 5,
-      "coverage": "reading",
-      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -3732,6 +3732,44 @@
       "expect": "php-service-ok",
       "answer": "getenv读配置、PDO预处理、error_log日志、健康输出",
       "explanation": "PHP交付同理：配置走环境变量，健康接口与日志齐全。"
+     },
+     {
+      "id": "case-wordpress-start",
+      "label": "拉取并运行 WordPress+MySQL 案例",
+      "action": "start",
+      "node": "php-mvc",
+      "tier": "动手改",
+      "predict": {
+       "q": "WordPress 案例里文章和上传文件存在哪，删容器会丢吗？",
+       "options": [
+        "存在 wp-content 和数据库命名卷里，删容器不丢",
+        "存在容器可写层，删容器就丢",
+        "存在浏览器缓存里"
+       ],
+       "answer": 0,
+       "explain": "WordPress 本体是镜像，文章在数据库卷、上传在 wp-content 卷，两卷独立于容器生命周期。"
+      },
+      "answer": "compose up→探活首页",
+      "explanation": "WordPress 本体是镜像，文章在数据库卷、上传在 wp-content 卷，两卷独立于容器生命周期。"
+     },
+     {
+      "id": "case-wordpress-probe",
+      "label": "验收 WordPress 首页可达（200/302）",
+      "action": "probe",
+      "node": "php-artisan",
+      "tier": "动手改",
+      "predict": {
+       "q": "WordPress 首页探活返回 302 跳安装向导，说明什么？",
+       "options": [
+        "服务已起来、还没走安装向导，属正常",
+        "服务挂了",
+        "数据库密码错了"
+       ],
+       "answer": 0,
+       "explain": "首次启动未安装时跳安装向导是正常状态；连不上数据库会直接报错页而不是跳转。"
+      },
+      "answer": "探活 / → 200/302",
+      "explanation": "首次启动未安装时跳安装向导是正常状态；连不上数据库会直接报错页而不是跳转。"
      }
     ],
     "minutes": 40,
@@ -5027,7 +5065,7 @@
     "id": 2,
     "title": "反向代理：把请求转给后端",
     "goal": "用 nginx 做统一入口",
-    "case": null,
+    "case": "express",
     "status": "active",
     "lesson": "<p><code>proxy_pass http://api:8000;</code> 把请求转发给后端。配合 proxy_set_header 把真实 IP、域名传过去，后端才知道客人是谁。</p><h4>补节：fastcgi 与 WebSocket</h4><p>PHP 站点不是 proxy_pass 而是 fastcgi_pass 到 php-fpm：SCRIPT_FILENAME 拼错就 404/白屏，try_files 先确认文件存在再转交，防路径伪造执行。WebSocket 要显式升级：proxy_http_version 1.1 加 Upgrade/Connection 头，少了它握手失败、前端一直重连；长连接还要调大 proxy_read_timeout，否则默认 60 秒被掐。代理超时三件套分清：connect（连不上）、send/read（连上了但后端慢），502/504 先看 error.log 里 upstream 的具体报错再动手。</p>",
     "example": "客人只跟前台说话，前台转述给办公室，还会附一句「这位客人是从正门进来的」（真实 IP 头）。",
@@ -5045,8 +5083,8 @@
       "id": "ng-header",
       "label": "转发请求头",
       "chapter": 2,
-      "coverage": "reading",
-      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -5090,6 +5128,44 @@
       "code": "mkdir -p /tmp/www && echo backend-ok > /tmp/www/index.html && printf 'server{listen 8081;root /tmp/www;} server{listen 8080;location /{proxy_pass http://127.0.0.1:8081;proxy_connect_timeout 2s;}}' > /etc/nginx/conf.d/default.conf && nginx -t && nginx && sleep 1 && wget -qO- http://127.0.0.1:8080/",
       "expect": "backend-ok",
       "tier": "动手改"
+     },
+     {
+      "id": "case-express-start",
+      "label": "拉取并运行 Express API+nginx 案例",
+      "action": "start",
+      "node": "ng-proxy",
+      "tier": "动手改",
+      "predict": {
+       "q": "Express 案例外面为什么只露 nginx 的 8082，不直接露 api 的 3000？",
+       "options": [
+        "nginx 做统一入口转发，api 只在编排网络内更安全",
+        "3000 端口被占用了",
+        "express 不支持对外"
+       ],
+       "answer": 0,
+       "explain": "反向代理做统一入口：限流、日志、HTTPS 都在 nginx 层，api 不直接暴露公网。"
+      },
+      "answer": "compose up→探活 /health",
+      "explanation": "反向代理做统一入口：限流、日志、HTTPS 都在 nginx 层，api 不直接暴露公网。"
+     },
+     {
+      "id": "case-express-probe",
+      "label": "验收 Express /health 经 nginx 返回 200",
+      "action": "probe",
+      "node": "ng-header",
+      "tier": "动手改",
+      "predict": {
+       "q": "经 nginx 访问 /health 返回 502，先查什么？",
+       "options": [
+        "api 容器死活与日志，再核对 proxy_pass 服务名",
+        "浏览器缓存",
+        "域名备案"
+       ],
+       "answer": 0,
+       "explain": "502 是网关连不上后端：先证 api 活着，再看 nginx error log 与 upstream 配置。"
+      },
+      "answer": "探活 /health → 200",
+      "explanation": "502 是网关连不上后端：先证 api 活着，再看 nginx error log 与 upstream 配置。"
      }
     ],
     "cheat": [
@@ -14371,7 +14447,7 @@
     "id": 7,
     "title": "HTTPS与证书：小锁头怎么来",
     "goal": "懂证书申请、续期与常见报错",
-    "case": null,
+    "case": "static",
     "status": "active",
     "lesson": "<p>HTTPS=HTTP+加密，浏览器小锁头来自<b>证书</b>：证明「这个域名真是你的」并加密传输。证书由CA机构签发，<b>Let's Encrypt 免费</b>，90天有效期靠自动续期（certbot/acme.sh），付费证书多是企业验证与保险差别，加密强度一样。</p>\n<p>申请验证两种：HTTP验证（在网站放个文件证明你管服务器）、DNS验证（加一条TXT记录，通配符证书必须用这个）。证书过期是经典事故：全站浏览器红警告，监控要提前30天报警。</p>\n<p>混合内容报错：HTTPS页面里加载HTTP图片/脚本被浏览器拦，控制台看mixed content，把资源改https或相对协议。</p><h4>原理细讲：小锁头背后发生了什么</h4><p>浏览器打开 https 网站时，先和服务器做一次<b>TLS 握手</b>：服务器亮出证书，浏览器核对三件事——证书是不是受信任的 CA 签的、证书上的域名和你访问的域名对不对得上、证书有没有过期。三样都过，浏览器才显示小锁头，并和服务器商量出一把临时钥匙，后面的内容全用这把钥匙加密，路上谁截获都看不懂。任何一样对不上，浏览器就弹红警告吓退用户，这不是浏览器多事，是它在替用户把关。</p><p>一台服务器放多个网站时靠 <b>SNI</b> 分辨你要哪个站：握手时浏览器先报域名，服务器按域名拿对应的证书。所以用 openssl 查证书必须带 <code>-servername 域名</code>，不带就可能拿到默认站的证书，查出「域名对不上」的假警报。证书还有<b>证书链</b>一说：你的证书由中间 CA 签、中间 CA 由根 CA 签，服务器要把整条链发全，少发中间那张，电脑浏览器可能自己补齐、手机或老设备就直接报错，这是「我这边好好的、客户那边打不开」的经典原因。</p><h4>失败模式与线上坑</h4><p>第一大坑是<b>证书过期</b>：Let's Encrypt 90 天到期，自动续期装了但没验证过，timer 没跑、续期失败没人知道，到期当天全站红警告，客户先发现。续期失败常见原因：HTTP 验证要走 80 端口，安全组没放行或被别的服务占了；DNS 验证的 TXT 记录没加对；certbot 续了新证书但 Nginx 没 reload，还在用旧的。第二大坑是<b>混合内容</b>：页面是 https，里面图片、脚本、接口还写着 http 地址，浏览器直接拦，页面缺图缺样式，控制台报 mixed content。第三大坑是<b>时间不对</b>：服务器时钟差几分钟，证书会被判未生效或已过期，先 <code>date</code> 看时间、开 NTP 同步。第四大坑是<b>HSTS 开太早</b>：它命令浏览器以后只许 https 访问，证书一旦出问题用户连降级都进不去，确认续期稳了再开。</p><h4>定位与验收</h4><p>查证书三条命令：<code>curl -I https://域名</code> 看状态码和响应头；<code>openssl s_client -connect 域名:443 -servername 域名</code> 看证书域名、签发者和有效期；<code>echo | openssl s_client -connect 域名:443 -servername 域名 2>/dev/null | openssl x509 -noout -dates</code> 直接看起止日期，算还剩几天。续期别等真到期才试：<code>certbot renew --dry-run</code> 先演练一遍，成功了再确认 <code>systemctl status certbot.timer</code> 在跑，并加一个到期监控，剩 30 天就报警。续期后记得 <code>nginx -t && nginx -s reload</code> 让新证书生效。算账很简单：Let's Encrypt 免费，付费证书买的是企业身份验证和保险，加密强度一样，个人站和客户小站用免费的把续期自动化做好，比买付费证书手动续还稳。验收标准：浏览器无警告、证书域名对得上、链完整、剩余天数大于 30 天或自动续期演练通过、页面无 mixed content，五条全过才算 HTTPS 真装好。</p><h4>给客户怎么讲</h4><p>证书像营业执照加密封信封：执照证明这家店是真的（域名验证），信封保证路上没人偷看篡改（加密）。免费执照 90 天一换，关键不是执照本身，是设好自动换证加到期提醒，别等过期那天客户站在门口被红警告吓走。</p>",
     "example": "证书像营业执照加密封信封：正例是小站用 Let's Encrypt 免费证书，certbot 自动续期加到期前 30 天监控，90 天一换全自动，小锁头常年都在，客户下单不犹豫。反例是手动申请了一张证书就不管了，第 91 天全站弹红色警告，客户以为是钓鱼站掉头就走，老板还纳闷今天怎么没单——执照过期，店再真也没人敢进。",
@@ -14463,6 +14539,44 @@
       },
       "answer": "续期+reload→验证通过",
       "explanation": "证书过期续期后必须 reload 才生效，漏 reload 是最常见坑；再设自动续期防下次。"
+     },
+     {
+      "id": "case-static-start",
+      "label": "拉取并运行静态站+HTTPS 案例",
+      "action": "start",
+      "node": "sv-https",
+      "tier": "动手改",
+      "predict": {
+       "q": "静态站案例浏览器警告证书不安全，为什么？",
+       "options": [
+        "用的是自签名证书练手，真上线换 Let's Encrypt 就不警告",
+        "网站被黑了",
+        "nginx 配置错了"
+       ],
+       "answer": 0,
+       "explain": "自签名证书没被浏览器信任链认可所以警告；配置形状与真证书一致，换证即好。"
+      },
+      "answer": "compose up→https 探活",
+      "explanation": "自签名证书没被浏览器信任链认可所以警告；配置形状与真证书一致，换证即好。"
+     },
+     {
+      "id": "case-static-probe",
+      "label": "验收 HTTPS 首页 200 且 HTTP 跳转",
+      "action": "probe",
+      "node": "sv-cert-renew",
+      "tier": "动手改",
+      "predict": {
+       "q": "证书续期后网站还是旧证书日期，最常见漏了什么？",
+       "options": [
+        "没 reload nginx，新证书没加载",
+        "浏览器没刷新",
+        "域名解析没生效"
+       ],
+       "answer": 0,
+       "explain": "续期只换了文件，nginx 不 reload 还用内存里的旧证书，这是证书运维最高频坑。"
+      },
+      "answer": "https 探活 / → 200",
+      "explanation": "续期只换了文件，nginx 不 reload 还用内存里的旧证书，这是证书运维最高频坑。"
      }
     ],
     "cheat": [
