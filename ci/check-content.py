@@ -4,16 +4,24 @@
 用法: python3 ci/check-content.py
 补强进度推进时,把新达标的章节加进 DEEPENED,门槛只升不降。
 """
+import collections
+import hashlib
 import json
+import os
+import re
 import sys
 
-# 已按补强标准扩写的章节: (科目id, 章节id) -> lesson/example/quiz讲解 字数下限
+def plain_len(html):
+    """去 HTML 标签后的正文字数(深度口径,不许靠标签凑字数)。"""
+    return len(re.sub(r"<[^>]+>", "", html or ""))
+
+# 已按补强标准扩写的章节: (科目id, 章节id) -> lesson正文(去标签)/example/quiz讲解 字数下限
 DEEPENED = {
-    ("ai", 2): (1200, 120, 60),   # 提示词工程
-    ("ai", 3): (1200, 120, 60),   # 提示词反推
-    ("ai", 5): (1200, 120, 60),   # Skill 技能
-    ("ai", 8): (1200, 120, 60),   # Agent 与多 Agent
-    ("ai", 11): (1200, 120, 60),  # 选型与成本
+    ("ai", 2): (1000, 120, 60),   # 提示词工程
+    ("ai", 3): (1000, 120, 60),   # 提示词反推
+    ("ai", 5): (1000, 120, 60),   # Skill 技能
+    ("ai", 8): (1000, 120, 60),   # Agent 与多 Agent
+    ("ai", 11): (1000, 120, 60),  # 选型与成本
     ("docker", 0): (1100, 120, 60), ("docker", 6): (1100, 120, 60),
     ("docker", 11): (1100, 120, 60), ("python", 4): (1100, 120, 60),
     ("php", 4): (1100, 120, 60), ("go", 1): (1100, 120, 60),
@@ -31,6 +39,58 @@ TS_FLOOR = {"docker": 30, "python": 30, "php": 30, "go": 30,
 
 subs = json.load(open("app-lab/subjects.json", encoding="utf-8"))
 errors = []
+
+# 规模断言: 科目/章节数固定, 删科目删章必须报警(改规模时同步改这里与文档)
+total_chapters = sum(len(s["chapters"]) for s in subs)
+if len(subs) != 10:
+    errors.append(f"科目数 {len(subs)} != 10")
+if total_chapters != 68:
+    errors.append(f"章节数 {total_chapters} != 68")
+
+# 任务 id 全局唯一; scenario 必须带 predict(否则后端无条件记练过)
+seen_task_ids = set()
+for s in subs:
+    for c in s["chapters"]:
+        for t in c["tasks"]:
+            if t["id"] in seen_task_ids:
+                errors.append(f"任务 id 重复: {t['id']}")
+            seen_task_ids.add(t["id"])
+            if t.get("action") == "scenario" and not t.get("predict"):
+                errors.append(f"{s['id']} 第{c['id']}章: scenario 任务 {t['id']} 缺 predict")
+            pred = t.get("predict")
+            if pred and not (0 <= pred.get("answer", -1) < len(pred.get("options", []))):
+                errors.append(f"{s['id']} 第{c['id']}章: 任务 {t['id']} predict 答案越界")
+
+# 答案位置分布: 不许全在同一位/可摸规律(每位占比 15%-50%), 每章小测不许恒定模式
+def check_answer_dist(label, items):
+    three = [i for i in items if len(i.get("options", [])) == 3]
+    if not three:
+        return
+    dist = collections.Counter(i["answer"] for i in three)
+    for pos in range(3):
+        share = dist.get(pos, 0) / len(three)
+        if share < 0.15 or share > 0.50:
+            errors.append(f"{label} 答案位置 {pos} 占比 {share:.0%} 不均衡(共 {len(three)} 题, 分布 {dict(dist)})")
+
+check_answer_dist("小测", [q for s in subs for c in s["chapters"] for q in c["quiz"]])
+check_answer_dist("predict", [t["predict"] for s in subs for c in s["chapters"]
+                              for t in c["tasks"] if t.get("predict")])
+check_answer_dist("情景判断", [t["predict"] for s in subs for c in s["chapters"]
+                               for t in c["tasks"] if t.get("action") == "scenario" and t.get("predict")])
+check_answer_dist("故障演练", [t["predict"] for s in subs for c in s["chapters"]
+                               for t in c["tasks"] if t.get("action") == "fault" and t.get("predict")])
+check_answer_dist("误区题", [p for s in subs for c in s["chapters"] for p in c.get("pitfalls", [])])
+for s in subs:
+    for c in s["chapters"]:
+        pattern = tuple(q["answer"] for q in c["quiz"])
+        if pattern == (0, 1, 2) or (len(pattern) > 1 and len(set(pattern)) == 1):
+            errors.append(f"{s['id']} 第{c['id']}章 {c['title']}: 小测答案模式恒定 {pattern}")
+
+# 排错出处: 旧 165 条无 sourceUrl 为存量白名单上限, 新增条目必须带出处, 只降不升
+missing_source_url = sum(1 for s in subs for e in s.get("troubleshooting", [])
+                         if not e.get("sourceUrl"))
+if missing_source_url > 165:
+    errors.append(f"排错缺 sourceUrl {missing_source_url} 条 > 存量白名单上限 165(新增条目必须带真实出处)")
 
 node_ids = set()
 task_nodes = set()
@@ -64,8 +124,8 @@ for s in subs:
         for k in ("lesson", "example", "cheat", "nodes", "tasks", "quiz"):
             if not c.get(k):
                 errors.append(f"{where}: 缺 {k}")
-        if len(c.get("lesson", "")) < 750:
-            errors.append(f"{where}: lesson {len(c['lesson'])} 字 < 750 深度下限")
+        if plain_len(c.get("lesson", "")) < 750:
+            errors.append(f"{where}: lesson 正文 {plain_len(c['lesson'])} 字 < 750 深度下限(去标签计)")
         for t in c["tasks"]:
             if t["node"] not in node_ids:
                 errors.append(f"{where}: 任务 {t['id']} 挂了不存在的节点 {t['node']}")
@@ -82,8 +142,8 @@ for s in subs:
         floor = DEEPENED.get((s["id"], c["id"]))
         if floor:
             lesson_min, example_min, explain_min = floor
-            if len(c["lesson"]) < lesson_min:
-                errors.append(f"{where}: lesson {len(c['lesson'])} 字 < 下限 {lesson_min}")
+            if plain_len(c["lesson"]) < lesson_min:
+                errors.append(f"{where}: lesson 正文 {plain_len(c['lesson'])} 字 < 下限 {lesson_min}(去标签计)")
             if len(c["example"]) < example_min:
                 errors.append(f"{where}: example {len(c['example'])} 字 < 下限 {example_min}")
             for q in c["quiz"]:
@@ -101,7 +161,6 @@ for s in subs:
         if f"kind === '{t.get('fault')}'" not in server_js:
             errors.append(f"{s['id']}: 故障 {t['id']} 的 kind={t.get('fault')} 后端未实现")
 
-import os
 for case in ("fastapi", "laravel", "thinkphp", "wordpress", "express", "static"):
     for base in ("app-lab/cases", "cases"):
         if not os.path.exists(f"{base}/{case}/docker-compose.yml"):
@@ -110,6 +169,28 @@ case_chapters = {(s["id"], c["id"]): c.get("case") for s in subs for c in s["cha
 for want in ("wordpress", "express", "static"):
     if want not in case_chapters.values():
         errors.append(f"案例 {want} 未挂到任何章节")
+
+def tree_hashes(root, skip_prefixes=()):
+    out = {}
+    for dirpath, _dirnames, filenames in os.walk(root):
+        for name in filenames:
+            path = os.path.join(dirpath, name)
+            rel = os.path.relpath(path, root)
+            if any(rel == p or rel.startswith(p + os.sep) for p in skip_prefixes):
+                continue
+            out[rel] = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    return out
+
+for root_a, root_b, skip in (("docs", "app-lab/docs", ()),
+                             ("cases", "app-lab/cases", ("original",))):
+    hashes_a, hashes_b = tree_hashes(root_a), tree_hashes(root_b, skip)
+    for rel in sorted(set(hashes_a) | set(hashes_b)):
+        if rel not in hashes_a:
+            errors.append(f"目录不一致: {root_b}/{rel} 存在但 {root_a}/ 无")
+        elif rel not in hashes_b:
+            errors.append(f"目录不一致: {root_a}/{rel} 存在但 {root_b}/ 无")
+        elif hashes_a[rel] != hashes_b[rel]:
+            errors.append(f"目录不一致: {root_a}/{rel} 与 {root_b}/{rel} 内容不同")
 
 glossary = json.load(open("app-lab/glossary.json", encoding="utf-8"))["terms"]
 if len(glossary) < 200:

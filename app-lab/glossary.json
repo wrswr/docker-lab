@@ -1456,6 +1456,216 @@
    "desc": "DNS 改完后各地缓存陆续更新，要等 TTL 过期。",
    "subject": "server",
    "chapter": null
+  },
+  {
+   "zh": "回源",
+   "en": "Origin Fetch",
+   "desc": "CDN 缓存里没有或过期时，回头向源站（你的服务器）要最新内容，像分店没货回总仓调货。",
+   "subject": "nginx",
+   "chapter": 4
+  },
+  {
+   "zh": "哨兵",
+   "en": "Sentinel",
+   "desc": "Redis 的看门人：盯着主库，主库挂了自动把从库提成新主库，不用人半夜爬起来手动切。",
+   "subject": "redis",
+   "chapter": 4
+  },
+  {
+   "zh": "信号",
+   "en": "Signal",
+   "desc": "操作系统给进程的通知，如 SIGTERM 是「请优雅退出」、SIGKILL 是「立刻强杀」，docker stop 先发前者等 10 秒再发后者。",
+   "subject": "shell",
+   "chapter": 1
+  },
+  {
+   "zh": "重定向",
+   "en": "Redirect",
+   "desc": "服务器回 301/302 告诉浏览器「去这个新地址」，如 http 跳 https、旧域名跳新域名；301 是永久搬家，302 是临时借住。",
+   "subject": "nginx",
+   "chapter": 1
+  },
+  {
+   "zh": "越权",
+   "en": "Privilege Escalation / Broken Access Control",
+   "desc": "本不该看的数据被看到了：水平越权是看别人的订单，垂直越权是普通用户干了管理员的事，接口必须逐条校验归属。",
+   "subject": "ai",
+   "chapter": 9
+  },
+  {
+   "zh": "行锁",
+   "en": "Row Lock",
+   "desc": "事务改一行数据时把这一行锁住，别人改同一行要排队，像银行柜台一次只办一个人；锁的是行不是整张表。",
+   "subject": "mysql",
+   "chapter": 3
+  },
+  {
+   "zh": "时区",
+   "en": "Time Zone",
+   "desc": "同一时刻在不同地区钟表读数不同，如北京时间比 UTC 快 8 小时；服务器、数据库、程序时区不一致，日志和过期时间全对不上。",
+   "subject": "server",
+   "chapter": 8
+  },
+  {
+   "zh": "PDO",
+   "en": "PHP Data Objects",
+   "desc": "PHP 官方的数据库访问层，一套写法连 MySQL 等多种数据库，自带预处理防 SQL 注入，是 PHP 操作数据库的正规军。",
+   "subject": "php",
+   "chapter": 4
+  },
+  {
+   "zh": "RTO",
+   "en": "Recovery Time Objective",
+   "desc": "故障后多久必须恢复服务的承诺，如 RTO 1 小时就是最多停 1 小时；决定你要不要热备、自动切换。",
+   "subject": "server",
+   "chapter": 10
+  },
+  {
+   "zh": "RPO",
+   "en": "Recovery Point Objective",
+   "desc": "故障后最多能丢多久的数据，如 RPO 5 分钟就是备份/同步至少每 5 分钟一次；决定备份频率。",
+   "subject": "mysql",
+   "chapter": 4
+  },
+  {
+   "zh": "SSD",
+   "en": "Solid State Drive",
+   "desc": "固态硬盘，没有机械盘的转盘和磁头，读写快很多；数据库和系统盘用 SSD，慢查询有一半是盘慢。",
+   "subject": "server",
+   "chapter": 1
+  },
+  {
+   "zh": "ARM",
+   "en": "ARM Architecture",
+   "desc": "一种 CPU 架构，手机和很多云服务器（如 Graviton）用它，省电便宜；但 x86 的镜像和二进制不能直接在 ARM 上跑，构建要选对架构。",
+   "subject": "server",
+   "chapter": 2
+  },
+  {
+   "zh": "URL",
+   "en": "Uniform Resource Locator",
+   "desc": "网址的完整写法：协议://域名:端口/路径?参数，如 https://example.com:443/a?x=1，一段都别写错。",
+   "subject": "docker",
+   "chapter": 0
+  },
+  {
+   "zh": "SSE",
+   "en": "Server-Sent Events",
+   "desc": "服务器单向往浏览器推消息的通道，AI 打字机式逐字输出多用它；比 WebSocket 简单，只推不收。",
+   "subject": "ai",
+   "chapter": 4
+  },
+  {
+   "zh": "NTP",
+   "en": "Network Time Protocol",
+   "desc": "让服务器自动对时的协议；时钟漂移会让证书校验、令牌过期、日志对齐全乱，服务器必须开 NTP 同步。",
+   "subject": "server",
+   "chapter": 8
+  },
+  {
+   "zh": "最左前缀",
+   "en": "Leftmost Prefix",
+   "desc": "联合索引从最左边的列开始匹配：索引 (a,b,c) 能查 a、a+b、a+b+c，跳过 a 直接查 b 就用不上，像查字典必须从第一个字查起。",
+   "subject": "mysql",
+   "chapter": 2
+  },
+  {
+   "zh": "索引失效",
+   "en": "Index Invalidation",
+   "desc": "明明建了索引查询却不走：对列做函数运算、类型不一致、like 以 % 开头等都会让索引作废，退化成全表扫描。",
+   "subject": "mysql",
+   "chapter": 2
+  },
+  {
+   "zh": "幻读",
+   "en": "Phantom Read",
+   "desc": "同一事务里两次按条件查，第二次多出或少了行（别人插入/删除了符合条件的行），像看见了幻影；靠间隙锁或更高隔离级别防。",
+   "subject": "mysql",
+   "chapter": 3
+  },
+  {
+   "zh": "间隙锁",
+   "en": "Gap Lock",
+   "desc": "锁住索引记录之间的空隙，防别人在这个范围插入新行，是 MySQL 防幻读的手段；锁的范围比行锁大，死锁也更容易找上门。",
+   "subject": "mysql",
+   "chapter": 3
+  },
+  {
+   "zh": "脏读",
+   "en": "Dirty Read",
+   "desc": "读到了别人还没提交、可能被回滚的数据，等于看了份可能作废的草稿；隔离级别太低时发生。",
+   "subject": "mysql",
+   "chapter": 3
+  },
+  {
+   "zh": "不可重复读",
+   "en": "Non-Repeatable Read",
+   "desc": "同一事务里两次读同一行，值被别人改了，前后对不上；和幻读的区别是它变的是已有行，幻读变的是行数。",
+   "subject": "mysql",
+   "chapter": 3
+  },
+  {
+   "zh": "IP",
+   "en": "IP Address",
+   "desc": "机器在网络上的门牌号，如 192.168.1.10；公网 IP 全球唯一能被外面找到，内网 IP 只在局域网里有效。",
+   "subject": "server",
+   "chapter": 4
+  },
+  {
+   "zh": "HTTP",
+   "en": "HyperText Transfer Protocol",
+   "desc": "浏览器和服务器说话的规矩：请求写方法+路径，响应回状态码+内容；本身不加密，明文传输。",
+   "subject": "docker",
+   "chapter": 0
+  },
+  {
+   "zh": "HTTPS",
+   "en": "HTTP Secure",
+   "desc": "HTTP 加 TLS 加密和证书验证，浏览器地址栏的小锁头；防窃听、防冒充，上线网站标配。",
+   "subject": "server",
+   "chapter": 7
+  },
+  {
+   "zh": "DNS",
+   "en": "Domain Name System",
+   "desc": "把域名翻译成 IP 的电话簿系统；解析不对，网站再好也找不到门。",
+   "subject": "server",
+   "chapter": 6
+  },
+  {
+   "zh": "TLS",
+   "en": "Transport Layer Security",
+   "desc": "HTTPS 背后的加密协议，负责加密传输和验证服务器身份；旧名字叫 SSL，现在说的 SSL 证书实际多是 TLS。",
+   "subject": "server",
+   "chapter": 7
+  },
+  {
+   "zh": "递归解析",
+   "en": "Recursive Resolution",
+   "desc": "你问的 DNS 服务器替你层层打听（根→顶级域→权威）再把答案给你，并按 TTL 缓存；dig @8.8.8.8 查的就是这种。",
+   "subject": "server",
+   "chapter": 6
+  },
+  {
+   "zh": "权威服务器",
+   "en": "Authoritative Name Server",
+   "desc": "真正保管某个域名解析记录的服务器，它的答案是原始版；改解析就是改它上面的记录。",
+   "subject": "server",
+   "chapter": 6
+  },
+  {
+   "zh": "表锁",
+   "en": "Table Lock",
+   "desc": "锁住整张表，别人读写都要等；简单粗暴，并发高时是瓶颈，能用行锁就别用表锁。",
+   "subject": "mysql",
+   "chapter": 3
+  },
+  {
+   "zh": "CI",
+   "en": "Continuous Integration",
+   "desc": "持续集成：代码一提交就自动跑构建和测试，红了立刻知道；本项目的 GitHub Actions 校验就是 CI。",
+   "subject": "docker",
+   "chapter": 12
   }
  ],
  "note": "chapter 字段指向对应科目章节（旧术语未逐条标注为 null）；新补术语带章节。"
