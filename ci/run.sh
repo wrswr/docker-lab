@@ -9,6 +9,7 @@ fail() {
   fi
   exit 1
 }
+python3 ci/check-content.py || fail content-check
 check_ok() { python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("ok") is True else 1)'; }
 check_not_ok() { python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("ok") is False else 1)'; }
 case "$case_name" in
