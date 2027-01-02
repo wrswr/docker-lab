@@ -22,6 +22,10 @@ function atomicWrite(file, text, mode) {
   fs.renameSync(tmp, file);
   if (mode) try { fs.chmodSync(file, mode); } catch {}
 }
+function todayShanghai() { // 每日锁定按北京时间，不用容器 UTC 日期
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+function purgeBaks(file) { for (const suf of ['.bak', '.bak.1', '.corrupt']) try { fs.rmSync(file + suf, { force: true }); } catch {} }
 const isPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const STATE_KEYS = ['ledger','quiz','tasks','last','skipped','learnedAt','review','mistakes','aiSeen','aiScores','aiMistakes','aiVersions','aiUsage','quizAttempts','nodeReads','coachAttempts','pitfallAttempts','taskSeen','_v'];
 const STATE_CAPS = { keysPerObj: 2000, aiVersionsPer: 20, aiVersionText: 4000, mistakes: 300, totalBytes: 2 * 1024 * 1024 };
@@ -254,14 +258,32 @@ function run(cmd, args, opts = {}) {
     }, timeout);
   });
 }
-const compose = (name, args, timeout) => run('docker', ['compose', ...args], { cwd: caseDir(name), env: CASES[name].env, timeout });
+const compose = (name, args, timeout) => run('docker', ['compose', '-f', 'docker-compose.yml', ...args], { cwd: caseDir(name), env: CASES[name].env, timeout });
+function purgeCaseOverrides(dir) { // override/.env 会被 compose 自动合并加载，可挂宿主目录/改绑定，必须删并警告
+  const bad = ['docker-compose.override.yml', 'docker-compose.override.yaml', 'compose.override.yml', 'compose.override.yaml', '.env'];
+  const found = bad.filter(f => fs.existsSync(path.join(dir, f)));
+  for (const f of found) try { fs.rmSync(path.join(dir, f), { force: true }); } catch {}
+  return found.length ? `\n⚠️ 已删除案例目录中会被 compose 自动加载的文件：${found.join('、')}（防挂载宿主目录/改端口绑定；教学编排只认 docker-compose.yml）` : '';
+}
+function backupLearnerChanges(name, dir) { // 覆盖教学版前备份学习者改动（本地/外部案例一致）
+  const srcRoot = path.join(__dirname, 'cases', name);
+  const walk = (d, rel) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const sp = path.join(d, e.name), r = rel ? rel + '/' + e.name : e.name, dp = path.join(dir, r);
+    if (e.isDirectory()) walk(sp, r);
+    else if (e.isFile() && fs.existsSync(dp) && fs.readFileSync(sp, 'utf8') !== fs.readFileSync(dp, 'utf8')) {
+      const bak = path.join(DATA, 'case-' + name + '-learner-backup', r);
+      fs.mkdirSync(path.dirname(bak), { recursive: true }); fs.copyFileSync(dp, bak);
+    } } };
+  try { walk(srcRoot, ''); } catch {}
+}
 
 async function ensureCase(name) {
   const dir = caseDir(name);
-  if (CASES[name].local) { // 本地案例：编排随实验室交付，不克隆外部仓库
+  if (CASES[name].local) { // 本地案例：编排随实验室交付，不克隆外部仓库；覆盖前备份学习者改动
     fs.mkdirSync(dir, { recursive: true });
+    backupLearnerChanges(name, dir);
     fs.cpSync(path.join(__dirname, 'cases', name), dir, { recursive: true });
-    return { ok: true, out: `案例 ${name} 就绪（本地教学编排）` };
+    return { ok: true, out: `案例 ${name} 就绪（本地教学编排，改动已备份到 case-${name}-learner-backup）` + purgeCaseOverrides(dir) };
   }
   if (!fs.existsSync(path.join(dir, '.git'))) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -275,18 +297,9 @@ async function ensureCase(name) {
     const co = await run('git', ['-C', dir, 'checkout', '-q', CASES[name].commit], { timeout: 120000 });
     if (!co.ok) return { ok: false, log: '案例 commit 复核失败（期望 ' + CASES[name].commit + '）:\n' + co.out.slice(-800) };
   }
-  // 112: 覆盖教学版编排前，先把学习者改动过的文件备份，不静默吞掉
-  const srcRoot = path.join(__dirname, 'cases', name);
-  const walkBak = (d, rel) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-    const sp = path.join(d, e.name), r = rel ? rel + '/' + e.name : e.name, dp = path.join(dir, r);
-    if (e.isDirectory()) walkBak(sp, r);
-    else if (e.isFile() && fs.existsSync(dp) && fs.readFileSync(sp, 'utf8') !== fs.readFileSync(dp, 'utf8')) {
-      const bak = path.join(DATA, 'case-' + name + '-learner-backup', r);
-      fs.mkdirSync(path.dirname(bak), { recursive: true }); fs.copyFileSync(dp, bak);
-    } } };
-  try { walkBak(srcRoot, ''); } catch {}
-  fs.cpSync(srcRoot, dir, { recursive: true }); // 覆盖教学版编排（改动已备份到 case-<name>-learner-backup）
-  return { ok: true, out: `案例 ${name} 就绪（固定 commit ${CASES[name].commit} + 教学版编排）` };
+  backupLearnerChanges(name, dir);
+  fs.cpSync(path.join(__dirname, 'cases', name), dir, { recursive: true }); // 覆盖教学版编排（改动已备份）
+  return { ok: true, out: `案例 ${name} 就绪（固定 commit ${CASES[name].commit} + 教学版编排）` + purgeCaseOverrides(dir) };
 }
 // 探活走目标容器网络命名空间：端口只绑宿主机回环时，实验室容器经 host 网关探不通，也不该为探活放松绑定
 let PROBE_IMAGE_READY = false;
@@ -973,7 +986,7 @@ const ACTIONS = {
   'p2': async (ch, task) => P2_ACTIONS[task.p2] ? P2_ACTIONS[task.p2](ch, task) : { ok: false, log: '未知P2任务 '+task.p2 },
   'ai-real': async (ch, task) => aiReal(task.kind),
   'fault': async (ch, task) => faultAction(task, task._choice),
-  'scenario': async (ch, task) => ({ ok: true, log: '✅ 情景判断正确。' + (task.scenarioLog || task.explanation || '') }),
+  'scenario': async (ch, task) => task.predict ? ({ ok: true, log: '✅ 情景判断正确。' + (task.scenarioLog || task.explanation || '') }) : ({ ok: true, reading: true, log: '⚠️ 本情景题未配预测选项，只作阅读，不记练过。' + (task.scenarioLog || task.explanation || '') }),
   'start-mysql': async () => ensureLabDb('mysql'),
   'start-redis': async () => ensureLabDb('redis'),
   'deploy-tag': async () => {
@@ -1007,7 +1020,8 @@ const ACTIONS = {
   },
   'start': async (ch) => { const e = await ensureCase(ch.case); if (!e.ok) return { ok: false, log: e.out.slice(-2000) };
     const r = await compose(ch.case, ['up', '-d', '--build']); if (!r.ok) return { ok: false, log: r.out.slice(-3000) };
-    if (ch.case === 'laravel') await compose(ch.case, ['exec', '-T', 'app', 'php', 'artisan', 'migrate', '--force'], 180000);
+    if (ch.case === 'laravel') { const mig = await compose(ch.case, ['exec', '-T', 'app', 'php', 'artisan', 'migrate', '--force'], 180000);
+      if (!mig.ok) return { ok: false, log: e.out + '\n❌ Laravel 数据库迁移失败（表没建好不算跑通）：\n' + mig.out.slice(-2000) }; }
     const p = await waitProbe(ch.case); return { ok: p.ok, log: e.out + `\n探活 ${CASES[ch.case].probe} -> ${p.status}` }; },
   'stop': async (ch) => { const r = await compose(ch.case, ['down'], 120000); return { ok: r.ok, log: r.out.slice(-1500) }; },
   'status': async (ch) => { const r = await compose(ch.case, ['ps'], 30000); const p = await probeCase(ch.case);
@@ -1231,17 +1245,21 @@ function scoreExercise(ex, text) {
 
 
 // ===== P2 AI 真实链路：真调重试/真实文档RAG/函数调用执行回喂/攻防复现 =====
+const AI_CALLS = []; // AI 接口速率闸门：每分钟最多 20 次真实调用，防刷爆额度
+function aiRateOk() { const now = Date.now(); while (AI_CALLS.length && now - AI_CALLS[0] > 60000) AI_CALLS.shift();
+  if (AI_CALLS.length >= 20) return false; AI_CALLS.push(now); return true; }
 async function aiChatRetry(messages, opts = {}) {
   const c = loadAiCfg(); const logs = [];
   if (!c.apiKey && c.provider !== 'ollama') {
     logs.push('离线模拟：模拟第一次 429 限流 → 退避重试 → 成功（填 key 后走真实接口同一重试逻辑）');
     return { ok: true, offline: true, content: '订单已发货，预计明天送达。', usage: { prompt_tokens: 42, completion_tokens: 18, total_tokens: 60 }, costYuan: null, priceConfigured: false, logs };
   }
+  if (!aiRateOk()) return { ok: false, error: 'AI 调用太频繁（每分钟上限 20 次），等一分钟再试，防刷爆额度', logs };
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const res = await fetch(c.baseUrl.replace(/\/$/, '') + '/chat/completions', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.apiKey },
-        body: JSON.stringify({ model: c.model, messages, temperature: 0, ...(opts.tools ? { tools: opts.tools } : {}) }),
+        body: JSON.stringify({ model: c.model, messages: (messages || []).slice(-20), temperature: 0, max_tokens: Math.min(Math.max(Number(opts.maxTokens) || 1024, 1), 4096), ...(opts.tools ? { tools: opts.tools } : {}) }),
         redirect: 'manual', signal: AbortSignal.timeout(30000) });
       if (res.status === 429 || res.status >= 500) { logs.push(`第${attempt}次 ${res.status}，退避重试`); await sleep(attempt * 1500); continue; }
       if (res.status >= 300 && res.status < 400) return { ok: false, error: '接口返回重定向，已拒绝跟随（防重定向到内网偷 key）', logs };
@@ -1455,8 +1473,12 @@ async function importProject(source, opts = {}) {
   if (cloneUrl) {
     if (!fs.existsSync(path.join(dir, '.git'))) {
       // 克隆到唯一临时目录，成功才替换；失败不破坏已有项目/数据
+      // 克隆前预检仓库大小（GitHub API size 单位 KB），超 500MB 直接拒绝，不先填盘
+      try { const apiRes = await fetch(`https://api.github.com/repos/${m[1]}/${m[2]}`, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'docker-lab' } });
+        if (apiRes.ok) { const info = await apiRes.json();
+          if (info.size && info.size > 500 * 1024) return { ok: false, log: `拒绝：仓库约 ${Math.round(info.size / 1024)}MB，超过 500MB 导入配额，克隆前已拦截` }; } } catch {}
       const tmp = path.join(DATA, 'imports', '.tmp-' + name + '-' + crypto.randomBytes(4).toString('hex'));
-      const r = await run('git', ['clone', '-q', '--depth', '1', cloneUrl, tmp], { timeout: 300000 });
+      const r = await run('git', ['clone', '-q', '--depth', '1', '--filter=blob:limit=50m', cloneUrl, tmp], { timeout: 300000 });
       if (!r.ok) { fs.rmSync(tmp, { recursive: true, force: true });
         return { ok: false, log: '克隆失败（网络/地址问题），已有数据未动:\n' + r.out.slice(-1200) }; }
       const trash = dir + '.old-' + crypto.randomBytes(4).toString('hex');
@@ -1472,12 +1494,14 @@ async function importProject(source, opts = {}) {
     while (stack.length && total <= 500 * 1024 * 1024) { const d = stack.pop();
       for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.name === '.git') continue;
         const pp = path.join(d, e.name); if (e.isDirectory()) stack.push(pp); else if (e.isFile()) total += fs.statSync(pp).size; } }
-    if (total > 500 * 1024 * 1024) return { ok: false, log: '拒绝：导入项目超过 500MB 配额（当前约 ' + Math.round(total / 1048576) + 'MB），删大文件/数据后再导入' };
+    if (total > 500 * 1024 * 1024) { if (cloneUrl) fs.rmSync(dir, { recursive: true, force: true }); return { ok: false, log: '拒绝：导入项目超过 500MB 配额（当前约 ' + Math.round(total / 1048576) + 'MB），已删除克隆目录，删大文件/数据后再导入' }; }
   }
   const scan = scanProject(dir);
   const userCmd = String(opts.command || '').trim();
   const userPort = Number(opts.port) || null;
   if (userPort && (userPort < 80 || userPort > 65535)) return { ok: false, log: '端口不合法（80-65535）' };
+  const RESERVED_PORTS = [7071, 8000, 8001, 8080, 8081, 8082, 8083, 8443, 5000, 18080, 18081, 18082];
+  if (userPort && RESERVED_PORTS.includes(userPort)) return { ok: false, log: `端口 ${userPort} 是实验室/案例保留端口，会撞车。换一个如 9000。` };
   // 生成草案：按框架给真启动命令；识别不了/未准入不生成可执行草案
   let dockerfile = null, portGuess = userPort || 8000, needsConfirm = false, confirmReason = '';
   const e = scan.entry || {};
@@ -1537,7 +1561,7 @@ async function importProject(source, opts = {}) {
   if (dockerfile && !needsConfirm) {
     fs.writeFileSync(path.join(labDir, 'Dockerfile'), dockerfile);
     fs.writeFileSync(path.join(labDir, 'docker-compose.yml'),
-      `services:\n  app:\n    build:\n      context: ..\n      dockerfile: .lab/Dockerfile\n    ports:\n      - "127.0.0.1:${portGuess}:${portGuess}"\n    restart: unless-stopped\n`);
+      `services:\n  app:\n    build:\n      context: ..\n      dockerfile: .lab/Dockerfile\n    ports:\n      - "127.0.0.1:${portGuess}:${portGuess}"\n    restart: unless-stopped\n    cpus: 1.0\n    mem_limit: 512m\n    pids_limit: 256\n    cap_drop: [ALL]\n    security_opt: [no-new-privileges:true]\n`);
   } else {
     // 无可执行草案时删掉旧草案，防绕过确认直接执行旧编排
     for (const f of ['Dockerfile', 'docker-compose.yml']) try { fs.rmSync(path.join(labDir, f), { force: true }); } catch {}
@@ -1659,7 +1683,7 @@ const api = {
     const ch = findChapter(body.subject, body.chapter); const p = ch && (ch.pitfalls || [])[body.index];
     if (!p) return { ok: false, error: '未知科目/章节/误区题' };
     const s = loadState(); s.pitfallAttempts = s.pitfallAttempts || {};
-    const key = body.subject + '-' + body.chapter + '-' + body.index, today = new Date().toDateString();
+    const key = body.subject + '-' + body.chapter + '-' + body.index, today = todayShanghai();
     if (s.pitfallAttempts[key] && s.pitfallAttempts[key].day === today)
       return { ok: false, locked: true, explain: '这道误区题今天已答过（首答计分，防逐个选项暴力试）。明天再来，先回看讲解。' };
     const ok = body.answer === p.answer;
@@ -1684,7 +1708,7 @@ const api = {
     return { providers, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: !!c.apiKey }; },
   'POST /api/ai/config': async (body) => {
     const c = loadAiCfg();
-    if (body.deleteKey) { c.apiKey = ''; saveAiCfg(c); try { fs.rmSync(AI_CFG_FILE + '.bak', { force: true }); } catch {}
+    if (body.deleteKey) { c.apiKey = ''; saveAiCfg(c); purgeBaks(AI_CFG_FILE);
       return { ok: true, provider: c.provider, baseUrl: c.baseUrl, model: c.model, hasKey: false, log: '已删除保存的 key' }; }
     const oldHost = checkBaseUrl(c.baseUrl).host;
     if (body.provider && AI_PROVIDERS[body.provider]) { c.provider = body.provider; if (!body.baseUrl) c.baseUrl = AI_PROVIDERS[body.provider].baseUrl; if (!body.model) c.model = AI_PROVIDERS[body.provider].model; }
@@ -1704,10 +1728,11 @@ const api = {
     if (!c.apiKey && c.provider !== 'ollama') {
       return { ok: true, offline: true, content: '（离线模拟模式：未填 key。预录输出示例——订单已发货，预计明天送达。填 key 后这里是真实模型回复。）', usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }, costYuan: null, priceConfigured: false };
     }
+    if (!aiRateOk()) return { ok: false, error: 'AI 调用太频繁（每分钟上限 20 次），等一分钟再试，防刷爆额度' };
     try {
       const res = await fetch(c.baseUrl.replace(/\/$/, '') + '/chat/completions', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.apiKey },
-        body: JSON.stringify({ model: c.model, messages, temperature: body.temperature ?? 0 }),
+        body: JSON.stringify({ model: c.model, messages: (Array.isArray(messages) ? messages : []).slice(-20).map(m => ({ role: String(m.role || 'user'), content: String(m.content || '').slice(0, 8000) })), temperature: Math.min(Math.max(Number(body.temperature) || 0, 0), 2), max_tokens: Math.min(Math.max(Number(body.maxTokens) || 1024, 1), 4096) }),
         redirect: 'manual', signal: AbortSignal.timeout(60000),
       });
       if (res.status >= 300 && res.status < 400) return { ok: false, error: '接口返回重定向，已拒绝跟随（防重定向到内网偷 key）' };
@@ -1762,7 +1787,7 @@ const api = {
     if (order.length !== c.steps.length || new Set(order).size !== c.steps.length || order.some(i => i < 0)) return { ok: false, error: '请把每一步都排进顺序' };
     const score = coachScore(c, order);
     const s = loadState(); s.coachAttempts = s.coachAttempts || {};
-    const today = new Date().toDateString(), prev = s.coachAttempts[c.id];
+    const today = todayShanghai(), prev = s.coachAttempts[c.id];
     const repeatToday = !!(prev && prev.day === today);
     if (!repeatToday) { s.coachAttempts[c.id] = { day: today, score, at: Date.now() }; saveState(s); }
     if (score < 100 && !repeatToday) recordMistake('coach', 0, 'coach', c.id, '排查顺序未满分: ' + c.symptom);
@@ -1804,10 +1829,11 @@ const api = {
     const rnd = (n) => crypto.randomBytes(n).toString('hex');
     SECRETS = { pg: rnd(18), jwt: rnd(32), appKey: 'base64:' + crypto.randomBytes(32).toString('base64'), db: rnd(18), dbRoot: rnd(18), labMysql: rnd(18), labApp: rnd(18) };
     atomicWrite(SECRETS_FILE, JSON.stringify(SECRETS, null, 2), 0o600);
-    try { fs.rmSync(SECRETS_FILE + '.bak', { force: true }); } catch {}
+    purgeBaks(SECRETS_FILE);
     CASES.fastapi.env = { POSTGRES_PASSWORD: SECRETS.pg, JWT_SECRET: SECRETS.jwt };
     CASES.laravel.env = { APP_KEY: SECRETS.appKey, DB_PASSWORD: SECRETS.db, DB_ROOT_PASSWORD: SECRETS.dbRoot };
     CASES.thinkphp.env = { DB_PASSWORD: SECRETS.db, DB_ROOT_PASSWORD: SECRETS.dbRoot };
+    CASES.wordpress.env = { DB_PASSWORD: SECRETS.db, DB_ROOT_PASSWORD: SECRETS.dbRoot };
     LAB_MYSQL_PASSWORD = SECRETS.labMysql; LAB_APP_PASSWORD = SECRETS.labApp;
     return { ok: true, log: '练习库/案例库已重置，密钥已轮换为随机值（旧弱口令作废）。下次运行案例/练习任务会用新密钥重新初始化数据库。\n' + logs.join('\n') };
   }),
@@ -1872,7 +1898,15 @@ const api = {
     return { ok: ps.ok, containers, volumes, disk: df.ok?df.out.trim():'', error: ps.ok?null:'Docker 未连通，无法列残留资源。先启动 Docker Desktop。',
       note:'清理只删实验室容器/网络/lab 镜像与演练卷，不删学习进度卷 docker-lab-data、数据库卷与案例卷（case-* 卷在 volumes 里可见，需手动确认再删）。' }; },
   'POST /api/cleanup': async (body) => withJob('清理残留资源', async () => {
-    if(!body.confirm)return{ok:false,error:'未确认，不清理。',log:'未确认，不清理。'};
+    if (body.preview) { // 清单预览：只列将删什么，不删
+      const ps = await run('docker', ['ps', '-a', '--format', '{{.Names}}'], { timeout: 30000 });
+      const containers = ps.ok ? ps.out.trim().split('\n').filter(n => /^(lab-mysql|lab-redis|lab-registry|lab-gateway|lab-delivery-app|lab-p2-.*|lab-import-.*|lab-fault.*)$/.test(n.trim())) : [];
+      const imgs = await run('docker', ['images', '--format', '{{.Repository}}:{{.Tag}}'], { timeout: 30000 });
+      const images = imgs.ok ? imgs.out.trim().split('\n').filter(x => /^(lab-|localhost:5000\/lab-)/.test(x)) : [];
+      return { ok: ps.ok, preview: true, containers, images, networks: ['lab-p2-net'], volumes: ['lab-fault-vol'],
+        log: '将删除容器 ' + containers.length + ' 个：' + (containers.join('、') || '无') + '\n将删除镜像 ' + images.length + ' 个：' + (images.join('、') || '无') + '\n网络 lab-p2-net、卷 lab-fault-vol（不存在则跳过）。学习进度卷与数据库卷不动。确认无误再点确认清理。' };
+    }
+    if(!body.confirm)return{ok:false,error:'未确认，不清理。先预览清单再确认。',log:'未确认，不清理。先预览清单再确认。'};
     const logs=[];
     const ps=await run('docker',['ps','-aq','--filter','name=lab-'],{timeout:30000});
     const ids=ps.ok?ps.out.trim().split('\n').filter(Boolean):[];
@@ -1897,7 +1931,7 @@ const api = {
     const s = loadState();
     s.quizAttempts = s.quizAttempts || {};
     const key = body.subject + '-' + ch.id;
-    const today = new Date().toDateString();
+    const today = todayShanghai();
     const prev = s.quizAttempts[key];
     if (prev && prev.day === today)
       return { ok: false, locked: true, correct: prev.correct, total: ch.quiz.length,

@@ -89,7 +89,6 @@ details{margin:8px 0}summary{cursor:pointer;padding:10px 4px;min-height:44px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media print{header,.toolbar,#sidebar,#toast,button{display:none!important}body{background:#fff;color:#000}main{display:block}.card{border:0}}
 </style></head><body>
-<body>
 <a class="skip-link" href="javascript:void(0)" onclick="skipToContent()">跳到正文</a>
 <header><h1><button class="ghost" style="border:0;font-size:20px;font-weight:700;padding:8px" onclick="go('#/')" aria-label="学习实验室，返回科目首页">🐳 学习实验室</button></h1>
 <span><button class="ghost" id="theme-btn" onclick="toggleTheme()" aria-label="切换浅色或深色主题">🌗 主题</button>
@@ -181,6 +180,7 @@ async function applyRoute(force){
 window.addEventListener('hashchange',()=>{if(BUSY){toast('任务执行中，完成后再切换页面。');history.replaceState(null,'',_routeKey||'#/');return;}applyRoute();});
 function setJobBusy(on){BUSY=on;document.querySelectorAll('[data-job]').forEach(b=>{b.disabled=on;if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy');});}
 
+const CASE_URL={fastapi:'http://127.0.0.1:8000/health',laravel:'http://127.0.0.1:8000/api/me',thinkphp:'http://127.0.0.1:8001/',wordpress:'http://127.0.0.1:8081/',express:'http://127.0.0.1:8082/health',static:'https://127.0.0.1:8443/'};
 const subj=()=>DATA.subjects.find(s=>s.id===SUB);
 const chapters=()=>subj().chapters;
 const LAB_TOKEN='__LAB_TOKEN__';
@@ -209,12 +209,12 @@ function renderChapterList(){if(!DATA||!$('chapters'))return;const kw=($('q')?.v
 async function updateDoctor(){const doc=await api('/api/doctor','GET',null,15000);DOCKER_OK=!!doc.docker;
  const hint=String(doc.hint||doc.error||'先启动 Docker Desktop，再点「重新检测 Docker」').replace(/。+$/,'');
  $('doctor').title=doc.docker?(doc.hint||''):hint;
- $('doctor').innerHTML=doc.docker?`<span class="ok">● 已连通</span> Docker ${esc0(doc.docker)} · Compose ${esc0(doc.compose||'未装插件')}${doc.hint?' · '+esc(doc.hint):''}`:`<span class="warn">● 未连通</span> Docker 未连通，案例/任务已禁用（讲解/小测可用）。${esc0(hint.length>56?hint.slice(0,56)+'…':hint)}`;
+ $('doctor').innerHTML=doc.docker?`<span class="ok">● 已连通</span> Docker ${esc0(doc.docker)} · Compose ${esc0(doc.compose||'未装插件')}${doc.hint?' · '+esc(doc.hint):''}`:`<span class="warn">● 未连通</span> Docker 未连通，真跑案例/任务已禁用（讲解/小测/情景判断可用）。${esc0(hint.length>56?hint.slice(0,56)+'…':hint)}`;
  document.querySelectorAll('[data-needs-docker]').forEach(b=>{b.disabled=!DOCKER_OK||BUSY;b.title=DOCKER_OK?'':'Docker 未连通，先启动 Docker Desktop 再点重新检测';});
  return doc;}
 async function recheckDoctor(btn){await withLoading(btn,'检测中…',async()=>{const d=await updateDoctor();toast(d.docker?'Docker 已连通，可以跑案例和任务了。':'Docker 还是未连通：先启动 Docker Desktop，等它显示 running 再检测。');});}
 async function refresh(keep){
- const _d=await api('/api/state','GET',null,15000);if(!_d.subjects){$('doctor').innerHTML='<span class="warn">●</span> '+esc(_d.error||'加载失败')+' <button class="ghost" onclick="location.reload()">刷新重试</button>';if($('home'))$('home').innerHTML='<div class="card"><h2>加载失败</h2><p>'+esc(_d.error||'')+'</p><p><button onclick="location.reload()">刷新重试</button></p></div>';return}DATA=_d; if($('state-warn'))$('state-warn').innerHTML=DATA.stateWarning?('⚠️ '+DATA.stateWarning+' <button class="ghost" onclick="clearWarn()">知道了</button>'):'';
+ const _d=await api('/api/state','GET',null,15000);if(!_d.subjects){$('doctor').innerHTML='<span class="warn">●</span> '+esc(_d.error||'加载失败')+' <button class="ghost" onclick="location.reload()">刷新重试</button>';if($('home'))$('home').innerHTML='<div class="card"><h2>加载失败</h2><p>'+esc(_d.error||'')+'</p><p><button onclick="location.reload()">刷新重试</button></p></div>';return}DATA=_d; if($('state-warn'))$('state-warn').innerHTML=DATA.stateWarning?('⚠️ '+esc0(DATA.stateWarning)+' <button class="ghost" onclick="clearWarn()">知道了</button>'):'';
  const names={seen:'见过',practiced:'练过',mastered:'掌握'};
  $('subj-title').textContent=subj().icon+' '+subj().title;renderChapterList();
  const allNodes=DATA.subjects.flatMap(s=>s.chapters.flatMap(c=>c.nodes));
@@ -247,10 +247,12 @@ function render(){
   ${CUR>0?`<button class="ghost" onclick="openCh(${chapters()[CUR-1].id})">← 上一章</button>`:''}
   ${CUR<chapters().length-1?`<button class="ghost" onclick="openCh(${chapters()[CUR+1].id})">下一章 →</button>`:''}
  </div>
+ <div class="card" style="border-left:4px solid var(--warn)"><b>本章顺序：先学会，再排错。</b> ① 先学讲解 → ② 再做任务 → ③ 小测 → ④ 最后故障演练/排错。上来就排错肯定懵：没学过原理，报错长什么样、该查哪都不知道。排错库和故障演练是学完后的练兵场，不是起点。</div>
  <div class="card" id="sec-lesson"><h2>${chLabel(c)} · ${esc0(c.title)}</h2><p><b>学完能做什么：</b>${c.goal} <span class="badge">${c.level}</span> <span class="badge">约${c.minutes}分钟</span></p>${c.lesson}${c.example?`<div style="background:var(--example-bg);border-left:4px solid var(--warn);border-radius:8px;padding:12px 14px;margin:14px 0"><b>💡 举个例子</b><br>${c.example}</div>`:''}<h3>本章速查</h3><ul>${c.cheat.map(x=>`<li>${x}</li>`).join('')}</ul></div>
  ${(c.pitfalls||[]).length?`<div class="card" id="sec-pitfall"><h2>⚠️ 新手误区（先预测，再看纠正）</h2>${c.pitfalls.map((p,i)=>`<fieldset style="border:1px solid var(--line);border-radius:10px;margin:10px 0"><legend><b>${p.title}</b>：${p.q}</legend>`+p.options.map((o,j)=>`<label class="opt"><input type="radio" name="pf${i}" value="${j}"> ${o}</label>`).join('')+`<button class="ghost" onclick="pitfall(${i},this)">提交预测</button> <span id="pf-out-${i}" class="muted" aria-live="polite"></span></fieldset>`).join('')}</div>`:''}
  ${reviewCard(c)}
  ${c.case?`<div class="card"><h2>案例控制（${esc0(c.case)}）</h2>
+ <p>案例地址：<a href="${CASE_URL[c.case]||'#'}" target="_blank" rel="noopener noreferrer">${CASE_URL[c.case]||''}</a>（先点「拉取并运行案例」，等状态探活通过再打开；static 是自签名证书，浏览器警告点继续）</p>
  <button data-job data-needs-docker onclick="caseAct('start',this)">▶ 拉取并运行案例</button>
  <button class="ghost" data-job data-needs-docker onclick="caseAct('status',this)">刷新状态</button>
  <button class="ghost" data-job data-needs-docker onclick="caseAct('logs',this)">看日志</button>
@@ -258,12 +260,13 @@ function render(){
  <pre id="log" style="display:none" aria-live="polite"></pre></div>`:''}
  <div class="card"><h2>本章知识点（节点）入口</h2><p class="muted">每个知识点要么做下方任务练，要么读完讲解点「阅读确认」记为见过；小测全对会升级。已确认的不会再让你重复点。</p>${c.nodes.map(n=>{const hasTask=c.tasks.some(t=>t.node===n.id);const lv=DATA.state.ledger[n.id];return `<p>${esc0(n.label)} <span class="badge ${lv||''}">${{seen:'见过',practiced:'练过',mastered:'掌握'}[lv]||'未接触'}</span> <span class="muted">${hasTask?'任务入口（下方任务）':(lv?'已阅读确认':'阅读入口：读完本章讲解点确认')}</span>${hasTask||lv?'':` <button class="ghost" onclick="nodeRead('${n.id}',this)">阅读确认</button>`} <span id="nr-${n.id}" class="muted" aria-live="polite"></span></p>`}).join('')}</div>
  <div class="card" id="sec-tasks"><h2>改动任务（程序自动验收）</h2>
- ${c.tasks.map(t=>{const done=!!DATA.state.tasks[t.id];const at=taskDoneAt(t.id);return `<div class="task"><span>${done?'✅ 已完成':'⬜ 未完成'} <span class="badge">${t.tier||'动手改'}</span> ${t.label}${done&&at?` <span class="muted">（${esc0(at)} 在本机完成）</span>`:''}${t.predict?`<br><span class="warn">先预测：${t.predict.q}</span>`+t.predict.options.map((o,j)=>`<label class="opt" style="display:inline-block;margin-right:8px"><input type="radio" name="pred-${t.id}" value="${j}"> ${o}</label>`).join(''):''}</span><button class="ghost" data-job data-needs-docker onclick="runTask('${t.id}',this)">${done?'已完成 · 再执行一次':'执行并验收'}</button></div>`}).join('')}
+ ${c.tasks.map(t=>{const done=!!DATA.state.tasks[t.id];const at=taskDoneAt(t.id);return `<div class="task"><span>${done?'✅ 已完成':'⬜ 未完成'} <span class="badge">${t.tier||'动手改'}</span> ${esc0(t.label)}${t.action==='fault'&&!DATA.state.quizAttempts?.[SUB+'-'+c.id]?'<br><span class="warn">⚠️ 故障演练排在最后：建议先学完本章讲解、做完任务和小测再来排错，不然报错看不懂（不硬锁，你确认学过可直接做）。</span>':''}${t.action==='scenario'?'<br><span class="muted">情景判断：不用 Docker，选对预测即记练过。</span>':''}${done&&at?` <span class="muted">（${esc0(at)} 在本机完成）</span>`:''}${t.predict?`<br><span class="warn">先预测：${t.predict.q}</span>`+t.predict.options.map((o,j)=>`<label class="opt" style="display:inline-block;margin-right:8px"><input type="radio" name="pred-${t.id}" value="${j}"> ${o}</label>`).join(''):''}</span><button class="ghost" data-job ${t.action==='scenario'?'':'data-needs-docker'} onclick="runTask('${t.id}',this)">${done?'已完成 · 再执行一次':'执行并验收'}</button></div>`}).join('')}
  <pre id="task-log" style="display:none" aria-live="polite"></pre>
  ${c.tasks.map(t=>t.hasAnswer?`<details style="margin:6px 0"><summary onclick="loadTaskAns('${t.id}',this)">看参考实现与讲解（${esc0(t.label)}）</summary><div class="task-ans muted">展开后加载…</div></details>`:'').join('')}</div>
  ${SUB==='ai'?aiCards(c):''}
  <div class="card" id="sec-ts"><details id="ts-details"><summary><b>🔧 ${esc0(subj().title)} 排错案例库（${tsCount} 条，点开看）</b></summary>
  <p class="muted">真人踩过的坑。默认折叠，不挡讲解；遇到报错时展开按症状搜。全科版在首页「排错案例库」。</p>
+ ${DATA.state.quizAttempts?.[SUB+'-'+c.id]?'':'<p class="warn">⚠️ 先学后排错：本章小测还没做，建议先学完讲解、任务和小测再来查排错——没学过原理直接排错容易懵（不硬锁，急查可直接展开）。</p>'}
  <div class="searchrow"><div class="grow"><label class="fld" for="tsq">搜症状</label><input id="tsq" type="search" placeholder="如 502 / 权限 / 乱码…" oninput="filterTS()"></div>
  <div><label class="fld" for="tssev">严重度</label><select id="tssev" onchange="filterTS()"><option value="">全部严重度</option><option>高</option><option>中</option><option>低</option></select></div></div>
  <p id="ts-count" class="muted" aria-live="polite"></p><div id="ts-list"></div></details></div>
@@ -304,7 +307,8 @@ async function quiz(btn){await withLoading(btn,'提交中…',async()=>{
  const missing=answers.map((a,i)=>a<0?i+1:null).filter(Boolean);
  if(missing.length){$('quiz-out').innerHTML='<span class="warn">还有第 '+missing.join('、')+' 题没选，选完再提交（未提交，不记错因）。</span>';return}
  const r=await api('/api/quiz','POST',{subject:SUB,chapter:chapters()[CUR].id,answers});
- const out=(r.locked?('🔒 '+r.error+'<br>'):'')+`答对 ${r.correct}/${r.total}。`+(r.details?r.details.map((d,i)=>`<br>${i+1}. ${d.ok===undefined?'':(d.ok?'✅':'❌')} ${d.explain}`).join(''):'');
+ if(r.correct==null||r.total==null){$('quiz-out').innerHTML='<span class="warn">❌ 提交失败：'+esc0(r.error||'服务端无响应')+'，答案没记，稍后重试。</span>';return}
+ const out=(r.locked?('🔒 '+esc0(r.error)+'<br>'):'')+`答对 ${r.correct}/${r.total}。`+(r.details?r.details.map((d,i)=>`<br>${i+1}. ${d.ok===undefined?'':(d.ok?'✅':'❌')} ${esc0(d.explain||'')}`).join(''):'');
  $('quiz-out').innerHTML=out;announce('小测已提交，答对 '+r.correct+'/'+r.total);
  await refresh(true);if($('quiz-out')&&!$('quiz-out').innerHTML)$('quiz-out').innerHTML=out;
 });}
@@ -328,7 +332,7 @@ function renderHome(){
   <p><b>阶段二 · 入口与数据</b>（会接客存数据）：Nginx → MySQL → Redis。学完能配反向代理与 HTTPS、设计表与索引、用缓存抗流量。里程碑案例：Express API+nginx、静态站+HTTPS。</p>
   <p><b>阶段三 · 语言补盲</b>（看懂别人的项目）：Python / PHP / Go 选主攻一门、其余扫读。学完能接手陌生语言项目、定位报错。里程碑案例：Laravel、ThinkPHP、WordPress。</p>
   <p><b>阶段四 · AI 落地</b>（会把 AI 做成产品）：AI 应用。学完能做带出处、有限流、有评测的 AI 客服并算清成本。</p>
-  <p class="muted">已经会的科目可跳章，但排错库（348 条真实问题）、故障演练（30 个）和小测建议全过一遍——知识面窄往往窄在没踩过的坑上。</p>
+  <p class="muted">已经会的科目可跳章，但排错库（${DATA.subjects.reduce((a,x)=>a+(x.troubleshooting||[]).length,0)} 条真实问题）、故障演练（${DATA.subjects.reduce((a,x)=>a+x.chapters.reduce((b,c)=>b+c.tasks.filter(t=>t.action==='fault').length,0),0)} 个）和小测建议全过一遍——知识面窄往往窄在没踩过的坑上。<b>顺序别反：先学讲解、做任务、过小测，最后才排错和故障演练</b>，没学会上来就排错肯定懵。</p>
   <div class="pathstrip" role="navigation" aria-label="推荐学习路径">${path.map((id,i)=>{const sObj=DATA.subjects.find(x=>x.id===id);return (i?'<span aria-hidden="true">→</span>':'')+`<button class="ghost" onclick="enter('${id}')">${i+1}. ${esc0(sObj.title)}</button>`}).join('')}</div></div>`
   + DATA.subjects.map(sObj=>{
     const nodes=sObj.chapters.flatMap(c=>c.nodes);
@@ -376,7 +380,9 @@ function filterTSLib(){const kw=($('tslq')?.value||'').trim();const sub=$('tslsu
  $('tsl-list').innerHTML=`<p class="muted">命中 ${list.length} 条</p>`+(list.length?list.map(t=>tsItem(t,t._sub)).join(''):'<p class="muted">没搜到。</p>');}
 let COACH=null,COACH_ORDER={};
 async function renderCoach(){if(location.hash!=='#/coach'&&!_applyingRoute){go('#/coach');return;}$('home').style.display='block';$('main').style.display='none';
- if(!COACH)COACH=(await api('/api/coach')).scenarios;COACH_ORDER={};
+ if(!COACH){const _r=await api('/api/coach');COACH=_r&&_r.scenarios;}
+ if(!COACH||!COACH.length){$('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button></p><div class="card"><h2>排查教练加载失败</h2><p class="muted">没拿到场景数据，实验室可能刚重启。</p><p><button onclick="COACH=null;applyRoute(true)">重试</button></p></div>`;return;}
+ COACH_ORDER={};
  $('home').innerHTML=`<p><button class="ghost" onclick="go('#/')">← 返回科目</button></p><h2 style="font-size:22px">🧭 排查教练（${COACH.length} 个场景）</h2>
  <p class="muted">给症状，按你认为的排查顺序依次点步骤，提交后程序按顺序正确性评分并讲解为什么这个顺序。口诀：状态→日志→端口→配置→网络→依赖，由近到远、先证死活。</p>`+
  COACH.map(c=>`<div class="card"><h3 style="font-size:17px">❌ ${c.symptom}</h3><div id="coach-steps-${c.id}">${c.steps.map((t,i)=>`<button class="ghost" aria-pressed="false" data-step="${i}" onclick="coachPick('${c.id}',${i},this)">${t}</button>`).join('')}</div>
@@ -403,7 +409,7 @@ async function importStateFile(input){const f=input.files[0];input.value='';if(!
 async function resetState(btn){if(!await confirmDlg('重置前建议先点「导出进度」备份。确定清空全部学习进度？清空后无撤销！（AI key 保留不删）','确认清空'))return;
  await withLoading(btn,'重置中…',async()=>{const r=await api('/api/reset','POST',{});toast(r.log||'已重置');await refresh();});}
 
-const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const esc=t=>String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 let AICFG=null;
 async function loadAiCfg(){AICFG=await api('/api/ai/config');const sel=$('ai-provider');if(sel){sel.innerHTML=Object.entries(AICFG.providers).map(([k,v])=>`<option value="${k}" ${k===AICFG.provider?'selected':''}>${v.label}</option>`).join('');$('ai-base').value=AICFG.baseUrl||'';$('ai-model').value=AICFG.model||'';$('ai-key').placeholder=AICFG.hasKey?'已保存 key（留空不改）':'填 API key（只存本机）';_aiPrevPreset=AICFG.providers[AICFG.provider]||null;}}
 async function saveAiCfg(btn){await withLoading(btn,'保存中…',async()=>{const provider=$('ai-provider').value;const preset=AICFG.providers[provider];
@@ -486,7 +492,7 @@ function filterModels(){const kw=($('mq')?.value||'').trim().toLowerCase();const
 
 async function pitfall(i,btn){const el=document.querySelector(`input[name=pf${i}]:checked`);if(!el){$('pf-out-'+i).textContent='先选一个预测';return}
  await withLoading(btn,'提交中…',async()=>{const r=await api('/api/pitfall','POST',{subject:SUB,chapter:chapters()[CUR].id,index:i,answer:+el.value});
- const out=(r.ok?'✅ 预测对了。':'❌ 预测错了。')+(r.explain||r.error||'');$('pf-out-'+i).innerHTML=out;announce(out);
+ const out=r.locked?('🔒 '+esc0(r.explain||r.error||'')):(!r.explain&&r.error?('❌ 提交失败：'+esc0(r.error)+'，没记分，稍后重试。'):((r.ok?'✅ 预测对了。':'❌ 预测错了。')+esc0(r.explain||'')));$('pf-out-'+i).innerHTML=out;announce(out);
  await refresh(true);if($('pf-out-'+i)&&!$('pf-out-'+i).innerHTML)$('pf-out-'+i).innerHTML=out;});}
 function reviewCard(c){const due=(DATA.reviewDue||[]).filter(d=>d.subject===SUB&&d.chapter===c.id);
  if(!due.length)return '';
@@ -528,18 +534,22 @@ async function markTerms(){
    return n.nodeValue.trim()?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;}});
  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
  for(const node of nodes){
-   let text=node.nodeValue,hit=null,idx=-1;
-   for(const t of terms){if(done.has(t.zh))continue;const i=text.indexOf(t.w);if(i>=0&&(idx<0||i<idx)){hit=t;idx=i;if(i===0)break;}}
-   if(!hit)continue;
-   done.add(hit.zh);
-   const span=document.createElement('span');span.className='term';span.textContent=hit.w;
-   span.title=hit.zh+'：'+hit.desc;span.setAttribute('role','button');span.tabIndex=0;
-   const show=()=>toast(hit.zh+'：'+hit.desc);
-   span.onclick=show;span.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show();}};
-   const after=document.createTextNode(text.slice(idx+hit.w.length));
-   node.nodeValue=text.slice(0,idx);
-   node.parentNode.insertBefore(span,node.nextSibling);
-   node.parentNode.insertBefore(after,span.nextSibling);
+   // 一个文本节点里标多个术语（每词全章只标首次），从左到右扫描
+   let rest=node.nodeValue;const frag=document.createDocumentFragment();let changed=false;
+   while(rest){
+     let hit=null,idx=-1;
+     for(const t of terms){if(done.has(t.zh))continue;const i=rest.indexOf(t.w);if(i>=0&&(idx<0||i<idx||(i===idx&&t.w.length>hit.w.length))){hit=t;idx=i;}}
+     if(!hit){frag.appendChild(document.createTextNode(rest));break;}
+     changed=true;done.add(hit.zh);
+     if(idx>0)frag.appendChild(document.createTextNode(rest.slice(0,idx)));
+     const span=document.createElement('span');span.className='term';span.textContent=hit.w;
+     span.title=hit.zh+'：'+hit.desc;span.setAttribute('role','button');span.tabIndex=0;
+     const showT=()=>toast(hit.zh+'：'+hit.desc);
+     span.onclick=showT;span.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showT();}};
+     frag.appendChild(span);
+     rest=rest.slice(idx+hit.w.length);
+   }
+   if(changed&&node.parentNode)node.parentNode.replaceChild(frag,node);
  }
 }
 async function renderGlossary(){if(location.hash!=='#/glossary'&&!_applyingRoute){go('#/glossary');return;}const snap=captureForm();$('home').style.display='block';$('main').style.display='none';
@@ -608,7 +618,10 @@ async function loadExAns(id,el){const box=el.parentElement.querySelector('.ex-an
  else{box.innerHTML='❌ 加载失败：'+esc0(r.error||'未知原因')+' <button class="ghost" onclick="loadExAns(\''+id+'\',this.closest(\'details\').querySelector(\'summary\'))">重试</button>';}}
 async function showResources(btn){await withLoading(btn,'查询中…',async()=>{show('side-out','查询残留资源与磁盘占用…');const r=await api('/api/resources');
  show('side-out',r.ok?('实验室容器 '+r.containers.length+' 个：\n'+(r.containers.map(c=>c.name+'  '+c.status+'  '+c.image).join('\n')||'（无）')+'\n\n磁盘占用（docker system df）：\n'+r.disk+'\n'+r.note):('❌ '+(r.error||'')));});}
-async function cleanupResources(btn){if(!await confirmDlg('清理实验室残留容器/网络/lab 镜像？学习进度卷与数据库卷不动。正在跑的案例会被停掉。','确认清理'))return;
+async function cleanupResources(btn){const pv=await api('/api/cleanup','POST',{preview:true});
+ if(!pv.ok){show('side-out','❌ 预览失败：'+(pv.error||pv.log||'Docker 未连通'));return}
+ show('side-out','清理清单预览（还没删）：\n'+pv.log);
+ if(!await confirmDlg('按上面清单清理？学习进度卷与数据库卷不动。正在跑的案例会被停掉。\n'+pv.log,'确认清理'))return;
  await withLoading(btn,'清理中…',async()=>{const stop=busyTimer('side-out','清理残留资源中');let r;try{r=await api('/api/cleanup','POST',{confirm:true});}finally{stop()}
  show('side-out',(r.ok?'✅ ':'❌ ')+(r.log||r.error||''));toast(r.ok?'残留资源已清理。':'清理失败，看侧栏日志。');});}
 async function showLogs(btn){await withLoading(btn,'加载中…',async()=>{show('side-out','加载日志中…');const r=await api('/api/logs');show('side-out',r.ok?(r.lines.join('\n')||'（暂无日志）'):('❌ '+(r.error||'')));});}
