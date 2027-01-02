@@ -2522,6 +2522,26 @@
       "code": "try:\n 1/0\nexcept ZeroDivisionError:\n print('caught')",
       "expect": "caught",
       "tier": "动手改"
+     },
+     {
+      "id": "fault-python-json",
+      "label": "故障演练：接口返回坏 JSON 解析崩",
+      "action": "fault",
+      "fault": "python-json",
+      "node": "py-except",
+      "tier": "排错",
+      "predict": {
+       "q": "json.loads 解析接口返回时报 JSONDecodeError。正确做法？",
+       "options": [
+        "捕获异常给兜底值并记录日志",
+        "假装没看见继续用",
+        "把接口关了"
+       ],
+       "answer": 0,
+       "explain": "外部数据不可信：解析必须包异常处理，失败给兜底并留日志定位，别让一个坏响应打崩全站。"
+      },
+      "answer": "捕获异常→兜底值→不崩",
+      "explanation": "外部数据不可信：解析必须包异常处理，失败给兜底并留日志定位，别让一个坏响应打崩全站。"
      }
     ],
     "minutes": 55,
@@ -2571,8 +2591,8 @@
       "id": "py-module",
       "label": "模块与 import",
       "chapter": 5,
-      "coverage": "reading",
-      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -2636,6 +2656,26 @@
       },
       "answer": "注入DATABASE_URL→启动→输出连接串脱敏",
       "explanation": "配置外置：环境变量由部署注入，代码用 os.environ 并在缺失时明确报错，别写死密钥。"
+     },
+     {
+      "id": "fault-python-module",
+      "label": "故障演练：ModuleNotFoundError 缺库",
+      "action": "fault",
+      "fault": "python-module",
+      "node": "py-module",
+      "tier": "排错",
+      "predict": {
+       "q": "程序报 ModuleNotFoundError: No module named 'requests'。正确修复？",
+       "options": [
+        "把库写进依赖清单并安装，或改用标准库",
+        "把报错那行删掉",
+        "换台电脑跑"
+       ],
+       "answer": 0,
+       "explain": "缺库要么装上（写进 requirements 保证部署一致），要么改用标准库；删代码是逃避，换电脑治标不治本。"
+      },
+      "answer": "装依赖/改标准库→启动成功",
+      "explanation": "缺库要么装上（写进 requirements 保证部署一致），要么改用标准库；删代码是逃避，换电脑治标不治本。"
      }
     ],
     "minutes": 40,
@@ -3240,6 +3280,26 @@
       },
       "answer": "开错误显示→定位未定义函数→修代码→输出正常",
       "explanation": "白屏多是错误被关显示：先开 display_errors 或看日志拿到真错误，再针对性修。"
+     },
+     {
+      "id": "fault-php-type",
+      "label": "故障演练：TypeError 数组加数字",
+      "action": "fault",
+      "fault": "php-type",
+      "node": "php-array",
+      "tier": "排错",
+      "predict": {
+       "q": "PHP 报 TypeError: Unsupported operand types: array + int。正确修复？",
+       "options": [
+        "先 count 数个数或转成数字再算",
+        "关掉错误显示",
+        "把 PHP 降级"
+       ],
+       "answer": 0,
+       "explain": "PHP8 类型更严：数组不能直接当数字算，先想清要的是个数还是元素，再转换。"
+      },
+      "answer": "转换类型→计算成功",
+      "explanation": "PHP8 类型更严：数组不能直接当数字算，先想清要的是个数还是元素，再转换。"
      }
     ],
     "minutes": 55,
@@ -3277,8 +3337,8 @@
       "id": "php-func",
       "label": "函数",
       "chapter": 2,
-      "coverage": "reading",
-      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "php-class",
@@ -3329,6 +3389,26 @@
       "code": "class Box{public $w;function __construct($w){$this->w=$w;}function area(){return $this->w*$this->w;}} echo 'area='.(new Box(5))->area();",
       "expect": "area=25",
       "tier": "动手改"
+     },
+     {
+      "id": "fault-php-memory",
+      "label": "故障演练：Allowed memory size exhausted",
+      "action": "fault",
+      "fault": "php-memory",
+      "node": "php-func",
+      "tier": "排错",
+      "predict": {
+       "q": "脚本报 Allowed memory size exhausted。优先怎么做？",
+       "options": [
+        "分块/流式处理，别一次把大文件全装进内存",
+        "无脑把 memory_limit 调到无限",
+        "重启服务器"
+       ],
+       "answer": 0,
+       "explain": "内存爆先查谁吃内存：大文件分块读、查询分页；只调上限是拖延，下次数据更大照样爆。"
+      },
+      "answer": "分块处理→内存不爆",
+      "explanation": "内存爆先查谁吃内存：大文件分块读、查询分页；只调上限是拖延，下次数据更大照样爆。"
      }
     ],
     "minutes": 40,
@@ -4186,6 +4266,26 @@
       "expect": "slice-sum= 6",
       "answer": "slice 用 append 扩容、range 遍历；map 用 cnt[w]++ 计数（零值可直接加）。",
       "explanation": "slice 是动态数组（底层数组+长度容量），map 是键值对且并发读写不安全。"
+     },
+     {
+      "id": "fault-go-nilmap",
+      "label": "故障演练：nil map 写入 panic",
+      "action": "fault",
+      "fault": "go-nilmap",
+      "node": "go-slice-map",
+      "tier": "排错",
+      "predict": {
+       "q": "Go 报 panic: assignment to entry in nil map。正确修复？",
+       "options": [
+        "写入前 make 初始化 map",
+        "recover 吞掉 panic 继续",
+        "把 map 改成切片"
+       ],
+       "answer": 0,
+       "explain": "声明的 map 是 nil 只能读不能写，先 make 分配好再写，这是 Go 新手最高频的 panic。"
+      },
+      "answer": "make 初始化→写入成功",
+      "explanation": "声明的 map 是 nil 只能读不能写，先 make 分配好再写，这是 Go 新手最高频的 panic。"
      }
     ],
     "minutes": 40,
@@ -4416,6 +4516,26 @@
       },
       "answer": "看报错位置→补handler→go build通过",
       "explanation": "undefined 先看报错行列，查拼写与是否漏写函数/漏导入包，补齐再 go vet/build。"
+     },
+     {
+      "id": "fault-go-json",
+      "label": "故障演练：JSON 类型不匹配解析失败",
+      "action": "fault",
+      "fault": "go-json",
+      "node": "go-http",
+      "tier": "排错",
+      "predict": {
+       "q": "接口 amount 是字符串 \"100\"，结构体定义 int，Unmarshal 报错。正确做法？",
+       "options": [
+        "按真实类型接字符串再转换，并检查 error",
+        "忽略 error 拿零值用",
+        "让前端别传了"
+       ],
+       "answer": 0,
+       "explain": "结构体类型要对齐真实数据，转换要显式做，error 必须检查，忽略错误会拿到 0 还不自知。"
+      },
+      "answer": "对齐类型→转换成功",
+      "explanation": "结构体类型要对齐真实数据，转换要显式做，error 必须检查，忽略错误会拿到 0 还不自知。"
      }
     ],
     "minutes": 40,
@@ -4810,8 +4930,8 @@
       "id": "ng-static",
       "label": "静态文件服务",
       "chapter": 1,
-      "coverage": "reading",
-      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -4855,6 +4975,26 @@
       "code": "mkdir -p /tmp/www && echo hello-nginx > /tmp/www/index.html && printf 'server{listen 8080;root /tmp/www;}' > /etc/nginx/conf.d/default.conf && nginx -t && nginx && sleep 1 && wget -qO- http://127.0.0.1:8080/",
       "expect": "hello-nginx",
       "tier": "动手改"
+     },
+     {
+      "id": "fault-nginx-root404",
+      "label": "故障演练：静态站全站 404",
+      "action": "fault",
+      "fault": "nginx-root404",
+      "node": "ng-static",
+      "tier": "排错",
+      "predict": {
+       "q": "nginx 能开但所有页面 404。先查什么？",
+       "options": [
+        "root 目录写对没有、文件在不在那里",
+        "域名备案",
+        "浏览器缓存"
+       ],
+       "answer": 0,
+       "explain": "全站 404 先查 root 路径和文件位置，路径写错一个字母就全站找不到。"
+      },
+      "answer": "改对 root→200",
+      "explanation": "全站 404 先查 root 路径和文件位置，路径写错一个字母就全站找不到。"
      }
     ],
     "cheat": [
@@ -5212,6 +5352,26 @@
       "expect": "proxy-cache-hit-ok",
       "answer": "proxy_cache_path 建区、proxy_cache 启用、proxy_cache_valid 定过期；第二次请求 X-Cache: HIT。",
       "explanation": "缓存命中后请求不打后端；带登录态的响应别缓存，会串用户。"
+     },
+     {
+      "id": "fault-nginx-413",
+      "label": "故障演练：上传文件 413 过大",
+      "action": "fault",
+      "fault": "nginx-413",
+      "node": "ng-limit",
+      "tier": "排错",
+      "predict": {
+       "q": "上传文件报 413 Request Entity Too Large。正确修复？",
+       "options": [
+        "调大 client_max_body_size 并 reload",
+        "让用户把文件压到 1k",
+        "关掉 nginx"
+       ],
+       "answer": 0,
+       "explain": "413 是 nginx 上传上限拦的：按业务调大 client_max_body_size，改完 nginx -t 再 reload 验证。"
+      },
+      "answer": "调大上限→上传成功",
+      "explanation": "413 是 nginx 上传上限拦的：按业务调大 client_max_body_size，改完 nginx -t 再 reload 验证。"
      }
     ],
     "cheat": [
@@ -5653,6 +5813,26 @@
       "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysql -uroot -e \"create database if not exists lab; use lab; create table if not exists t(id int primary key, name varchar(50)); insert into t values(1,'hello-mysql') on duplicate key update name=values(name); select name from t where id=1;\"",
       "expect": "hello-mysql",
       "tier": "看懂"
+     },
+     {
+      "id": "fault-mysql-duplicate",
+      "label": "故障演练：Duplicate entry 主键冲突",
+      "action": "fault",
+      "fault": "mysql-duplicate",
+      "node": "my-crud",
+      "tier": "排错",
+      "predict": {
+       "q": "插入报 Duplicate entry '1' for key PRIMARY。重复提交场景正确做法？",
+       "options": [
+        "用 upsert：存在则更新，不存在则插入",
+        "把主键删了",
+        "每次先清空表"
+       ],
+       "answer": 0,
+       "explain": "重复提交是常态：upsert 让操作幂等，重复执行结果一致，不报错也不产生脏数据。"
+      },
+      "answer": "upsert→幂等成功",
+      "explanation": "重复提交是常态：upsert 让操作幂等，重复执行结果一致，不报错也不产生脏数据。"
      }
     ],
     "cheat": [
@@ -5900,8 +6080,8 @@
       "id": "my-restore",
       "label": "恢复验证",
       "chapter": 4,
-      "coverage": "reading",
-      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -5945,6 +6125,26 @@
       "code": "docker exec -e MYSQL_PWD=\"$LAB_MYSQL_PASSWORD\" lab-mysql mysqldump --single-transaction -uroot lab t 2>/dev/null | grep -c 'CREATE TABLE' | sed 's/^/create-table-count=/'",
       "expect": "create-table-count=1",
       "tier": "动手改"
+     },
+     {
+      "id": "fault-mysql-table",
+      "label": "故障演练：Table doesn't exist 表不存在",
+      "action": "fault",
+      "fault": "mysql-table",
+      "node": "my-restore",
+      "tier": "排错",
+      "predict": {
+       "q": "查询报 Table 'lab.fault_orders' doesn't exist。说明什么？",
+       "options": [
+        "建表迁移没跑或连错了库，先核对再补建",
+        "数据库坏了重装",
+        "把查询删掉"
+       ],
+       "answer": 0,
+       "explain": "表不存在多半是迁移没执行或连错库：先核对库名和迁移状态，再补建，别动不动重装。"
+      },
+      "answer": "补建表→查询成功",
+      "explanation": "表不存在多半是迁移没执行或连错库：先核对库名和迁移状态，再补建，别动不动重装。"
      }
     ],
     "cheat": [
@@ -6526,6 +6726,26 @@
       "expect": "redis-five-types-ok",
       "answer": "string SET/GET、hash HSET/HGET、list RPUSH/LRANGE、set SADD 去重、zset ZADD 按分排行。",
       "explanation": "五种类型各有场景：单值/对象字段/队列/去重集合/排行榜，选错类型命令直接报错。"
+     },
+     {
+      "id": "fault-redis-wrongtype",
+      "label": "故障演练：WRONGTYPE 类型用错",
+      "action": "fault",
+      "fault": "redis-wrongtype",
+      "node": "rd-types",
+      "tier": "排错",
+      "predict": {
+       "q": "对列表键执行 GET 报 WRONGTYPE。正确处理？",
+       "options": [
+        "先 TYPE 查类型，再用对应命令读",
+        "把键删了重写",
+        "换个 Redis"
+       ],
+       "answer": 0,
+       "explain": "Redis 每种类型有自己的命令：先 TYPE 确认，再 LRANGE/HGETALL 对应读，别删数据逃避。"
+      },
+      "answer": "查类型→对应命令读回",
+      "explanation": "Redis 每种类型有自己的命令：先 TYPE 确认，再 LRANGE/HGETALL 对应读，别删数据逃避。"
      }
     ],
     "cheat": [
@@ -6564,8 +6784,8 @@
       "id": "rd-cache",
       "label": "缓存三坑",
       "chapter": 2,
-      "coverage": "reading",
-      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "rd-expire",
@@ -6616,6 +6836,26 @@
       "code": "docker exec lab-redis redis-cli set session abc ex 60 >/dev/null; v=$(docker exec lab-redis redis-cli ttl session); echo ttl=$v; test \"$v\" -gt 0 && echo ttl-ok",
       "expect": "ttl-ok",
       "tier": "看懂"
+     },
+     {
+      "id": "fault-redis-oom",
+      "label": "故障演练：OOM 内存满拒绝写入",
+      "action": "fault",
+      "fault": "redis-oom",
+      "node": "rd-cache",
+      "tier": "排错",
+      "predict": {
+       "q": "Redis 写报 OOM command not allowed。正确修复？",
+       "options": [
+        "设淘汰策略并治理大 key，必要时扩内存",
+        "把 maxmemory 设为 0 不管了",
+        "重启 Redis 清空"
+       ],
+       "answer": 0,
+       "explain": "OOM 是内存上限+不淘汰策略的组合：缓存场景开 allkeys-lru，同时治理大 key，重启清空治标还丢数据。"
+      },
+      "answer": "淘汰策略→写入恢复",
+      "explanation": "OOM 是内存上限+不淘汰策略的组合：缓存场景开 allkeys-lru，同时治理大 key，重启清空治标还丢数据。"
      }
     ],
     "cheat": [
@@ -7515,6 +7755,26 @@
       },
       "answer": "file确认→sed去\\r→执行成功",
       "explanation": "Windows 换行混入脚本：sed 去 \\r 或 dos2unix，编辑器设 LF。"
+     },
+     {
+      "id": "fault-shell-perm",
+      "label": "故障演练：Permission denied 脚本跑不了",
+      "action": "fault",
+      "fault": "shell-perm",
+      "node": "sh-script",
+      "tier": "排错",
+      "predict": {
+       "q": "执行 ./s.sh 报 Permission denied。正确修复？",
+       "options": [
+        "chmod +x 给执行权限",
+        "用 root 强行跑",
+        "改文件名"
+       ],
+       "answer": 0,
+       "explain": "脚本文件默认没执行权限，chmod +x 即可；用 root 跑是绕过权限检查，危险且不治本。"
+      },
+      "answer": "chmod +x→执行成功",
+      "explanation": "脚本文件默认没执行权限，chmod +x 即可；用 root 跑是绕过权限检查，危险且不治本。"
      }
     ],
     "cheat": [
@@ -7564,8 +7824,8 @@
       "id": "sh-exit",
       "label": "退出码",
       "chapter": 4,
-      "coverage": "reading",
-      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      }
     ],
     "quiz": [
@@ -7631,6 +7891,26 @@
       "expect": "shell-service-ok",
       "answer": "set -e失败即停、环境变量配置、日志带时间级别、轮转备份",
       "explanation": "部署脚本交付标准：可重复执行、失败可见、日志可查。"
+     },
+     {
+      "id": "fault-shell-pipefail",
+      "label": "故障演练：管道失败被掩盖假成功",
+      "action": "fault",
+      "fault": "shell-pipefail",
+      "node": "sh-exit",
+      "tier": "排错",
+      "predict": {
+       "q": "备份脚本管道前段失败，脚本却报成功。缺什么？",
+       "options": [
+        "set -o pipefail 让管道任一段失败都报错",
+        "多 echo 几次成功",
+        "把失败命令删掉"
+       ],
+       "answer": 0,
+       "explain": "管道默认只看最后一段退出码：开 pipefail 才能发现前段失败，备份脚本尤其要开。"
+      },
+      "answer": "pipefail→如实报错",
+      "explanation": "管道默认只看最后一段退出码：开 pipefail 才能发现前段失败，备份脚本尤其要开。"
      }
     ],
     "cheat": [
@@ -8046,8 +8326,8 @@
       "id": "ai-context",
       "label": "上下文窗口",
       "chapter": 1,
-      "coverage": "reading",
-      "coverageNote": "仅阅读确认+本章小测，无任务真跑验收，不等于已练过"
+      "coverage": "task",
+      "coverageNote": "有任务入口真跑验收"
      },
      {
       "id": "ai-hallu",
@@ -8111,6 +8391,26 @@
       "answer": "import random; random.seed(1)\nprint('temp0 always:', max([0.7,0.2,0.1]))\nprint('temp high sample:', random.choices(['A','B','C'],[0.7,0.2,0.1])[0])",
       "explanation": "演示代码即参考实现：演示：温度与采样直觉。先看输出理解原理，再改参数自己试。",
       "tier": "动手改"
+     },
+     {
+      "id": "fault-ai-context",
+      "label": "故障演练：上下文超限 context_length_exceeded",
+      "action": "fault",
+      "fault": "ai-context",
+      "node": "ai-context",
+      "tier": "排错",
+      "predict": {
+       "q": "对话越聊越长，接口报 context_length_exceeded。正确处理？",
+       "options": [
+        "旧对话压成摘要+只保留最近几轮",
+        "把上限改大就行",
+        "换个模型继续塞"
+       ],
+       "answer": 0,
+       "explain": "上下文有硬上限：摘要压缩+滑动窗口保留最近内容，成本和效果都稳，硬塞只会更贵更笨。"
+      },
+      "answer": "摘要压缩→请求恢复",
+      "explanation": "上下文有硬上限：摘要压缩+滑动窗口保留最近内容，成本和效果都稳，硬塞只会更贵更笨。"
      }
     ],
     "exercises": [
@@ -9157,6 +9457,26 @@
       "tier": "排错",
       "answer": "见任务日志：重试/出处/执行回喂/拦截过程逐步展示",
       "explanation": "无key离线模拟同一逻辑，填key走真实接口；执行权与安全边界在本地代码。"
+     },
+     {
+      "id": "fault-ai-json-truncate",
+      "label": "故障演练：输出截断 JSON 解析失败",
+      "action": "fault",
+      "fault": "ai-json-truncate",
+      "node": "ai-api",
+      "tier": "排错",
+      "predict": {
+       "q": "模型返回的 JSON 解析失败，finish_reason=length。说明什么、怎么办？",
+       "options": [
+        "输出被长度截断：调大 max_tokens 并校验失败重试",
+        "模型坏了换一家",
+        "把解析代码删了"
+       ],
+       "answer": 0,
+       "explain": "length 截断是输出额度不够：调大上限、缩短要求，解析失败要自动重试并校验，别拿坏 JSON 入库。"
+      },
+      "answer": "调大上限+重试→解析成功",
+      "explanation": "length 截断是输出额度不够：调大上限、缩短要求，解析失败要自动重试并校验，别拿坏 JSON 入库。"
      }
     ],
     "exercises": [
@@ -13880,6 +14200,26 @@
       "code": "awk 'BEGIN{split(\"80:http 443:https 22:ssh 3306:mysql 6379:redis\",a,\" \"); for(i in a) print a[i]; print \"ports-table-done\"}'",
       "expect": "ports-table-done",
       "tier": "看懂"
+     },
+     {
+      "id": "fault-server-port",
+      "label": "故障演练：端口被占用 address already in use",
+      "action": "fault",
+      "fault": "server-port",
+      "node": "sv-port",
+      "tier": "排错",
+      "predict": {
+       "q": "启动服务报 bind: address already in use。正确处理？",
+       "options": [
+        "先查谁占着端口，确认是旧进程再停或换端口",
+        "直接 kill 所有进程",
+        "重启服务器"
+       ],
+       "answer": 0,
+       "explain": "端口占用先查占用者身份：可能是旧实例没退，也可能是别的业务，查清再停或换端口。"
+      },
+      "answer": "查占用者→停旧/换端口→启动成功",
+      "explanation": "端口占用先查占用者身份：可能是旧实例没退，也可能是别的业务，查清再停或换端口。"
      }
     ],
     "cheat": [
@@ -14103,6 +14443,26 @@
       "code": "awk 'BEGIN{total=90; used=75; left=total-used; print \"cert-days-left=\"left; if(left<30) print \"action=renew-now\"; print \"cert-renew-check-done\"}'",
       "expect": "cert-renew-check-done",
       "tier": "动手改"
+     },
+     {
+      "id": "fault-server-cert",
+      "label": "故障演练：HTTPS 证书过期",
+      "action": "fault",
+      "fault": "server-cert",
+      "node": "sv-cert-renew",
+      "tier": "排错",
+      "predict": {
+       "q": "浏览器报证书过期。正确处理顺序？",
+       "options": [
+        "续期证书→nginx -t→reload→验证新到期日并设自动续期",
+        "让用户点继续访问",
+        "关掉 HTTPS"
+       ],
+       "answer": 0,
+       "explain": "证书过期续期后必须 reload 才生效，漏 reload 是最常见坑；再设自动续期防下次。"
+      },
+      "answer": "续期+reload→验证通过",
+      "explanation": "证书过期续期后必须 reload 才生效，漏 reload 是最常见坑；再设自动续期防下次。"
      }
     ],
     "cheat": [

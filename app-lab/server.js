@@ -759,6 +759,178 @@ async function faultAction(task, choice) {
     const ok = table['www.lab.example'] === '203.0.113.20';
     return { ok, log: lines.join('\n') + `\n修复：A记录改到新IP ${table['www.lab.example']}，dig @8.8.8.8 验证一致，等TTL过期（断言恢复）\n真实解析演示：${live.out.trim().split('\n').slice(-3).join(' | ')}` };
   }
+  if (kind === 'python-module') {
+    const bad = await run('docker', ['run', '--rm', 'python:3.11-slim', 'python', '-c', 'import requests; print(requests.get)'], { timeout: 180000 });
+    lines.push(`注入：用没装的 requests 库 → ${bad.out.trim().split('\n').pop()}`);
+    const g = gate('ModuleNotFoundError requests'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const ok2 = await run('docker', ['run', '--rm', 'python:3.11-slim', 'python', '-c', 'import urllib.request; print("py-module-ok", bool(urllib.request.urlopen))'], { timeout: 180000 });
+    return { ok: !bad.ok && bad.out.includes('ModuleNotFoundError') && ok2.ok && ok2.out.includes('py-module-ok'), log: lines.join('\n') + `\n修复：改用标准库 urllib（或把 requests 写进依赖并安装）后 ${ok2.out.trim()}（断言恢复）` };
+  }
+  if (kind === 'python-json') {
+    const bad = await run('docker', ['run', '--rm', 'python:3.11-slim', 'python', '-c', "import json; print(json.loads('{\"a\":}'))"], { timeout: 180000 });
+    lines.push(`注入：接口返回坏 JSON 直接解析 → ${bad.out.trim().split('\n').pop()}`);
+    const g = gate('JSONDecodeError'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const code = "import json\ntry:\n d=json.loads('{\"a\":}')\nexcept json.JSONDecodeError:\n d={'a':None,'fallback':True}\nprint('json-fallback-ok',d)";
+    const ok2 = await run('docker', ['run', '--rm', 'python:3.11-slim', 'python', '-c', code], { timeout: 180000 });
+    return { ok: !bad.ok && ok2.ok && ok2.out.includes('json-fallback-ok'), log: lines.join('\n') + `\n修复：捕获 JSONDecodeError 给兜底值后 ${ok2.out.trim()}（断言恢复）` };
+  }
+  if (kind === 'php-type') {
+    const bad = await run('docker', ['run', '--rm', 'php:8.2-cli', 'php', '-r', '$a=[]; echo $a+1;'], { timeout: 180000 });
+    lines.push(`注入：数组加数字 → ${(bad.out.match(/TypeError[^\n]*/) || [bad.out.trim().split('\n').pop()])[0]}`);
+    const g = gate('TypeError 数组加数字'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const ok2 = await run('docker', ['run', '--rm', 'php:8.2-cli', 'php', '-r', '$a=[1,2]; echo "php-type-ok ".(count($a)+1)."\\n";'], { timeout: 180000 });
+    return { ok: !bad.ok && ok2.ok && ok2.out.includes('php-type-ok 3'), log: lines.join('\n') + `\n修复：先 count 数个数再算，输出 ${ok2.out.trim()}（断言恢复）` };
+  }
+  if (kind === 'php-memory') {
+    const bad = await run('docker', ['run', '--rm', 'php:8.2-cli', 'php', '-d', 'memory_limit=8M', '-r', '$s=str_repeat("x",20*1024*1024); echo strlen($s);'], { timeout: 180000 });
+    lines.push(`注入：8M 限额里一次拼 20M 字符串 → ${(bad.out.match(/Allowed memory size[^\n]*/) || [bad.out.trim().split('\n').pop()])[0]}`);
+    const g = gate('Allowed memory size exhausted'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const ok2 = await run('docker', ['run', '--rm', 'php:8.2-cli', 'php', '-d', 'memory_limit=8M', '-r', '$n=0; for($i=0;$i<20;$i++){ $n+=strlen(str_repeat("x",1024*1024)); } echo "php-mem-ok $n\\n";'], { timeout: 180000 });
+    return { ok: !bad.ok && ok2.ok && ok2.out.includes('php-mem-ok'), log: lines.join('\n') + `\n修复：分块处理不整块驻留内存，输出 ${ok2.out.trim()}（断言恢复）` };
+  }
+  if (kind === 'go-nilmap') {
+    const wrap = (src) => ['run', '--rm', 'golang:1.22-alpine', 'sh', '-c', 'mkdir -p /tmp/g && cat > /tmp/g/main.go <<\'EOF\'\n' + src + '\nEOF\ncd /tmp/g && go mod init lab >/dev/null 2>&1; go run main.go'];
+    const bad = await run('docker', wrap('package main\nimport "fmt"\nfunc main(){ var m map[string]int; m["a"]=1; fmt.Println(m) }'), { timeout: 300000 });
+    lines.push(`注入：往没初始化的 map 写值 → ${(bad.out.match(/panic:[^\n]*/) || [bad.out.trim().split('\n').pop()])[0]}`);
+    const g = gate('assignment to entry in nil map'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const ok2 = await run('docker', wrap('package main\nimport "fmt"\nfunc main(){ m:=make(map[string]int); m["a"]=1; fmt.Println("go-nilmap-ok",m["a"]) }'), { timeout: 300000 });
+    return { ok: !bad.ok && bad.out.includes('nil map') && ok2.ok && ok2.out.includes('go-nilmap-ok 1'), log: lines.join('\n') + `\n修复：先 make 初始化再写，输出 ${ok2.out.trim()}（断言恢复）` };
+  }
+  if (kind === 'go-json') {
+    const wrap = (src) => ['run', '--rm', 'golang:1.22-alpine', 'sh', '-c', 'mkdir -p /tmp/g && cat > /tmp/g/main.go <<\'EOF\'\n' + src + '\nEOF\ncd /tmp/g && go mod init lab >/dev/null 2>&1; go run main.go'];
+    const bad = await run('docker', wrap('package main\nimport ("encoding/json";"fmt")\ntype O struct{ Amount int `json:"amount"` }\nfunc main(){ var o O; err:=json.Unmarshal([]byte(`{"amount":"100"}`),&o); if err!=nil { panic(err) }; fmt.Println(o) }'), { timeout: 300000 });
+    lines.push(`注入：接口 amount 是字符串、结构体定义 int → ${(bad.out.match(/panic:[^\n]*/) || [bad.out.trim().split('\n').pop()])[0]}`);
+    const g = gate('json 类型不匹配'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const ok2 = await run('docker', wrap('package main\nimport ("encoding/json";"fmt";"strconv")\ntype O struct{ Amount string `json:"amount"` }\nfunc main(){ var o O; json.Unmarshal([]byte(`{"amount":"100"}`),&o); n,_:=strconv.Atoi(o.Amount); fmt.Println("go-json-ok",n+1) }'), { timeout: 300000 });
+    return { ok: !bad.ok && ok2.ok && ok2.out.includes('go-json-ok 101'), log: lines.join('\n') + `\n修复：按真实类型接字符串再转换，输出 ${ok2.out.trim()}（断言恢复）` };
+  }
+  if (kind === 'nginx-413') {
+    const small = 'server{listen 80;client_max_body_size 1k;location /{return 200 "upload-ok\\n";}}';
+    await p2Nginx('lab-fault-gw', 18081, small);
+    await p2Wait(18081, '/');
+    const post = (kb) => run('docker', ['run', '--rm', '--network', 'container:lab-fault-gw', 'python:3.11-slim', 'python', '-c',
+      `import urllib.request,urllib.error\ntry:\n r=urllib.request.urlopen(urllib.request.Request('http://127.0.0.1/',data=b'x'*${kb * 1024},method='POST'),timeout=4); print(r.status)\nexcept urllib.error.HTTPError as e: print(e.code)`], { timeout: 60000 });
+    const bad = await post(10);
+    lines.push(`注入：上传上限 1k 却传 10k → 状态 ${bad.out.trim().split('\n').pop()}（预期 413）`);
+    const g = gate('413 上传过大'); if (g) { await run('docker', ['rm', '-f', 'lab-fault-gw'], { timeout: 30000 }); return { ok: false, log: lines.join('\n') + '\n' + g.log }; }
+    const big = 'server{listen 80;client_max_body_size 10m;location /{return 200 "upload-ok\\n";}}';
+    await p2Nginx('lab-fault-gw', 18081, big);
+    await p2Wait(18081, '/');
+    const ok2 = await post(10);
+    await run('docker', ['rm', '-f', 'lab-fault-gw'], { timeout: 30000 });
+    return { ok: bad.out.includes('413') && ok2.out.includes('200'), log: lines.join('\n') + `\n修复：client_max_body_size 调到 10m 后同文件上传状态 ${ok2.out.trim().split('\n').pop()}（断言恢复）` };
+  }
+  if (kind === 'nginx-root404') {
+    const badConf = 'server{listen 80;root /usr/share/nginx/nope;location /{try_files $uri =404;}}';
+    await p2Nginx('lab-fault-gw', 18081, badConf);
+    let p; for (let i = 0; i < 10; i++) { p = await p2Probe(18081, '/'); if (p.status) break; await sleep(1000); }
+    lines.push(`注入：root 指向不存在的目录 → 探活 ${p.status}（预期 404）`);
+    const g = gate('静态站 404 root 写错'); if (g) { await run('docker', ['rm', '-f', 'lab-fault-gw'], { timeout: 30000 }); return { ok: false, log: lines.join('\n') + '\n' + g.log }; }
+    const goodConf = 'server{listen 80;root /usr/share/nginx/html;location /{try_files $uri =404;}}';
+    await p2Nginx('lab-fault-gw', 18081, goodConf);
+    p = await p2Wait(18081, '/');
+    await run('docker', ['rm', '-f', 'lab-fault-gw'], { timeout: 30000 });
+    return { ok: p.status === 200, log: lines.join('\n') + `\n修复：root 改对后探活 ${p.status}（断言恢复）` };
+  }
+  if (kind === 'mysql-duplicate') {
+    const e = await ensureLabDb('mysql'); if (!e.ok) return e;
+    const sql = (q) => run('docker', ['exec', '-e', 'MYSQL_PWD=' + LAB_MYSQL_PASSWORD, 'lab-mysql', 'mysql', '-uroot', '-N', '-e', q], { timeout: 60000 });
+    await sql('use lab; create table if not exists fault_dup(id int primary key, name varchar(50)); replace into fault_dup values(1,"first");');
+    const bad = await sql('use lab; insert into fault_dup values(1,"again");');
+    lines.push(`注入：主键重复插入 → ${bad.out.trim().split('\n').pop()}`);
+    const g = gate('Duplicate entry 1062'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const ok2 = await sql('use lab; insert into fault_dup values(1,"again") on duplicate key update name=values(name); select name from fault_dup where id=1;');
+    return { ok: !bad.ok && bad.out.includes('Duplicate entry') && ok2.ok && ok2.out.includes('again'), log: lines.join('\n') + `\n修复：改 upsert（存在则更新）后读回 ${ok2.out.trim().split('\n').pop()}（断言恢复）` };
+  }
+  if (kind === 'mysql-table') {
+    const e = await ensureLabDb('mysql'); if (!e.ok) return e;
+    const sql = (q) => run('docker', ['exec', '-e', 'MYSQL_PWD=' + LAB_MYSQL_PASSWORD, 'lab-mysql', 'mysql', '-uroot', '-N', '-e', q], { timeout: 60000 });
+    await sql('use lab; drop table if exists fault_orders;');
+    const bad = await sql('use lab; select count(*) from fault_orders;');
+    lines.push(`注入：查不存在的表 → ${bad.out.trim().split('\n').pop()}`);
+    const g = gate("Table doesn't exist 1146"); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const ok2 = await sql('use lab; create table if not exists fault_orders(id int primary key); insert ignore into fault_orders values(1); select count(*) from fault_orders;');
+    return { ok: !bad.ok && ok2.ok && ok2.out.trim().endsWith('1'), log: lines.join('\n') + `\n修复：先建表（迁移没跑就补跑）后查询得 ${ok2.out.trim().split('\n').pop()} 行（断言恢复）` };
+  }
+  if (kind === 'redis-wrongtype') {
+    const e = await ensureLabDb('redis'); if (!e.ok) return e;
+    const rc = (...a) => run('docker', ['exec', 'lab-redis', 'redis-cli', ...a], { timeout: 30000 });
+    await rc('del', 'fault-list'); await rc('lpush', 'fault-list', 'a');
+    const bad = await rc('get', 'fault-list');
+    lines.push(`注入：对列表键用 GET → ${bad.out.trim()}`);
+    const g = gate('WRONGTYPE 类型用错'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const t = await rc('type', 'fault-list');
+    const ok2 = await rc('lrange', 'fault-list', '0', '-1');
+    await rc('del', 'fault-list');
+    return { ok: bad.out.includes('WRONGTYPE') && t.out.includes('list') && ok2.out.includes('a'), log: lines.join('\n') + `\n修复：先 TYPE 查类型=${t.out.trim()}，改用 LRANGE 读回 ${ok2.out.trim()}（断言恢复）` };
+  }
+  if (kind === 'redis-oom') {
+    const e = await ensureLabDb('redis'); if (!e.ok) return e;
+    const rc = (...a) => run('docker', ['exec', 'lab-redis', 'redis-cli', ...a], { timeout: 30000 });
+    const origMax = (await rc('config', 'get', 'maxmemory')).out.trim().split('\n').pop();
+    const origPolicy = (await rc('config', 'get', 'maxmemory-policy')).out.trim().split('\n').pop();
+    await rc('config', 'set', 'maxmemory', '1mb'); await rc('config', 'set', 'maxmemory-policy', 'noeviction');
+    const bad = await rc('set', 'fault-big', 'x'.repeat(2000000));
+    lines.push(`注入：内存上限压到 1mb 且不淘汰，写 2MB 大值 → ${bad.out.trim().slice(0, 120)}`);
+    const restore = async () => { await rc('config', 'set', 'maxmemory', origMax || '0'); await rc('config', 'set', 'maxmemory-policy', origPolicy || 'noeviction'); await rc('del', 'fault-big'); };
+    const g = gate('OOM command not allowed'); if (g) { await restore(); return { ok: false, log: lines.join('\n') + '\n' + g.log + '\n（已恢复原内存配置）' }; }
+    await rc('config', 'set', 'maxmemory-policy', 'allkeys-lru');
+    const ok2 = await rc('set', 'fault-small', 'ok');
+    const v = await rc('get', 'fault-small');
+    await rc('del', 'fault-small'); await restore();
+    return { ok: bad.out.includes('OOM') && ok2.out.includes('OK') && v.out.includes('ok'), log: lines.join('\n') + `\n修复：改淘汰策略 allkeys-lru 后写入成功读回 ${v.out.trim()}，并已恢复原配置（断言恢复）` };
+  }
+  if (kind === 'shell-perm') {
+    const bad = await run('docker', ['run', '--rm', 'alpine:3.20', 'sh', '-c', "printf '#!/bin/sh\\necho hi\\n' > /tmp/s.sh; /tmp/s.sh"], { timeout: 180000 });
+    lines.push(`注入：脚本没加执行权限直接跑 → exit=${bad.code} ${bad.out.trim().split('\n').pop()}`);
+    const g = gate('Permission denied 没执行权限'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const ok2 = await run('docker', ['run', '--rm', 'alpine:3.20', 'sh', '-c', "printf '#!/bin/sh\\necho shell-perm-ok\\n' > /tmp/s.sh; chmod +x /tmp/s.sh; /tmp/s.sh"], { timeout: 180000 });
+    return { ok: !bad.ok && ok2.ok && ok2.out.includes('shell-perm-ok'), log: lines.join('\n') + `\n修复：chmod +x 后执行输出 ${ok2.out.trim()}（断言恢复）` };
+  }
+  if (kind === 'shell-pipefail') {
+    const bad = await run('docker', ['run', '--rm', 'alpine:3.20', 'sh', '-c', 'false | true; echo "exit=$?"'], { timeout: 180000 });
+    lines.push(`注入：管道前段失败被后段成功掩盖 → ${bad.out.trim()}（假成功）`);
+    const g = gate('管道失败被掩盖'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const ok2 = await run('docker', ['run', '--rm', 'alpine:3.20', 'sh', '-c', 'set -o pipefail; false | true; echo "exit=$?"'], { timeout: 180000 });
+    return { ok: bad.out.includes('exit=0') && ok2.out.includes('exit=1'), log: lines.join('\n') + `\n修复：开 pipefail 后如实报 ${ok2.out.trim()}，脚本能及时停（断言恢复）` };
+  }
+  if (kind === 'ai-context') {
+    const limit = 8000; let used = 9500;
+    lines.push(`注入：对话越聊越长，上下文 ${used} token 超过上限 ${limit}，接口报 context_length_exceeded（离线模拟）`);
+    const g = gate('上下文超限'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const summary = 600, recent = 3000; used = summary + recent;
+    return { ok: used < limit, log: lines.join('\n') + `\n修复：旧对话压成 ${summary} token 摘要+保留最近 ${recent} token，共 ${used}<${limit}，请求恢复（断言恢复）` };
+  }
+  if (kind === 'ai-json-truncate') {
+    const truncated = '{"answer":"已发货","source":"FAQ-';
+    let badOk = true; try { JSON.parse(truncated); } catch { badOk = false; }
+    lines.push(`注入：模型输出被长度截断，JSON 解析失败（finish_reason=length，离线模拟）`);
+    const g = gate('输出截断 JSON 坏了'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const retry = '{"answer":"已发货","source":"FAQ-3"}';
+    const d = JSON.parse(retry);
+    return { ok: !badOk && d.source === 'FAQ-3', log: lines.join('\n') + `\n修复：调大 max_tokens 并校验 JSON，解析失败自动重试，得到 source=${d.source}（断言恢复）` };
+  }
+  if (kind === 'server-port') {
+    await run('docker', ['rm', '-f', 'lab-fault-port'], { timeout: 30000 });
+    await run('docker', ['run', '-d', '--name', 'lab-fault-port', 'nginx:alpine'], { timeout: 180000 });
+    await sleep(1000);
+    const bad = await run('docker', ['exec', 'lab-fault-port', 'sh', '-c', 'nginx -g "daemon off;"'], { timeout: 30000 });
+    lines.push(`注入：80 端口已被占用再起一个 nginx → ${(bad.out.match(/bind\(\)[^\n]*/) || [bad.out.trim().split('\n').pop()])[0]}`);
+    const g = gate('address already in use 端口被占');
+    if (g) { await run('docker', ['rm', '-f', 'lab-fault-port'], { timeout: 30000 }); return { ok: false, log: lines.join('\n') + '\n' + g.log }; }
+    const who = await run('docker', ['exec', 'lab-fault-port', 'sh', '-c', 'cat /proc/net/tcp | head -3; echo port80-listening'], { timeout: 30000 });
+    await run('docker', ['rm', '-f', 'lab-fault-port'], { timeout: 30000 });
+    const ok2 = await run('docker', ['run', '--rm', 'nginx:alpine', 'nginx', '-t'], { timeout: 180000 });
+    return { ok: !bad.ok && bad.out.includes('already in use') && ok2.ok, log: lines.join('\n') + `\n修复：查清占用者是旧 nginx 后停掉它，新实例配置校验通过（断言恢复）` };
+  }
+  if (kind === 'server-cert') {
+    const today = new Date('2027-01-02'); const expiry = new Date('2026-12-20');
+    lines.push(`注入：证书到期日 ${expiry.toISOString().slice(0, 10)} 已过，浏览器报证书过期（离线模拟）`);
+    const g = gate('证书过期'); if (g) return { ok: false, log: lines.join('\n') + '\n' + g.log };
+    const newExpiry = new Date('2027-04-02');
+    const days = Math.round((newExpiry - today) / 86400000);
+    return { ok: days > 30, log: lines.join('\n') + `\n修复：续期后到期日 ${newExpiry.toISOString().slice(0, 10)}，还剩 ${days} 天，nginx -t 后 reload 并设自动续期（断言恢复）` };
+  }
   return { ok: false, log: '未知故障演练 ' + kind };
 }
 

@@ -142,7 +142,7 @@ for s in d['subjects']:
     assert n>=(20 if s['id']=='ai' else 15), (s['id'],n)
     assert all(t.get('severity') and t.get('commands') and t.get('verify') for t in s['troubleshooting']), s['id']
     f=sum(1 for c in s['chapters'] for t in c['tasks'] if t.get('action')=='fault')
-    assert f>=(3 if s['id']=='docker' else 1), (s['id'],f)
+    assert f>=3, (s['id'],f)
 assert sum(len(s['troubleshooting']) for s in d['subjects'])>=140
 print('ts-counts-ok')
 PY
@@ -155,7 +155,7 @@ assert all(isinstance(x,str) for c in d['scenarios'] for x in c['steps']), 'coac
 print('coach-no-index-ok')
 PYEOF
     curl -fs -H "$AUTH" -X POST http://localhost:7071/api/coach/score -H 'Content-Type: application/json' -d '{"id":"coach-502","order":["直连后端端口确认活着","看 nginx error.log","核对 upstream 地址端口","查后端日志","reload 后探活验证"]}' | grep -q '"score":100' || fail coach-score
-    for spec in "docker 9 fault-docker-exit" "docker 9 fault-docker-502" "docker 9 fault-docker-volume" "python 5 fault-python-env" "php 1 fault-php-white" "go 4 fault-go-build" "nginx 4 fault-nginx-conf" "mysql 5 fault-mysql-pass" "redis 4 fault-redis-down" "shell 3 fault-shell-crlf" "ai 9 fault-ai-inject"; do
+    for spec in "docker 9 fault-docker-exit" "docker 9 fault-docker-502" "docker 9 fault-docker-volume" "python 5 fault-python-env" "php 1 fault-php-white" "go 4 fault-go-build" "nginx 4 fault-nginx-conf" "mysql 5 fault-mysql-pass" "redis 4 fault-redis-down" "shell 3 fault-shell-crlf" "ai 9 fault-ai-inject" "python 5 fault-python-module" "python 4 fault-python-json" "php 1 fault-php-type" "php 2 fault-php-memory" "go 2 fault-go-nilmap" "go 4 fault-go-json" "nginx 4 fault-nginx-413" "nginx 1 fault-nginx-root404" "mysql 1 fault-mysql-duplicate" "mysql 4 fault-mysql-table" "redis 1 fault-redis-wrongtype" "redis 2 fault-redis-oom" "shell 3 fault-shell-perm" "shell 4 fault-shell-pipefail" "ai 1 fault-ai-context" "ai 4 fault-ai-json-truncate" "server 5 fault-server-port" "server 7 fault-server-cert"; do
       set -- $spec
       ans=$(python3 -c "import json,sys; subs=json.load(open('app-lab/subjects.json')); print([t['predict']['answer'] for s in subs for c in s['chapters'] for t in c['tasks'] if t['id']==sys.argv[1]][0])" "$3")
       resp=$(curl -fs -H "$AUTH" -X POST http://localhost:7071/api/task -H 'Content-Type: application/json' -d "{\"subject\":\"$1\",\"chapter\":$2,\"task\":\"$3\",\"predictAnswer\":$ans}"); echo "$resp" | head -c 800; echo
@@ -292,7 +292,7 @@ PYEOF2
         grep -q "$kw" "$f" || fail "content2-doc-$f-$kw"
       done
     done
-    for kw in '十科' '68 章' '159' '条排错案例' 'PowerShell' '${PWD}' '%cd%' 'down -v' '先停' 'docker volume ls' 'docker system df' '未配置' '每百万 token' '导出进度' '停止案例'; do
+    for kw in '十科' '68 章' '177' '条排错案例' 'PowerShell' '${PWD}' '%cd%' 'down -v' '先停' 'docker volume ls' 'docker system df' '未配置' '每百万 token' '导出进度' '停止案例'; do
       grep -qF "$kw" docs/启动与使用.md || fail "content2-doc-start-$kw"
       grep -qF "$kw" app-lab/docs/启动与使用.md || fail "content2-doc-app-start-$kw"
     done

@@ -92,6 +92,15 @@ for s in subs:
             if "给客户怎么讲" not in c["lesson"]:
                 errors.append(f"{where}: 缺「给客户怎么讲」段")
 
+server_js = open("app-lab/server.js", encoding="utf-8").read()
+for s in subs:
+    faults = [t for c in s["chapters"] for t in c["tasks"] if t.get("action") == "fault"]
+    if len(faults) < 3:
+        errors.append(f"{s['id']}: 故障注入 {len(faults)} 个 < 下限 3")
+    for t in faults:
+        if f"kind === '{t.get('fault')}'" not in server_js:
+            errors.append(f"{s['id']}: 故障 {t['id']} 的 kind={t.get('fault')} 后端未实现")
+
 glossary = json.load(open("app-lab/glossary.json", encoding="utf-8"))["terms"]
 if len(glossary) < 200:
     errors.append(f"术语表 {len(glossary)} 条 < 下限 200")
