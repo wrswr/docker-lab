@@ -86,6 +86,33 @@ for s in subs:
         if pattern == (0, 1, 2) or (len(pattern) > 1 and len(set(pattern)) == 1):
             errors.append(f"{s['id']} 第{c['id']}章 {c['title']}: 小测答案模式恒定 {pattern}")
 
+# 选项长度泄露: 答案不能靠"选最长的"蒙对(严格唯一最长占比 >50% 报 FAIL)
+def check_length_leak(label, items):
+    items = [i for i in items if len(i.get("options", [])) >= 2]
+    if not items:
+        return
+    longest = 0
+    for i in items:
+        lens = [len(o) for o in i["options"]]
+        if lens[i["answer"]] == max(lens) and lens.count(max(lens)) == 1:
+            longest += 1
+    share = longest / len(items)
+    if share > 0.50:
+        errors.append(f"{label} 最长即答案 {longest}/{len(items)}={share:.0%} > 50%(选项长度泄露,干扰项需等长化)")
+
+check_length_leak("小测", [q for s in subs for c in s["chapters"] for q in c["quiz"]])
+check_length_leak("predict", [t["predict"] for s in subs for c in s["chapters"]
+                              for t in c["tasks"] if t.get("predict")])
+
+# 先学后排错: 故障演练必须在本章任务末尾(学完练完测完再排错)
+for s in subs:
+    for c in s["chapters"]:
+        actions = [t.get("action") for t in c["tasks"]]
+        if "fault" in actions:
+            first_fault = actions.index("fault")
+            if any(a != "fault" for a in actions[first_fault:]):
+                errors.append(f"{s['id']} 第{c['id']}章 {c['title']}: 故障任务不在任务末尾(先学后排错)")
+
 # 排错出处: 旧 165 条无 sourceUrl 为存量白名单上限, 新增条目必须带出处, 只降不升
 missing_source_url = sum(1 for s in subs for e in s.get("troubleshooting", [])
                          if not e.get("sourceUrl"))
