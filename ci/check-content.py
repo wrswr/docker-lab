@@ -14,6 +14,14 @@ DEEPENED = {
     ("ai", 5): (1200, 120, 60),   # Skill 技能
     ("ai", 8): (1200, 120, 60),   # Agent 与多 Agent
     ("ai", 11): (1200, 120, 60),  # 选型与成本
+    ("docker", 0): (1100, 120, 60), ("docker", 6): (1100, 120, 60),
+    ("docker", 11): (1100, 120, 60), ("python", 4): (1100, 120, 60),
+    ("php", 4): (1100, 120, 60), ("go", 1): (1100, 120, 60),
+    ("go", 2): (1100, 120, 60), ("mysql", 2): (1100, 120, 60),
+    ("redis", 1): (1100, 120, 60), ("redis", 2): (1100, 120, 60),
+    ("redis", 4): (1100, 120, 60), ("shell", 2): (1100, 120, 60),
+    ("server", 3): (1100, 120, 60), ("server", 7): (1100, 120, 60),
+    ("server", 10): (1100, 120, 60),
 }
 
 # 已按"每科排错>=30条真实问题"补齐的科目,下限只升不降
@@ -56,6 +64,8 @@ for s in subs:
         for k in ("lesson", "example", "cheat", "nodes", "tasks", "quiz"):
             if not c.get(k):
                 errors.append(f"{where}: 缺 {k}")
+        if len(c.get("lesson", "")) < 350:
+            errors.append(f"{where}: lesson {len(c['lesson'])} 字 < 350 短章下限")
         for t in c["tasks"]:
             if t["node"] not in node_ids:
                 errors.append(f"{where}: 任务 {t['id']} 挂了不存在的节点 {t['node']}")
